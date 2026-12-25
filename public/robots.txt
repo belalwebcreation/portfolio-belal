@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /login
+Disallow: /signup
+Disallow: /client
+Disallow: /coworker
 
 Sitemap: https://belalwebcreation.pages.dev/sitemap.xml

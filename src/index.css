@@ -2,6 +2,10 @@
 
 html{scroll-behavior:smooth;scroll-padding-top:110px}
 body{font-family:Inter,'Hind Siliguri',system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #14B8A6;outline-offset:3px}
+.skip-link{position:fixed;left:1rem;top:1rem;z-index:100;transform:translateY(-180%);border-radius:999px;background:#fff;padding:.75rem 1rem;font-weight:800;color:#0E1E3A;box-shadow:0 10px 30px rgba(8,20,38,.2);transition:transform .2s ease}
+.skip-link:focus{transform:translateY(0)}
 ::selection{background:#14B8A6;color:#06251F}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-track{background:#0E1E3A}
 ::-webkit-scrollbar-thumb{background:linear-gradient(#2563EB,#14B8A6);border-radius:99px;border:2px solid #0E1E3A}
@@ -22,7 +26,7 @@ body{font-family:Inter,'Hind Siliguri',system-ui,sans-serif;-webkit-font-smoothi
 .dot-grid{background-image:radial-gradient(rgba(37,99,235,.16) 1.2px,transparent 1.2px);background-size:22px 22px}
 .dark .dot-grid{background-image:radial-gradient(rgba(125,211,252,.14) 1.2px,transparent 1.2px)}
 .ring-conic{background:conic-gradient(from 140deg,#2563EB,#14B8A6,#C9A86A,#2563EB)}
-.card-hover{@apply hover:-translate-y-1.5 hover:shadow-lift}
+.card-hover{@apply hover:-translate-y-1 hover:shadow-lift}
 .link-line{position:relative}
 .link-line::after{content:"";position:absolute;left:0;bottom:-5px;height:2px;width:0;border-radius:99px;background:linear-gradient(90deg,#2563EB,#14B8A6);transition:width .3s}
 .link-line:hover::after{width:100%}

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone,
+  LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone, ClipboardList, Activity,
   Images, Inbox, Settings, BarChart3, LogOut, Plus, Pencil, Trash2, X, Search,
-  Moon, Sun, ExternalLink, AlertTriangle, CheckCircle2,
+  Moon, Sun, ExternalLink, AlertTriangle, CheckCircle2, UsersRound, UserCheck, XCircle, Download,
 } from 'lucide-react'
-import { apiFetch, hasApi, getToken, getUser, setSession, clearSession, localList, localSave, localId } from '../lib/api.js'
+import { apiDownload, apiFetch, hasApi, getToken, getUser, setSession, clearSession, localList, localSave, localId, restoreSession } from '../lib/api.js'
 import { projects as seedProjects, services as seedServices, demos as seedDemos, skills as seedSkills, site } from '../data/content.js'
+import { ActivityPage, ClientProjectsPage, CoworkerTasksPage } from './WorkflowPages.jsx'
 
 // Field types: text | textarea | bi (bilingual en/bn) | biArea | check | number | select | csv
 const bi = (name, label) => ({ name, label, type: 'bi' })
@@ -201,6 +202,69 @@ function ContactsPage({ notify }) {
   </div>
 }
 
+function CoworkerApplicationsPage({ notify }) {
+  const [items, setItems] = useState(null)
+  const [status, setStatus] = useState('pending')
+  const [query, setQuery] = useState('')
+  const [notes, setNotes] = useState({})
+  const [busyId, setBusyId] = useState('')
+  const [error, setError] = useState('')
+  async function load() {
+    setError('')
+    try { setItems(await apiFetch(`/api/v1/admin/coworkers/applications?status=${status}&q=${encodeURIComponent(query)}`, { auth: true })) }
+    catch (requestError) { setError(requestError.message); setItems([]) }
+  }
+  useEffect(() => { load() }, [status, query]) // eslint-disable-line
+  async function downloadDocument(application, document) {
+    try {
+      const result = await apiDownload(`/api/v1/admin/coworkers/applications/${application.id}/documents/${document.id}`)
+      const href = URL.createObjectURL(result.blob)
+      const link = window.document.createElement('a')
+      link.href = href; link.download = result.filename || document.filename; link.click()
+      setTimeout(() => URL.revokeObjectURL(href), 30000)
+    } catch (requestError) { setError(requestError.message) }
+  }
+  async function review(application, decision) {
+    const reviewNote = (notes[application.id] || '').trim()
+    if (decision === 'rejected' && reviewNote.length < 8) return setError('Add a short review note before rejecting an application.')
+    setBusyId(application.id); setError('')
+    try {
+      await apiFetch(`/api/v1/admin/coworkers/applications/${application.id}/review`, { method: 'PATCH', auth: true, body: { decision, reviewNote } })
+      notify(decision === 'approved' ? 'Collaborator approved' : 'Application rejected')
+      await load()
+    } catch (requestError) { setError(requestError.message) }
+    finally { setBusyId('') }
+  }
+  return <div>
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div><h1 className="text-2xl font-extrabold text-primary dark:text-white">Collaborator applications</h1><p className="mt-1 text-sm text-muted">Review role, experience, CV and work evidence. Approval grants collaborator workspace access.</p></div>
+      <div className="flex flex-wrap gap-3"><label className="grid gap-1 text-xs font-bold text-muted">Search applicants<input className="input !py-2.5" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, email, skill" /></label><label className="grid gap-1 text-xs font-bold text-muted">Status<select className="input !py-2.5" value={status} onChange={(event) => setStatus(event.target.value)}><option value="pending">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All applications</option></select></label></div>
+    </div>
+    {!hasApi && <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">Connect the backend to review private applications and documents.</p>}
+    {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
+    {items === null ? <p className="mt-8 text-muted">Loading applications…</p>
+      : items.length === 0 ? <p className="card mt-6 text-muted">No applications in this view.</p>
+      : <div className="mt-6 grid gap-5">{items.map((application) => <article key={application.id} className="card !p-5 sm:!p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div><p className="text-xs font-extrabold uppercase tracking-[.16em] text-teal-700 dark:text-accent">{application.customSpecialty || application.specialty}</p><h2 className="mt-1 font-display text-xl font-extrabold text-primary dark:text-white">{application.user?.name || 'Unknown applicant'}</h2><p className="mt-1 break-all text-sm text-muted">{application.user?.email}</p></div>
+          <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${application.status === 'pending' ? 'bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300' : application.status === 'approved' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-400/10 dark:text-rose-300'}`}>{application.status}</span>
+        </div>
+        <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_auto]">
+          <div><p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">{application.summary}</p>{application.availability && <p className="mt-3 text-sm"><b>Availability:</b> {application.availability}</p>}
+            {application.portfolioUrl && <a href={application.portfolioUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-secondary dark:text-accent">Portfolio or profile<ExternalLink size={14} /></a>}
+          </div>
+          <div className="flex flex-wrap gap-2 lg:max-w-xs lg:justify-end">{application.documents.map((document) => <button key={document.id} type="button" onClick={() => downloadDocument(application, document)} className="btn border border-line !px-3 !py-2 text-sm dark:border-white/10"><Download size={15} />{document.kind === 'cv' ? 'CV' : 'Work sample'}<span className="max-w-32 truncate text-xs text-muted">{document.filename}</span></button>)}</div>
+        </div>
+        {application.status === 'pending' && <div className="mt-5 border-t border-line pt-5 dark:border-white/10">
+          <label className="grid gap-2 text-sm font-semibold">Review note <span className="font-normal text-muted">Required when rejecting; shown to the applicant.</span><textarea rows={3} maxLength={1500} className="input resize-y" value={notes[application.id] ?? application.reviewNote ?? ''} onChange={(event) => setNotes({ ...notes, [application.id]: event.target.value })} placeholder="Feedback or onboarding note" /></label>
+          <div className="mt-4 flex flex-wrap gap-3"><button type="button" disabled={busyId === application.id} onClick={() => review(application, 'approved')} className="btn bg-emerald-600 !px-4 text-white hover:bg-emerald-700 disabled:opacity-60"><UserCheck size={16} />Approve coworker</button><button type="button" disabled={busyId === application.id} onClick={() => review(application, 'rejected')} className="btn bg-rose-600 !px-4 text-white hover:bg-rose-700 disabled:opacity-60"><XCircle size={16} />Reject with note</button></div>
+        </div>}
+        {application.reviewNote && application.status !== 'pending' && <p className="mt-5 rounded-xl bg-slate-50 p-3 text-sm text-muted dark:bg-nightelev">Review note: {application.reviewNote}</p>}
+        <p className="mt-4 text-xs text-muted">Submitted {application.createdAt ? new Date(application.createdAt).toLocaleString() : ''}</p>
+      </article>)}</div>}
+  </div>
+}
+
 function Overview({ go }) {
   const [data, setData] = useState(null); const [error, setError] = useState('')
   useEffect(() => { (async () => {
@@ -217,8 +281,9 @@ function Overview({ go }) {
   const cards = data ? [
     ['Page views', data.pageViews ?? data.events ?? 0], ['Analytics events', data.events ?? 0],
     ['Contact messages', data.messages ?? 0], ['Unread messages', data.unread ?? 0],
-    ['Projects', data.projects ?? '—'], ['Blog posts', data.blogs ?? '—'],
-    ['Testimonials', data.testimonials ?? '—'], ['Demos', data.demos ?? '—'],
+    ['Portfolio projects', data.projects ?? '—'], ['Client projects', data.clientProjects ?? '—'],
+    ['Pending coworkers', data.pendingCoworkers ?? '—'], ['Active tasks', data.activeTasks ?? '—'],
+    ['Blog posts', data.blogs ?? '—'], ['Testimonials', data.testimonials ?? '—'], ['Demos', data.demos ?? '—'],
   ] : []
   return <div>
     <h1 className="text-2xl font-extrabold text-primary dark:text-white">Dashboard</h1>
@@ -242,6 +307,7 @@ function Overview({ go }) {
 
 export default function AdminApp() {
   const [user, setUser] = useState(() => (getToken() ? getUser() : null))
+  const [sessionReady, setSessionReady] = useState(() => !hasApi)
   const [page, setPage] = useState(() => location.hash.replace('#', '') || 'overview')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const [toast, setToast] = useState('')
@@ -249,6 +315,16 @@ export default function AdminApp() {
   const [loginError, setLoginError] = useState(''); const [busy, setBusy] = useState(false)
 
   useEffect(() => { document.title = 'Admin — BelalWebCreation' }, [])
+  useEffect(() => {
+    if (!hasApi) return undefined
+    let active = true
+    restoreSession().then((data) => {
+      if (!active) return
+      if (data?.user?.accountType === 'admin') setUser(data.user)
+      else { clearSession(); setUser(null); apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {}) }
+    }).catch(() => { if (active) { clearSession(); setUser(null) } }).finally(() => { if (active) setSessionReady(true) })
+    return () => { active = false }
+  }, [])
   useEffect(() => { localStorage.setItem('theme', dark ? 'dark' : 'light'); document.documentElement.classList.toggle('dark', dark) }, [dark])
   const go = (p) => { setPage(p); location.hash = p }
   const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
@@ -258,10 +334,11 @@ export default function AdminApp() {
     try {
       if (hasApi) {
         const data = await apiFetch('/api/v1/auth/login', { method: 'POST', body: login })
+        if (data.user?.accountType !== 'admin') { await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {}); throw new Error('This account does not have admin access.') }
         setSession(data.accessToken, data.user); setUser(data.user)
       } else {
         if (!login.email.includes('@') || login.password.length < 4) throw new Error('Enter an email and a password of at least 4 characters (local preview).')
-        const u = { name: 'Belal Hossain', email: login.email, role: 'Local preview' }
+        const u = { name: 'Belal Hossain', email: login.email, role: 'Local preview', accountType: 'admin' }
         setSession('local-preview', u); setUser(u)
       }
     } catch (err) { setLoginError(err.message) } finally { setBusy(false) }
@@ -271,7 +348,9 @@ export default function AdminApp() {
     clearSession(); setUser(null)
   }
 
-  if (!user) return <div className="grid min-h-screen place-items-center bg-[#F5F7FB] px-5 dark:bg-night">
+  if (!sessionReady) return <div className="grid min-h-screen place-items-center bg-[#F5F7FB] px-5 dark:bg-night"><p className="text-sm font-semibold text-muted">Restoring secure admin session…</p></div>
+
+  if (!user || user.accountType !== 'admin') return <div className="grid min-h-screen place-items-center bg-[#F5F7FB] px-5 dark:bg-night">
     <form onSubmit={doLogin} className="card w-full max-w-md">
       <p className="text-lg font-extrabold text-primary dark:text-white">Belal<span className="text-accent">WebCreation</span> Admin</p>
       <h1 className="mt-4 text-2xl font-extrabold text-primary dark:text-white">Login</h1>
@@ -287,6 +366,10 @@ export default function AdminApp() {
     </form></div>
 
   const nav = [{ key: 'overview', label: 'Overview', icon: LayoutDashboard }, ...ENTITIES.slice(0, 7),
+    { key: 'coworkers', label: 'Coworkers', icon: UsersRound },
+    { key: 'client-projects', label: 'Client projects', icon: FolderKanban },
+    { key: 'tasks', label: 'Task board', icon: ClipboardList },
+    { key: 'activity', label: 'Activity', icon: Activity },
     { key: 'contacts', label: 'Contacts', icon: Inbox }, ENTITIES[7], { key: 'analytics', label: 'Analytics', icon: BarChart3 }]
   const entity = ENTITIES.find((x) => x.key === page)
 
@@ -309,6 +392,10 @@ export default function AdminApp() {
       {!hasApi && <p className="mb-5 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
         <AlertTriangle size={18} className="shrink-0" />Local preview mode — data is stored in this browser only. Connect the backend (VITE_API_URL) for real, shared data.</p>}
       {page === 'overview' || page === 'analytics' ? <Overview go={go} />
+        : page === 'coworkers' ? <CoworkerApplicationsPage notify={notify} />
+        : page === 'client-projects' ? <ClientProjectsPage notify={notify} />
+        : page === 'tasks' ? <CoworkerTasksPage notify={notify} />
+        : page === 'activity' ? <ActivityPage />
         : page === 'contacts' ? <ContactsPage notify={notify} />
         : entity ? <CrudPage entity={entity} notify={notify} /> : <Overview go={go} />}
     </main>

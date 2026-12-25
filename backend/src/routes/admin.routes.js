@@ -1,7 +1,9 @@
 import {Router} from 'express'
+import mongoose from 'mongoose'
 import {authenticate,authorize} from '../middlewares/auth.js'
-import {Project,Service,Skill,Testimonial,BlogPost,DemoWebsite,GalleryImage,ContactMessage,SiteSetting,AnalyticsEvent} from '../models/index.js'
+import {Project,Service,Skill,Testimonial,BlogPost,DemoWebsite,GalleryImage,ContactMessage,SiteSetting,AnalyticsEvent,AuditLog,ClientProject,CoworkerApplication,CoworkerDocument,CoworkerTask,Role,User} from '../models/index.js'
 import {asyncHandler} from '../utils/asyncHandler.js'
+import {sendMail} from '../utils/mailer.js'
 const r=Router(); r.use(authenticate)
 const crud=(path,Model,perm)=>{
   r.get(path,authorize(perm+':read'),asyncHandler(async(req,res)=>res.json(await Model.find().sort({createdAt:-1}))))
@@ -12,16 +14,175 @@ crud('/projects',Project,'project'); crud('/services',Service,'service'); crud('
 crud('/testimonials',Testimonial,'testimonial'); crud('/blogs',BlogPost,'blog'); crud('/demos',DemoWebsite,'demo')
 crud('/gallery',GalleryImage,'gallery'); crud('/settings',SiteSetting,'settings')
 r.get('/contacts',authorize('contact:read'),asyncHandler(async(req,res)=>res.json(await ContactMessage.find().sort({createdAt:-1}))))
-r.patch('/contacts/:id',authorize('contact:reply'),asyncHandler(async(req,res)=>res.json(await ContactMessage.findByIdAndUpdate(req.params.id,req.body,{new:true}))))
+r.patch('/contacts/:id',authorize('contact:reply'),asyncHandler(async(req,res)=>{
+  const update={}
+  if(['new','in_progress','replied','closed'].includes(req.body?.status)) update.status=req.body.status
+  if(['normal','high','urgent'].includes(req.body?.priority)) update.priority=req.body.priority
+  if(Array.isArray(req.body?.notes)) update.notes=req.body.notes.map(note=>String(note).slice(0,1000)).slice(0,100)
+  if(!Object.keys(update).length) return res.status(422).json({error:'No valid contact update provided'})
+  const item=await ContactMessage.findByIdAndUpdate(req.params.id,update,{new:true,runValidators:true})
+  if(!item) return res.status(404).json({error:'Contact not found'})
+  res.json(item)
+}))
+r.get('/client-projects',authorize('project:read'),asyncHandler(async(req,res)=>{
+  const status=String(req.query.status||'all')
+  if(!['all','requested','quoted','approved','in_progress','review','completed','declined'].includes(status)) return res.status(422).json({error:'Invalid project status'})
+  const filter=status==='all'?{}:{status}
+  const items=await ClientProject.find(filter).populate('user','name email').sort({createdAt:-1}).limit(300)
+  const q=String(req.query.q||'').trim().toLowerCase()
+  res.json(q?items.filter(item=>[item.title,item.reference,item.service,item.user?.name,item.user?.email].some(value=>String(value||'').toLowerCase().includes(q))):items)
+}))
+r.patch('/client-projects/:id',authorize('project:update'),asyncHandler(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({error:'Project not found'})
+  const item=await ClientProject.findById(req.params.id).populate('user','name email')
+  if(!item) return res.status(404).json({error:'Project not found'})
+  const before=JSON.stringify([item.status,item.quoteAmount,item.quoteCurrency,item.quoteNote,item.targetDate,item.adminNote])
+  const status=String(req.body?.status||'')
+  if(status&&!['requested','quoted','approved','in_progress','review','completed','declined'].includes(status)) return res.status(422).json({error:'Invalid project status'})
+  if(status) item.status=status
+  if(req.body?.quoteAmount!==undefined){
+    if(req.body.quoteAmount===null||req.body.quoteAmount==='') item.quoteAmount=null
+    else {
+      const amount=Number(req.body.quoteAmount)
+      if(!Number.isFinite(amount)||amount<0) return res.status(422).json({error:'Quote must be a non-negative amount'})
+      item.quoteAmount=amount
+    }
+  }
+  if(req.body?.quoteCurrency!==undefined){
+    if(!['USD','BDT'].includes(req.body.quoteCurrency)) return res.status(422).json({error:'Choose USD or BDT'})
+    item.quoteCurrency=req.body.quoteCurrency
+  }
+  if(req.body?.quoteNote!==undefined) item.quoteNote=String(req.body.quoteNote).trim().slice(0,1500)
+  if(req.body?.adminNote!==undefined) item.adminNote=String(req.body.adminNote).trim().slice(0,2000)
+  if(req.body?.targetDate!==undefined){
+    const date=req.body.targetDate?new Date(req.body.targetDate):null
+    if(date&&!Number.isFinite(date.getTime())) return res.status(422).json({error:'Enter a valid target date'})
+    item.targetDate=date
+  }
+  if(item.status==='quoted'&&item.quoteAmount===null) return res.status(422).json({error:'Add a quote before sending it to the client'})
+  const shouldNotifyClient=before!==JSON.stringify([item.status,item.quoteAmount,item.quoteCurrency,item.quoteNote,item.targetDate,item.adminNote])
+  await item.save()
+  await AuditLog.create({actor:req.user.id,action:`client_project_${item.status}`,entity:'ClientProject',entityId:item.id})
+  if(item.user?.email&&shouldNotifyClient) await sendMail({to:item.user.email,subject:`Project update: ${item.reference}`,text:`Hello ${item.user.name||'there'},\n\nYour project “${item.title}” is now ${item.status}.${item.status==='quoted'?`\nQuote: ${item.quoteCurrency} ${item.quoteAmount}\n${item.quoteNote||''}\nPlease sign in to approve or decline the quote.`:''}\n\nSign in to your client portal to see the latest details.`})
+  res.json(item)
+}))
+r.get('/coworkers/members',authorize('coworker:review'),asyncHandler(async(req,res)=>{
+  const items=await User.find({accountType:'coworker',coworkerStatus:'approved',isActive:true}).select('name email coworkerSpecialty createdAt').sort({name:1}).limit(500)
+  res.json(items)
+}))
+r.get('/tasks',authorize('coworker:review'),asyncHandler(async(req,res)=>{
+  const status=String(req.query.status||'all')
+  if(!['all','assigned','in_progress','review','completed','blocked'].includes(status)) return res.status(422).json({error:'Invalid task status'})
+  const items=await CoworkerTask.find(status==='all'?{}:{status}).populate('coworker','name email coworkerSpecialty').populate('project','reference title status').sort({updatedAt:-1}).limit(500)
+  res.json(items)
+}))
+r.post('/tasks',authorize('coworker:review'),asyncHandler(async(req,res)=>{
+  const coworkerId=String(req.body?.coworkerId||'')
+  const title=String(req.body?.title||'').trim().slice(0,160)
+  const description=String(req.body?.description||'').trim()
+  const dueAt=req.body?.dueAt?new Date(req.body.dueAt):null
+  if(!mongoose.isValidObjectId(coworkerId)||!title||description.length<10||description.length>4000||(dueAt&&!Number.isFinite(dueAt.getTime()))) return res.status(422).json({error:'Choose a coworker, add a title and at least 10 characters of task detail, and use a valid due date.'})
+  const coworker=await User.findOne({_id:coworkerId,accountType:'coworker',coworkerStatus:'approved',isActive:true})
+  if(!coworker) return res.status(404).json({error:'Approved coworker not found'})
+  let project=null
+  if(req.body?.projectId){
+    if(!mongoose.isValidObjectId(req.body.projectId)) return res.status(422).json({error:'Invalid project'})
+    project=await ClientProject.findById(req.body.projectId)
+    if(!project) return res.status(404).json({error:'Project not found'})
+    if(!['approved','in_progress'].includes(project.status)) return res.status(409).json({error:'Client approval is required before assigning project work'})
+  }
+  const task=await CoworkerTask.create({coworker:coworker.id,project:project?.id||null,assignedBy:req.user.id,title,description,dueAt})
+  await AuditLog.create({actor:req.user.id,action:'coworker_task_assigned',entity:'CoworkerTask',entityId:task.id})
+  await sendMail({to:coworker.email,subject:`New coworker task: ${title}`,text:`Hello ${coworker.name||'there'},\n\nA new task has been assigned to you: ${title}\n${description}${dueAt?`\nDue: ${dueAt.toLocaleDateString()}`:''}\n\nSign in to your collaborator workspace to update progress.`})
+  res.status(201).json(await task.populate([{path:'coworker',select:'name email coworkerSpecialty'},{path:'project',select:'reference title status'}]))
+}))
+r.patch('/tasks/:id',authorize('coworker:review'),asyncHandler(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({error:'Task not found'})
+  const task=await CoworkerTask.findById(req.params.id).populate('coworker','name email')
+  if(!task) return res.status(404).json({error:'Task not found'})
+  const before=JSON.stringify([task.status,task.dueAt,task.title,task.description])
+  if(req.body?.status!==undefined){
+    if(!['assigned','in_progress','review','completed','blocked'].includes(req.body.status)) return res.status(422).json({error:'Invalid task status'})
+    task.status=req.body.status
+  }
+  if(req.body?.dueAt!==undefined){const date=req.body.dueAt?new Date(req.body.dueAt):null;if(date&&!Number.isFinite(date.getTime()))return res.status(422).json({error:'Invalid due date'});task.dueAt=date}
+  if(req.body?.title!==undefined) task.title=String(req.body.title).trim().slice(0,160)
+  if(req.body?.description!==undefined) task.description=String(req.body.description).trim().slice(0,4000)
+  await task.save()
+  await AuditLog.create({actor:req.user.id,action:`coworker_task_${task.status}`,entity:'CoworkerTask',entityId:task.id})
+  if(task.coworker?.email&&before!==JSON.stringify([task.status,task.dueAt,task.title,task.description])) await sendMail({to:task.coworker.email,subject:`Task update: ${task.title}`,text:`Hello ${task.coworker.name||'there'},\n\nThe admin updated “${task.title}” (status: ${task.status}). Sign in to your collaborator workspace to see the task.`})
+  res.json(await task.populate([{path:'coworker',select:'name email coworkerSpecialty'},{path:'project',select:'reference title status'}]))
+}))
+r.get('/audit-log',authorize('analytics:read'),asyncHandler(async(req,res)=>{
+  const items=await AuditLog.find().populate('actor','name email').sort({createdAt:-1}).limit(300)
+  res.json(items)
+}))
+r.get('/coworkers/applications',authorize('coworker:review'),asyncHandler(async(req,res)=>{
+  const status=String(req.query.status||'pending')
+  if(!['all','draft','pending','approved','rejected'].includes(status)) return res.status(422).json({error:'Invalid application status'})
+  const filter=status==='all'?{}:{status}
+  const items=await CoworkerApplication.find(filter).populate('user','name email').populate('reviewer','name email').sort({createdAt:-1}).limit(200)
+  const q=String(req.query.q||'').trim().toLowerCase()
+  const result=items.map(item=>({
+    id:item.id,user:item.user?{id:item.user.id,name:item.user.name,email:item.user.email}:null,
+    specialty:item.specialty,customSpecialty:item.customSpecialty,portfolioUrl:item.portfolioUrl,
+    summary:item.summary,availability:item.availability,status:item.status,reviewNote:item.reviewNote,
+    reviewer:item.reviewer?{name:item.reviewer.name,email:item.reviewer.email}:null,reviewedAt:item.reviewedAt,
+    documents:item.documents.map(doc=>({id:doc.document,kind:doc.kind,filename:doc.filename,contentType:doc.contentType,size:doc.size})),
+    createdAt:item.createdAt,updatedAt:item.updatedAt,
+  }))
+  res.json(q?result.filter(item=>[item.user?.name,item.user?.email,item.specialty,item.customSpecialty].some(value=>String(value||'').toLowerCase().includes(q))):result)
+}))
+r.get('/coworkers/applications/:id/documents/:documentId',authorize('coworker:review'),asyncHandler(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id)||!mongoose.isValidObjectId(req.params.documentId)) return res.status(404).json({error:'Document not found'})
+  const application=await CoworkerApplication.findById(req.params.id)
+  if(!application) return res.status(404).json({error:'Application not found'})
+  const reference=application.documents.find(doc=>String(doc.document)===String(req.params.documentId))
+  if(!reference) return res.status(404).json({error:'Document not found'})
+  const document=await CoworkerDocument.findOne({_id:reference.document,application:application.id}).select('+data')
+  if(!document) return res.status(404).json({error:'Document not found'})
+  const filename=String(document.filename||'document').replace(/[^A-Za-z0-9._-]/g,'_')
+  res.set('Content-Type',document.contentType)
+  res.set('Content-Disposition',`attachment; filename="${filename}"`)
+  res.set('Cache-Control','private, no-store')
+  res.set('X-Content-Type-Options','nosniff')
+  res.send(document.data)
+}))
+r.patch('/coworkers/applications/:id/review',authorize('coworker:review'),asyncHandler(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({error:'Application not found'})
+  const decision=String(req.body?.decision||'')
+  const reviewNote=String(req.body?.reviewNote||'').trim().slice(0,1500)
+  if(!['approved','rejected'].includes(decision)) return res.status(422).json({error:'Choose approve or reject'})
+  if(decision==='rejected'&&reviewNote.length<8) return res.status(422).json({error:'Add a short review note before rejecting an application'})
+  const application=await CoworkerApplication.findOne({_id:req.params.id,status:'pending'})
+  if(!application) return res.status(404).json({error:'Pending application not found'})
+  const user=await User.findById(application.user)
+  if(!user||!user.isActive) return res.status(409).json({error:'Applicant account is unavailable'})
+  if(decision==='approved'){
+    const role=await Role.findOneAndUpdate({name:'Coworker'},{$setOnInsert:{name:'Coworker',permissions:[]}},{upsert:true,new:true})
+    user.accountType='coworker'; user.coworkerStatus='approved'; user.coworkerSpecialty=application.customSpecialty||application.specialty; user.role=role.id
+  }else{
+    user.accountType='client'; user.coworkerStatus='rejected'; user.coworkerSpecialty=''
+    application.documents=[]
+  }
+  application.status=decision; application.reviewNote=reviewNote; application.reviewer=req.user.id; application.reviewedAt=new Date()
+  await Promise.all([user.save(),application.save(),AuditLog.create({actor:req.user.id,action:`coworker_application_${decision}`,entity:'CoworkerApplication',entityId:application.id})])
+  if(decision==='rejected') await CoworkerDocument.deleteMany({application:application.id})
+  await sendMail({to:user.email,subject:`Coworker application ${decision}`,text:`Hello ${user.name||'there'},\n\nYour application to join as ${application.customSpecialty||application.specialty} was ${decision}.${reviewNote?`\n\nAdmin note: ${reviewNote}`:''}\n\n${decision==='approved'?'Sign in to open your collaborator workspace.':'You can update your application and apply again from your account.'}`})
+  res.json({id:application.id,status:application.status,reviewNote:application.reviewNote,reviewedAt:application.reviewedAt})
+}))
 r.get('/analytics',authorize('analytics:read'),asyncHandler(async(req,res)=>{
   const days=Math.min(365,Math.max(1,Number(req.query.days)||30)), since=new Date(Date.now()-days*864e5)
-  const [events,pageViews,messages,unread,projects,blogs,testimonials,demos,topPaths,recent]=await Promise.all([
+  const [events,pageViews,messages,unread,projects,blogs,testimonials,demos,clientProjects,pendingCoworkers,activeTasks,topPaths,recent]=await Promise.all([
     AnalyticsEvent.countDocuments({createdAt:{$gte:since}}),
     AnalyticsEvent.countDocuments({type:'page_view',createdAt:{$gte:since}}),
     ContactMessage.countDocuments(), ContactMessage.countDocuments({status:'new'}),
     Project.countDocuments(), BlogPost.countDocuments({status:'published'}),
     Testimonial.countDocuments({published:true}), DemoWebsite.countDocuments({published:true}),
+    ClientProject.countDocuments({status:{$nin:['completed','declined']}}),
+    CoworkerApplication.countDocuments({status:'pending'}),
+    CoworkerTask.countDocuments({status:{$in:['assigned','in_progress','review','blocked']}}),
     AnalyticsEvent.aggregate([{$match:{type:'page_view',createdAt:{$gte:since}}},{$group:{_id:'$path',count:{$sum:1}}},{$sort:{count:-1}},{$limit:10}]),
     AnalyticsEvent.find().sort({createdAt:-1}).limit(10)])
-  res.json({days,events,pageViews,messages,unread,projects,blogs,testimonials,demos,topPaths,recent}) }))
+  res.json({days,events,pageViews,messages,unread,projects,blogs,testimonials,demos,clientProjects,pendingCoworkers,activeTasks,topPaths,recent}) }))
 export default r
