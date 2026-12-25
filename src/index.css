@@ -1,0 +1,5 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+html{scroll-behavior:smooth} body{font-family:Inter,'Hind Siliguri',system-ui,sans-serif}
+.card{@apply rounded-2xl border border-line bg-white p-6 shadow-sm transition hover:shadow-md dark:border-[#263449] dark:bg-nightcard}
+.btn{@apply inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold transition}
+.input{@apply w-full rounded-xl border border-line bg-white px-4 py-3 outline-none focus:border-secondary dark:border-[#263449] dark:bg-nightelev}
