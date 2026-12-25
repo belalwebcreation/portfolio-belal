@@ -1,5 +1,29 @@
 @tailwind base; @tailwind components; @tailwind utilities;
-html{scroll-behavior:smooth} body{font-family:Inter,'Hind Siliguri',system-ui,sans-serif}
-.card{@apply rounded-2xl border border-line bg-white p-6 shadow-sm transition hover:shadow-md dark:border-[#263449] dark:bg-nightcard}
-.btn{@apply inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold transition}
-.input{@apply w-full rounded-xl border border-line bg-white px-4 py-3 outline-none focus:border-secondary dark:border-[#263449] dark:bg-nightelev}
+
+html{scroll-behavior:smooth;scroll-padding-top:110px}
+body{font-family:Inter,'Hind Siliguri',system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:#14B8A6;color:#06251F}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-track{background:#0E1E3A}
+::-webkit-scrollbar-thumb{background:linear-gradient(#2563EB,#14B8A6);border-radius:99px;border:2px solid #0E1E3A}
+
+.card{@apply rounded-[1.6rem] border border-line bg-white p-6 shadow-premium transition duration-300 dark:border-white/10 dark:bg-nightcard}
+.btn{@apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold tracking-wide transition duration-300 hover:-translate-y-0.5 active:translate-y-0}
+.input{@apply w-full rounded-2xl border border-line bg-slate-50/80 px-4 py-3.5 text-[15px] outline-none transition placeholder:text-slate-400 focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/15 dark:border-white/10 dark:bg-nightelev dark:focus:bg-nightelev}
+
+.eyebrow{@apply inline-flex items-center gap-2.5 text-[11px] font-extrabold uppercase tracking-[.28em] text-teal-600 dark:text-accent}
+.eyebrow::before{content:"";@apply h-px w-9 bg-gradient-to-r from-transparent to-accent}
+.grad-text{background:linear-gradient(92deg,#fff 10%,#7DD3FC 45%,#2DD4BF 75%,#C9A86A 110%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.grad-text-light{background:linear-gradient(92deg,#0E1E3A,#2563EB 55%,#0D9488);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dark .grad-text-light{background:linear-gradient(92deg,#fff,#7DD3FC 55%,#2DD4BF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.glass{background:rgba(255,255,255,.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.14)}
+.glass-light{background:rgba(255,255,255,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.dark .glass-light{background:rgba(13,25,48,.78)}
+.hero-grid{background-image:linear-gradient(rgba(148,197,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(148,197,255,.07) 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(ellipse 90% 75% at 50% 35%,black 35%,transparent 100%)}
+.dot-grid{background-image:radial-gradient(rgba(37,99,235,.16) 1.2px,transparent 1.2px);background-size:22px 22px}
+.dark .dot-grid{background-image:radial-gradient(rgba(125,211,252,.14) 1.2px,transparent 1.2px)}
+.ring-conic{background:conic-gradient(from 140deg,#2563EB,#14B8A6,#C9A86A,#2563EB)}
+.card-hover{@apply hover:-translate-y-1.5 hover:shadow-lift}
+.link-line{position:relative}
+.link-line::after{content:"";position:absolute;left:0;bottom:-5px;height:2px;width:0;border-radius:99px;background:linear-gradient(90deg,#2563EB,#14B8A6);transition:width .3s}
+.link-line:hover::after{width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
