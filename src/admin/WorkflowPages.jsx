@@ -26,13 +26,16 @@ export function ClientProjectsPage({ notify }) {
   const [drafts, setDrafts] = useState({})
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   useEffect(() => {
     let active = true
+    setItems(null)
+    setError('')
     apiFetch(`/api/v1/admin/client-projects?status=${status}&q=${encodeURIComponent(query)}`, { auth: true })
       .then((data) => { if (active) setItems(data) })
       .catch((requestError) => { if (active) { setError(requestError.message); setItems([]) } })
     return () => { active = false }
-  }, [status, query])
+  }, [status, query, reloadKey])
   const draftFor = (item) => drafts[item._id] || {
     status: item.status,
     quoteAmount: item.quoteAmount ?? '',
@@ -64,7 +67,7 @@ export function ClientProjectsPage({ notify }) {
     </div>
     <div className="mt-5 flex flex-wrap gap-3"><label className="grid gap-1 text-xs font-bold text-muted">Search<input className="input !py-2.5" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Client, email, project" /></label><label className="grid gap-1 text-xs font-bold text-muted">Stage<select className="input !py-2.5" value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">All stages</option>{projectStatuses.map((value) => <option key={value} value={value}>{value.replace('_', ' ')}</option>)}</select></label></div>
     {!hasApi && <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Connect the backend to manage shared client projects.</p>}
-    {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
+    {error && <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"><span>{error}</span><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="font-bold underline underline-offset-2">Try again</button></div>}
     {items === null ? <p className="mt-8 text-muted">Loading projects…</p> : items.length === 0 ? <p className="card mt-6 text-muted">No client projects match this view.</p> : <div className="mt-6 grid gap-5">{items.map((item) => {
       const values = draftFor(item)
       return <article key={item._id} className="card !p-5 sm:!p-7">

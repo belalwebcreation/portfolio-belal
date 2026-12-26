@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, MotionConfig } from 'framer-motion'
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Check, CheckCircle2, Code2, Download,
-  ExternalLink, Globe2, Layers3, Mail, MapPin, Menu, MessageCircle, Moon,
+  ExternalLink, Github, Globe2, Layers3, Mail, MapPin, Menu, MessageCircle, Moon,
   Send, Server, Sparkles, Sun, UserRound, Workflow, X,
 } from 'lucide-react'
 import {
@@ -85,13 +85,16 @@ function ProjectCard({ project, index, lang }) {
         <p>{t(project.desc, lang)}</p>
         <div className="project-card__bottom">
           <div className="tech-list">{(project.tech || []).map((item) => <span key={item}>{item}</span>)}</div>
-          {protectedProject ? (
-            <a className="text-link" href={site.whatsappLink + '?text=' + encodeURIComponent(lang === 'bn' ? 'Sojib Auto GPS ড্যাশবোর্ডের walkthrough দেখতে চাই।' : 'Could you show me a walkthrough of the Sojib Auto GPS dashboard?')} target="_blank" rel="noreferrer">
-              {lang === 'bn' ? 'ডেমো চাই' : 'Request walkthrough'}<ArrowUpRight size={16} />
-            </a>
-          ) : live ? (
-            <a className="text-link" href={live} target="_blank" rel="noreferrer">{t(ui.liveDemo, lang)}<ArrowUpRight size={16} /></a>
-          ) : null}
+          <div className="project-card__actions">
+            {protectedProject ? (
+              <a className="text-link" href={site.whatsappLink + '?text=' + encodeURIComponent(lang === 'bn' ? 'Sojib Auto GPS ড্যাশবোর্ডের walkthrough দেখতে চাই।' : 'Could you show me a walkthrough of the Sojib Auto GPS dashboard?')} target="_blank" rel="noreferrer">
+                {lang === 'bn' ? 'ডেমো চাই' : 'Request walkthrough'}<ArrowUpRight size={16} />
+              </a>
+            ) : live ? (
+              <a className="text-link" href={live} target="_blank" rel="noreferrer">{t(ui.liveDemo, lang)}<ArrowUpRight size={16} /></a>
+            ) : null}
+            {!protectedProject && project.githubUrl && <a className="text-link" href={project.githubUrl} target="_blank" rel="noreferrer"><Github size={15} />{lang === 'bn' ? 'সোর্স কোড' : 'Source code'}<ArrowUpRight size={16} /></a>}
+          </div>
         </div>
       </div>
     </motion.article>

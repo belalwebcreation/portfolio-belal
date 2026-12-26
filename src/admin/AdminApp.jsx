@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Component, useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone, ClipboardList, Activity,
   Images, Inbox, Settings, BarChart3, LogOut, Plus, Pencil, Trash2, X, Search,
@@ -19,8 +19,8 @@ const ENTITIES = [
   { key: 'projects', label: 'Projects', icon: FolderKanban, titleOf: (x) => x.title?.en || x.slug || '(untitled)',
     seed: () => seedProjects.map((p, i) => ({ _id: localId() + i, slug: p.slug, title: p.title, desc: p.desc, category: p.category, tech: p.tech, liveUrl: p.live || '', featured: !!p.featured, published: true, order: i })),
     fields: [txt('slug', 'Slug (unique)'), bi('title', 'Title'), biArea('desc', 'Description'), bi('category', 'Category'),
-      { name: 'tech', label: 'Tech stack (comma separated)', type: 'csv' }, txt('liveUrl', 'Live URL'), txt('githubUrl', 'GitHub URL'),
-      txt('thumbnail', 'Thumbnail URL'), chk('featured', 'Featured'), chk('published', 'Published'), num('order', 'Display order')] },
+      { name: 'tech', label: 'Tech stack (comma separated)', type: 'csv' }, { name: 'liveUrl', label: 'Live project URL', type: 'url' }, { name: 'githubUrl', label: 'GitHub repository URL', type: 'url' },
+      { name: 'thumbnail', label: 'Thumbnail image URL', type: 'url' }, chk('featured', 'Featured'), chk('published', 'Published'), num('order', 'Display order')] },
   { key: 'services', label: 'Services', icon: Wrench, titleOf: (x) => x.title?.en || '(untitled)',
     seed: () => seedServices.map((s, i) => ({ _id: localId() + i, title: s.title, desc: s.desc, published: true, order: i })),
     fields: [bi('title', 'Title'), biArea('desc', 'Description'), { name: 'tech', label: 'Tech (comma separated)', type: 'csv' }, chk('published', 'Published'), num('order', 'Display order')] },
@@ -36,10 +36,10 @@ const ENTITIES = [
       biArea('content', 'Review'), num('rating', 'Rating (1-5)'), chk('approved', 'Approved'), chk('published', 'Published'), num('order', 'Display order')] },
   { key: 'demos', label: 'Demos', icon: MonitorSmartphone, titleOf: (x) => x.title?.en || '(untitled)',
     seed: () => seedDemos.map((d, i) => ({ _id: localId() + i, title: d.title, liveUrl: d.live || '', published: !!d.live, order: i })),
-    fields: [bi('title', 'Title'), biArea('desc', 'Description'), txt('category', 'Category'), txt('liveUrl', 'Verified live URL (leave empty if none)'),
-      txt('thumbnail', 'Thumbnail URL'), chk('published', 'Published'), num('order', 'Display order')] },
+    fields: [bi('title', 'Title'), biArea('desc', 'Description'), txt('category', 'Category'), { name: 'liveUrl', label: 'Verified live URL (leave empty if none)', type: 'url' },
+      { name: 'thumbnail', label: 'Thumbnail URL', type: 'url' }, chk('published', 'Published'), num('order', 'Display order')] },
   { key: 'gallery', label: 'Gallery', icon: Images, titleOf: (x) => x.title?.en || x.url || '(image)', seed: () => [],
-    fields: [txt('url', 'Image URL'), bi('title', 'Title'), bi('alt', 'Alt text'), txt('category', 'Category'), num('order', 'Display order')] },
+    fields: [{ name: 'url', label: 'Image URL', type: 'url' }, bi('title', 'Title'), bi('alt', 'Alt text'), txt('category', 'Category'), num('order', 'Display order')] },
   { key: 'settings', label: 'Settings', icon: Settings, titleOf: (x) => x.key || '(setting)',
     seed: () => [
       { _id: localId() + 'a', key: 'whatsapp', value: site.whatsapp },
@@ -71,7 +71,19 @@ function Field({ f, value, onChange }) {
     <input className={cls} value={(value || []).join(', ')} onChange={(e) => onChange(e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} /></label>
   if (f.type === 'number') return <label className="text-sm">{f.label}
     <input type="number" className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></label>
+  if (f.type === 'url') return <label className="text-sm">{f.label}
+    <input type="url" inputMode="url" autoComplete="url" placeholder="https://…" className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>
   return <label className="text-sm">{f.label}<input className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>
+}
+
+function ProjectImage({ src, title, compact = false }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
+  const className = compact ? 'h-14 w-20' : 'aspect-[16/9] w-full'
+  return <div className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-slate-100 text-muted dark:border-white/10 dark:bg-nightelev ${className}`}>
+    {src && !failed ? <img src={src} alt={title ? `${title} thumbnail` : 'Project thumbnail'} loading="lazy" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      : <div className="px-2 text-center text-xs font-semibold">{src ? 'Image unavailable' : 'Add a thumbnail URL'}</div>}
+  </div>
 }
 
 function CrudPage({ entity, notify }) {
@@ -101,9 +113,26 @@ function CrudPage({ entity, notify }) {
         if (payload.value === 'true') payload.value = true
         else if (payload.value === 'false') payload.value = false
       }
+      if (entity.key === 'projects') {
+        payload.slug = String(payload.slug || '').trim().toLowerCase()
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug)) throw new Error('Use a unique URL-friendly slug, for example client-dashboard.')
+        if (!payload.title?.en?.trim()) throw new Error('Add the English project title before saving.')
+        for (const field of ['liveUrl', 'githubUrl', 'thumbnail']) {
+          if (!payload[field]) continue
+          try {
+            const url = new URL(payload[field])
+            if (!['http:', 'https:'].includes(url.protocol)) throw new Error()
+          } catch { throw new Error(`Enter a valid https:// URL for ${field}.`) }
+        }
+      }
       if (hasApi) {
-        if (editing._id) await apiFetch(`/api/v1/admin/${entity.key}/${editing._id}`, { method: 'PATCH', body: payload, auth: true })
-        else await apiFetch(`/api/v1/admin/${entity.key}`, { method: 'POST', body: payload, auth: true })
+        const requestPayload = { ...payload }
+        delete requestPayload._id
+        delete requestPayload.__v
+        delete requestPayload.createdAt
+        delete requestPayload.updatedAt
+        if (editing._id) await apiFetch(`/api/v1/admin/${entity.key}/${editing._id}`, { method: 'PATCH', body: requestPayload, auth: true })
+        else await apiFetch(`/api/v1/admin/${entity.key}`, { method: 'POST', body: requestPayload, auth: true })
         await load()
       } else {
         const next = editing._id ? items.map((x) => (x._id === editing._id ? payload : x)) : [{ ...payload, _id: localId() }, ...items]
@@ -123,17 +152,25 @@ function CrudPage({ entity, notify }) {
   }
 
   return <div>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-extrabold text-primary dark:text-white">{entity.label}</h1>
-      <button onClick={() => setEditing(emptyFor(entity))} className="btn bg-primary !py-2 text-white dark:bg-accent dark:text-primary"><Plus size={16} />New</button>
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div><p className="text-xs font-bold uppercase tracking-[.16em] text-secondary dark:text-accent">Portfolio content</p><h1 className="mt-1 text-3xl font-extrabold tracking-tight text-primary dark:text-white">{entity.label}</h1><p className="mt-1 text-sm text-muted">Create, edit, and control what visitors can see.</p></div>
+      <button onClick={() => setEditing(emptyFor(entity))} className="btn bg-primary !py-2.5 text-white dark:bg-accent dark:text-primary"><Plus size={16} />{entity.key === 'projects' ? 'Add project' : `Add ${entity.label.replace(/s$/, '').toLowerCase()}`}</button>
     </div>
-    <label className="relative mt-4 block max-w-sm">
-      <Search size={16} className="absolute left-3 top-3.5 text-muted" />
-      <input className="input !py-2.5 !pl-9" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
-    </label>
-    {error && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
+    <div className="mt-4 flex flex-wrap items-end gap-3">
+      <label className="relative block w-full max-w-sm">
+        <Search size={16} className="absolute left-3 top-3.5 text-muted" />
+        <input className="input !py-2.5 !pl-9" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </label>
+      {hasApi && <button type="button" onClick={load} className="btn border border-line !py-2.5 dark:border-white/10">Reload list</button>}
+    </div>
+    {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
     {items === null ? <p className="mt-8 text-muted">Loading…</p>
       : shown.length === 0 ? <p className="card mt-6 text-muted dark:text-slate-400">No records yet. Use “New” to add the first one.</p>
+      : entity.key === 'projects' ? <div className="mt-6 grid gap-3">{shown.map((x) => <article key={x._id} className="card flex flex-wrap items-center gap-4 !p-4 sm:flex-nowrap">
+          <ProjectImage src={x.thumbnail} title={x.title?.en || x.slug} compact />
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-bold text-primary dark:text-white">{entity.titleOf(x)}</h2><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${x.published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{x.published ? 'Published' : 'Draft'}</span>{x.featured && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">Featured</span>}</div><p className="mt-1 truncate text-sm text-muted">{x.category?.en || x.category || 'No category'}{x.slug ? ` · /${x.slug}` : ''}</p></div>
+          <div className="flex gap-2"><button aria-label={`Edit ${entity.titleOf(x)}`} onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2.5 dark:border-[#263449]"><Pencil size={15} /></button><button aria-label={`Delete ${entity.titleOf(x)}`} onClick={() => remove(x)} className="rounded-lg border border-line p-2.5 text-red-600 dark:border-[#263449]"><Trash2 size={15} /></button></div>
+        </article>)}</div>
       : <div className="card mt-6 !p-0 overflow-x-auto"><table className="w-full text-left text-sm">
           <thead><tr className="border-b border-line dark:border-[#263449]"><th className="p-4">Title</th><th className="p-4">Status</th><th className="p-4 text-right">Actions</th></tr></thead>
           <tbody>{shown.map((x) => <tr key={x._id} className="border-b border-line/60 last:border-0 dark:border-[#263449]/60">
@@ -153,6 +190,10 @@ function CrudPage({ entity, notify }) {
         <div className="mt-5 grid gap-4">
           {entity.fields.map((f) => <Field key={f.name} f={f} value={editing[f.name]} onChange={(v) => setEditing({ ...editing, [f.name]: v })} />)}
         </div>
+        {entity.key === 'projects' && <div className="mt-5 grid gap-4 rounded-2xl border border-line bg-slate-50 p-4 sm:grid-cols-[180px_1fr] dark:border-white/10 dark:bg-nightelev">
+          <ProjectImage src={editing.thumbnail} title={editing.title?.en || editing.slug} />
+          <div className="self-center"><p className="text-xs font-bold uppercase tracking-wider text-muted">Public card preview</p><p className="mt-2 font-bold text-primary dark:text-white">{editing.title?.en || 'Project title'}</p><p className="mt-1 text-sm text-muted">{editing.category?.en || 'Project category'} · {(editing.tech || []).join(', ') || 'Add a tech stack'}</p><p className="mt-3 text-xs text-muted">{editing.published ? 'This project is marked for the public portfolio.' : 'This project stays a draft until Published is checked.'}</p></div>
+        </div>}
         <div className="mt-6 flex gap-3">
           <button disabled={busy} className="btn bg-primary text-white disabled:opacity-60 dark:bg-accent dark:text-primary">{busy ? 'Saving…' : 'Save'}</button>
           <button type="button" onClick={() => setEditing(null)} className="btn border border-line dark:border-[#263449]">Cancel</button>
@@ -305,6 +346,16 @@ function Overview({ go }) {
   </div>
 }
 
+class AdminPageBoundary extends Component {
+  constructor(props) { super(props); this.state = { failed: false } }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(error) { console.error('Admin page render failed:', error) }
+  render() {
+    if (this.state.failed) return <div role="alert" className="card border-rose-200 !p-7 dark:border-rose-900"><p className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-300">This section could not load</p><h2 className="mt-2 text-xl font-extrabold text-primary dark:text-white">Refresh the admin page</h2><p className="mt-2 text-sm text-muted">The rest of the admin workspace is still available. Reload this page to try again.</p><button type="button" onClick={() => location.reload()} className="btn mt-5 w-fit bg-primary !px-4 !py-2 text-white dark:bg-accent dark:text-primary">Reload admin</button></div>
+    return this.props.children
+  }
+}
+
 export default function AdminApp() {
   const [user, setUser] = useState(() => (getToken() ? getUser() : null))
   const [sessionReady, setSessionReady] = useState(() => !hasApi)
@@ -348,31 +399,39 @@ export default function AdminApp() {
     { key: 'contacts', label: 'Contacts', icon: Inbox }, ENTITIES[7], { key: 'analytics', label: 'Analytics', icon: BarChart3 }]
   const entity = ENTITIES.find((x) => x.key === page)
 
-  return <div className="min-h-screen bg-[#F5F7FB] text-ink dark:bg-night dark:text-slate-100 lg:grid lg:grid-cols-[260px_1fr]">
-    <aside className="border-b border-line bg-white p-4 dark:border-[#263449] dark:bg-nightcard lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
+  const activeNav = nav.find((item) => item.key === page)
+  return <div className="min-h-screen bg-[#F5F7FB] text-ink dark:bg-night dark:text-slate-100 lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
+    <aside className="border-b border-line bg-white p-4 dark:border-[#263449] dark:bg-nightcard lg:sticky lg:top-0 lg:h-screen lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:border-b-0 lg:border-r lg:p-5">
       <a href="/" className="text-lg font-extrabold text-primary dark:text-white">Belal<span className="text-accent">WebCreation</span></a>
-      <p className="mt-1 text-sm text-muted">{user.name} · {user.role || 'Admin'}</p>
-      <nav className="mt-5 flex gap-1 overflow-x-auto lg:grid">
+      <p className="mt-1 truncate text-sm text-muted">{user.name} · {user.role || 'Admin'}</p>
+      <nav aria-label="Admin sections" className="mt-5 flex gap-1 overflow-x-auto pb-1 lg:grid lg:overflow-visible lg:pb-0">
         {nav.map((n) => <button key={n.key} onClick={() => go(n.key)}
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${page === n.key ? 'bg-primary text-white dark:bg-accent dark:text-primary' : 'hover:bg-slate-100 dark:hover:bg-nightelev'}`}>
+          aria-current={page === n.key ? 'page' : undefined}
+          className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors lg:w-full ${page === n.key ? 'bg-primary text-white shadow-sm dark:bg-accent dark:text-primary' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-nightelev'}`}>
           <n.icon size={17} />{n.label}</button>)}
       </nav>
-      <div className="mt-5 flex gap-2">
+      <div className="mt-4 flex gap-2 border-t border-line pt-4 dark:border-white/10 lg:mt-5">
         <button onClick={() => setDark(!dark)} className="btn border border-line !px-3 !py-2 dark:border-[#263449]" aria-label="Theme">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
         <a href="/" className="btn border border-line !px-3 !py-2 dark:border-[#263449]"><ExternalLink size={16} />Site</a>
         <button onClick={logout} className="btn border border-line !px-3 !py-2 text-red-600 dark:border-[#263449]"><LogOut size={16} />Logout</button>
       </div>
     </aside>
-    <main className="p-5 md:p-8">
+    <main className="min-w-0 p-5 md:p-8 xl:p-10">
       {!hasApi && <p className="mb-5 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
         <AlertTriangle size={18} className="shrink-0" />Local preview mode — data is stored in this browser only. Connect the backend (VITE_API_URL) for real, shared data.</p>}
-      {page === 'overview' || page === 'analytics' ? <Overview go={go} />
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-5 dark:border-white/10">
+        <div><p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-secondary dark:text-accent">Admin workspace</p><p className="mt-1 text-sm text-muted">Portfolio content, client requests, and team operations</p></div>
+        <span className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-bold text-muted dark:border-white/10 dark:bg-nightcard">{activeNav?.label || 'Overview'}</span>
+      </header>
+      <div className="mx-auto w-full max-w-[1500px]">
+      <AdminPageBoundary key={page}>{page === 'overview' || page === 'analytics' ? <Overview go={go} />
         : page === 'coworkers' ? <CoworkerApplicationsPage notify={notify} />
         : page === 'client-projects' ? <ClientProjectsPage notify={notify} />
         : page === 'tasks' ? <CoworkerTasksPage notify={notify} />
         : page === 'activity' ? <ActivityPage />
         : page === 'contacts' ? <ContactsPage notify={notify} />
-        : entity ? <CrudPage entity={entity} notify={notify} /> : <Overview go={go} />}
+        : entity ? <CrudPage entity={entity} notify={notify} /> : <Overview go={go} />}</AdminPageBoundary>
+      </div>
     </main>
     {toast && <p className="fixed bottom-5 right-5 z-[70] flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 font-semibold text-white shadow-lg dark:bg-accent dark:text-primary">
       <CheckCircle2 size={17} />{toast}</p>}
