@@ -57,6 +57,13 @@ on 401). Without it, a clearly-labelled local preview mode stores data in
 browser localStorage seeded with the real content — never used when an API
 URL is configured, so production cannot silently bypass backend auth.
 
+Portfolio projects use their live project URL as an automatic, responsive hero
+preview; there is no separate thumbnail upload. Project cards and live demos
+open an embedded preview in the portfolio, with refresh and close controls. A
+project site can disable iframe embedding through its own security headers; in
+that case the portfolio shows a notice and offers an explicit open-site
+fallback.
+
 Public site loads services/projects/demos/skills/blog/testimonials from
 `/api/v1/public/*` when the API is configured, including intentional empty
 lists; bundled real content is used when the API is disabled or unavailable.

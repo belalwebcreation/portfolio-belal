@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, MotionConfig } from 'framer-motion'
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Check, CheckCircle2, Code2, Download,
-  ExternalLink, Github, Globe2, Layers3, Mail, MapPin, Menu, MessageCircle, Moon,
+  ExternalLink, Github, Globe2, Layers3, Mail, MapPin, Menu, MessageCircle, Moon, RefreshCw,
   Send, Server, Sparkles, Sun, UserRound, Workflow, X,
 } from 'lucide-react'
 import {
@@ -11,6 +12,7 @@ import {
   testimonials as seedTestimonials,
 } from './data/content.js'
 import { apiFetch, hasApi } from './lib/api.js'
+import ProjectSitePreview from './components/ProjectSitePreview.jsx'
 
 const t = (value, lang) => value?.[lang] ?? value?.en ?? ''
 const enter = (delay = 0) => ({
@@ -38,6 +40,8 @@ function ProjectVisual({ project, lang }) {
   const slug = String(project.slug || '').toLowerCase()
   const kind = slug.includes('royal') ? 'news' : slug.includes('gps') ? 'gps' : 'platform'
   const brand = kind === 'news' ? 'ROYAL BANGLA' : kind === 'gps' ? 'SOJIB AUTO' : 'WEB PLATFORM'
+  const live = project.liveUrl || project.live
+  if (live && slug !== 'sojib-auto-gps') return <ProjectSitePreview className="project-visual" src={live} title={t(project.title, lang)} />
   if (project.thumbnail) {
     return <img className="project-visual project-visual--image" src={project.thumbnail} alt={t(project.title, lang)} loading="lazy" />
   }
@@ -66,12 +70,13 @@ function ProjectVisual({ project, lang }) {
   )
 }
 
-function ProjectCard({ project, index, lang }) {
+function ProjectCard({ project, index, lang, onPreview }) {
   const protectedProject = project.slug === 'sojib-auto-gps'
   const live = project.liveUrl || project.live
   return (
     <motion.article {...enter((index % 2) * 0.08)} className={'project-card' + (project.featured ? ' project-card--featured' : '')}>
-      <ProjectVisual project={project} lang={lang} />
+      {live && !protectedProject ? <button type="button" className="project-card__preview-trigger" onClick={() => onPreview(project)} aria-label={`${lang === 'bn' ? 'প্রজেক্ট দেখুন' : 'Preview project'}: ${t(project.title, lang)}`}><ProjectVisual project={project} lang={lang} /></button>
+        : <ProjectVisual project={project} lang={lang} />}
       <div className="project-card__body">
         <div className="project-card__meta">
           <span>{t(project.category, lang)}</span>
@@ -91,7 +96,7 @@ function ProjectCard({ project, index, lang }) {
                 {lang === 'bn' ? 'ডেমো চাই' : 'Request walkthrough'}<ArrowUpRight size={16} />
               </a>
             ) : live ? (
-              <a className="text-link" href={live} target="_blank" rel="noreferrer">{t(ui.liveDemo, lang)}<ArrowUpRight size={16} /></a>
+              <button type="button" className="text-link project-preview-link" onClick={() => onPreview(project)}>{lang === 'bn' ? 'প্রজেক্ট দেখুন' : 'View project'}<ArrowRight size={16} /></button>
             ) : null}
             {!protectedProject && project.githubUrl && <a className="text-link" href={project.githubUrl} target="_blank" rel="noreferrer"><Github size={15} />{lang === 'bn' ? 'সোর্স কোড' : 'Source code'}<ArrowUpRight size={16} /></a>}
           </div>
@@ -101,11 +106,51 @@ function ProjectCard({ project, index, lang }) {
   )
 }
 
+function ProjectPreviewDialog({ project, lang, onClose }) {
+  const [reloadKey, setReloadKey] = useState(0)
+  const live = project.liveUrl || project.live
+  const title = t(project.title, lang) || 'Project preview'
+  let host = ''
+  try { host = new URL(live).hostname } catch { /* invalid URLs are handled by the preview fallback */ }
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    const closeOnEscape = (event) => { if (event.key === 'Escape') onClose() }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [onClose])
+
+  return createPortal(<div className="project-preview-dialog" role="dialog" aria-modal="true" aria-label={lang === 'bn' ? `${title} প্রজেক্ট প্রিভিউ` : `${title} project preview`} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <section className="project-preview-dialog__window">
+      <header className="project-preview-dialog__bar">
+        <div className="project-preview-dialog__tab">
+          <span className="project-preview-dialog__tab-mark">BW</span>
+          <span className="project-preview-dialog__tab-copy"><strong>{title}</strong><small>{host || (lang === 'bn' ? 'প্রিভিউ লোড হচ্ছে' : 'Loading preview')}</small></span>
+        </div>
+        <div className="project-preview-dialog__actions">
+          <button type="button" onClick={() => setReloadKey((value) => value + 1)} aria-label={lang === 'bn' ? 'প্রিভিউ রিফ্রেশ' : 'Refresh preview'}><RefreshCw size={16} />{lang === 'bn' ? 'রিফ্রেশ' : 'Refresh'}</button>
+          <a href={live} target="_blank" rel="noreferrer" aria-label={lang === 'bn' ? 'নতুন ট্যাবে খুলুন' : 'Open site in a new tab'}><ExternalLink size={16} />{lang === 'bn' ? 'নতুন ট্যাব' : 'Open site'}</a>
+          <button type="button" onClick={onClose} aria-label={lang === 'bn' ? 'প্রিভিউ বন্ধ করুন' : 'Close preview'}><X size={17} /></button>
+        </div>
+      </header>
+      <div className="project-preview-dialog__body">
+        <ProjectSitePreview key={`${live}-${reloadKey}`} className="project-preview-dialog__site" src={live} title={title} interactive loading="eager" />
+      </div>
+      <footer className="project-preview-dialog__note"><p>{lang === 'bn' ? 'ওয়েবসাইটটি যদি embedded preview বন্ধ রাখে, নতুন ট্যাবে খুলে দেখুন।' : 'If this website blocks embedded previews, use “Open site” to view it in a new tab.'}</p><span>{lang === 'bn' ? 'Portfolio preview' : 'Portfolio preview'}</span></footer>
+    </section>
+  </div>, document.body)
+}
+
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'bn')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('all')
+  const [previewProject, setPreviewProject] = useState(null)
   const [sent, setSent] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
@@ -246,10 +291,10 @@ export default function App() {
               <div className="project-filters" role="group" aria-label={L === 'bn' ? 'প্রজেক্ট ফিল্টার' : 'Filter projects'}>
                 {categories.map((category) => <button type="button" key={category} aria-pressed={filter === category} className={filter === category ? 'is-selected' : ''} onClick={() => setFilter(category)}>{category === 'all' ? (L === 'bn' ? 'সব কাজ' : 'All work') : category}</button>)}
               </div>
-              <div className="project-grid">{visibleProjects.map((project, index) => <ProjectCard key={project.slug || project._id || index} project={project} index={index} lang={L} />)}</div>
+              <div className="project-grid">{visibleProjects.map((project, index) => <ProjectCard key={project.slug || project._id || index} project={project} index={index} lang={L} onPreview={setPreviewProject} />)}</div>
               <div id="demos" className="demo-strip">
                 <div><p className="eyebrow"><span />{L === 'bn' ? 'নিজে দেখে নিন' : 'See it in action'}</p><h3>{L === 'bn' ? 'লাইভ ডেমো' : 'Live demos'}</h3></div>
-                <div className="demo-links">{liveDemos.map((demo, index) => <a key={demo.liveUrl || demo.live || index} href={demo.liveUrl || demo.live} target="_blank" rel="noreferrer"><span>{t(demo.title, L)}</span><ArrowUpRight size={17} /></a>)}</div>
+                <div className="demo-links">{liveDemos.map((demo, index) => <button type="button" key={demo.liveUrl || demo.live || index} onClick={() => setPreviewProject(demo)} aria-label={`${L === 'bn' ? 'ডেমো দেখুন' : 'Preview demo'}: ${t(demo.title, L)}`}><span>{t(demo.title, L)}</span><ArrowRight size={17} /></button>)}</div>
               </div>
             </div>
           </section>
@@ -338,6 +383,7 @@ export default function App() {
           </div>
         </footer>
         <a className="whatsapp-float" href={site.whatsappLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={20} /><span>WhatsApp</span></a>
+        {previewProject && <ProjectPreviewDialog project={previewProject} lang={L} onClose={() => setPreviewProject(null)} />}
       </div>
     </MotionConfig>
   )
