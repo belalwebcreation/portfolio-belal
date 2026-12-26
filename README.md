@@ -10,7 +10,7 @@ Bilingual বাংলা/English toggle, dark/light mode (both persisted), hero
 services (10), projects with category filter, demo showcase (15 categories,
 only verified live demos linked), skills, experience/education timeline,
 honest empty states for testimonials/blog, contact form with validation,
-footer, floating WhatsApp button.
+footer, floating WhatsApp button, and the BelalWeb AI MERN support chat.
 
 Real data only: Royal Bangla, Sojib Auto GPS dashboard, 3 live demos
 (business / Rajshahi Bazar e-commerce / Swad Ghor restaurant). Travel agency
@@ -34,7 +34,7 @@ CoworkerDocument, Project, Service, Skill,
 Testimonial, BlogPost, DemoWebsite, GalleryImage, ContactMessage,
 SiteSetting, AnalyticsEvent, AuditLog), JWT access + refresh cookie,
 bcrypt password hashing, permission-based `authorize()` middleware,
-public API `/api/v1/public/*`, admin CRUD `/api/v1/admin/*`, rate limiting,
+public API `/api/v1/public/*`, BelalWeb AI `/api/v1/assistant/chat`, admin CRUD `/api/v1/admin/*`, rate limiting,
 Helmet, CORS allow-list.
 
 ```bash
@@ -117,7 +117,13 @@ support CSV export or filtering where available.
 5. For email alerts, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`,
    `SMTP_USER`, and `SMTP_PASS` in `backend/.env`. Leave them blank to disable
    outbound notifications without blocking account or project actions.
-6. Install backend dependencies and start the backend:
+6. To enable BelalWeb AI, set `OPENAI_API_KEY` in `backend/.env` or the backend
+   host's secret environment. `OPENAI_MODEL` is optional and defaults to
+   `gpt-6.1-terra`. Keep the key in the backend; do not add it to a `VITE_`
+   frontend variable. Chat messages are sent to OpenAI for answer generation;
+   this app does not save chat history in MongoDB. Restart or redeploy the
+   backend after adding the key.
+7. Install backend dependencies and start the backend:
 
 ```bash
 cd backend
@@ -134,9 +140,8 @@ running MongoDB backend.
 The backend requires Node.js 22 or newer.
 
 OAuth API routes validate Google ID tokens on the server and validate Facebook
-user tokens against the configured Meta app. The client and admin sign-in modes
-are together at `/login`; opening `/admin` sends a signed-out admin to that
-same page. Admin Google sign-in requires the Google account email to match
+user tokens against the configured Meta app. A single sign-in page is used for
+all accounts; admin Google sign-in requires the Google account email to match
 `ADMIN_EMAIL`. See the official setup guidance:
 [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
 and [Meta access-token debugging](https://developers.facebook.com/docs/facebook-login/guides/access-tokens/debugging/).

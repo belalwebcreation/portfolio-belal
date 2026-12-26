@@ -12,6 +12,7 @@ import {
   testimonials as seedTestimonials,
 } from './data/content.js'
 import { apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession } from './lib/api.js'
+import BelalWebAI from './components/BelalWebAI.jsx'
 import ProjectSitePreview from './components/ProjectSitePreview.jsx'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
@@ -140,7 +141,17 @@ function ProjectVisual({ project, lang }) {
   const kind = slug.includes('royal') ? 'news' : slug.includes('gps') ? 'gps' : 'platform'
   const brand = kind === 'news' ? 'ROYAL BANGLA' : kind === 'gps' ? 'SOJIB AUTO' : 'WEB PLATFORM'
   const live = project.liveUrl || project.live
-  if (live && slug !== 'sojib-auto-gps') return <ProjectSitePreview className="project-visual" src={live} title={t(project.title, lang)} />
+  if (live && slug !== 'sojib-auto-gps') {
+    let host = ''
+    try { host = new URL(live).hostname.replace(/^www\./, '') } catch { /* ProjectSitePreview handles invalid URLs. */ }
+    return <div className="project-visual project-visual--live" aria-hidden="true">
+      <div className="project-browser">
+        <div className="project-browser__bar"><span className="project-browser__dots"><i /><i /><i /></span><span className="project-browser__address">{host || 'Live project'}</span><span className="project-browser__secure" /></div>
+        <ProjectSitePreview className="project-browser__screen" src={live} title={t(project.title, lang)} />
+      </div>
+      <span className="project-visual__badge"><i />{lang === 'bn' ? 'লাইভ প্রিভিউ' : 'Live preview'}</span>
+    </div>
+  }
   if (project.thumbnail) {
     return <img className="project-visual project-visual--image" src={project.thumbnail} alt={t(project.title, lang)} loading="lazy" />
   }
@@ -173,7 +184,7 @@ function ProjectCard({ project, index, lang, onPreview }) {
   const protectedProject = project.slug === 'sojib-auto-gps'
   const live = project.liveUrl || project.live
   return (
-    <motion.article {...enter((index % 2) * 0.08)} className={'project-card' + (project.featured ? ' project-card--featured' : '')}>
+    <motion.article {...enter((index % 2) * 0.08)} className="project-card">
       {live && !protectedProject ? <button type="button" className="project-card__preview-trigger" onClick={() => onPreview(project)} aria-label={`${lang === 'bn' ? 'প্রজেক্ট দেখুন' : 'Preview project'}: ${t(project.title, lang)}`}><ProjectVisual project={project} lang={lang} /></button>
         : <ProjectVisual project={project} lang={lang} />}
       <div className="project-card__body">
@@ -555,6 +566,7 @@ export default function App() {
           </div>
         </footer>
         <a className="whatsapp-float" href={site.whatsappLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={20} /><span>WhatsApp</span></a>
+        <BelalWebAI lang={L} />
         {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} onSignedIn={completePromptSignIn} />}
         {previewProject && <ProjectPreviewDialog project={previewProject} lang={L} onClose={() => setPreviewProject(null)} />}
       </div>
