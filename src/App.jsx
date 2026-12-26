@@ -106,6 +106,21 @@ function ProjectCard({ project, index, lang, onPreview }) {
   )
 }
 
+function DemoCard({ demo, index, lang, onPreview }) {
+  const title = t(demo.title, lang) || 'Live website demo'
+  const live = demo.liveUrl || demo.live
+  return <motion.article {...enter((index % 3) * 0.06)} className="demo-card">
+    <button type="button" className="demo-card__thumbnail-trigger" onClick={() => onPreview(demo)} aria-label={`${lang === 'bn' ? 'ডেমো দেখুন' : 'Preview demo'}: ${title}`}>
+      <ProjectSitePreview src={live} title={title} className="demo-card__thumbnail" />
+      <span className="demo-card__badge">{lang === 'bn' ? 'লাইভ ডেমো' : 'Live demo'}</span>
+    </button>
+    <div className="demo-card__body">
+      <div><p className="demo-card__category">{demo.category || (lang === 'bn' ? 'ওয়েবসাইট' : 'Website')}</p><h4>{title}</h4>{t(demo.desc, lang) && <p className="demo-card__description">{t(demo.desc, lang)}</p>}</div>
+      <button type="button" className="text-link project-preview-link" onClick={() => onPreview(demo)}>{lang === 'bn' ? 'দেখুন' : 'Preview'}<ArrowRight size={16} /></button>
+    </div>
+  </motion.article>
+}
+
 function ProjectPreviewDialog({ project, lang, onClose }) {
   const [reloadKey, setReloadKey] = useState(0)
   const live = project.liveUrl || project.live
@@ -293,8 +308,8 @@ export default function App() {
               </div>
               <div className="project-grid">{visibleProjects.map((project, index) => <ProjectCard key={project.slug || project._id || index} project={project} index={index} lang={L} onPreview={setPreviewProject} />)}</div>
               <div id="demos" className="demo-strip">
-                <div><p className="eyebrow"><span />{L === 'bn' ? 'নিজে দেখে নিন' : 'See it in action'}</p><h3>{L === 'bn' ? 'লাইভ ডেমো' : 'Live demos'}</h3></div>
-                <div className="demo-links">{liveDemos.map((demo, index) => <button type="button" key={demo.liveUrl || demo.live || index} onClick={() => setPreviewProject(demo)} aria-label={`${L === 'bn' ? 'ডেমো দেখুন' : 'Preview demo'}: ${t(demo.title, L)}`}><span>{t(demo.title, L)}</span><ArrowRight size={17} /></button>)}</div>
+                <div className="demo-strip__heading"><div><p className="eyebrow"><span />{L === 'bn' ? 'নিজে দেখে নিন' : 'See it in action'}</p><h3>{L === 'bn' ? 'লাইভ ডেমো' : 'Live demos'}</h3></div><p>{L === 'bn' ? 'প্রতিটি ডেমো এখানেই preview করে দেখুন।' : 'Preview each website here without leaving the portfolio.'}</p></div>
+                <div className="demo-grid">{liveDemos.map((demo, index) => <DemoCard key={demo.liveUrl || demo.live || demo._id || index} demo={demo} index={index} lang={L} onPreview={setPreviewProject} />)}</div>
               </div>
             </div>
           </section>
