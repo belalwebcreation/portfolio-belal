@@ -9,6 +9,10 @@ function safePreviewUrl(value) {
 
 export default function ProjectSitePreview({ src, title, interactive = false, className = '', loading = 'lazy' }) {
   const url = safePreviewUrl(src)
+  // External sites need their own origin for client APIs; same-origin frames stay more restricted.
+  const frameSandbox = url && new URL(url).origin !== window.location.origin
+    ? 'allow-forms allow-scripts allow-same-origin'
+    : 'allow-forms allow-scripts'
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [url])
 
@@ -22,7 +26,7 @@ export default function ProjectSitePreview({ src, title, interactive = false, cl
       title={`${title || 'Project'} live website preview`}
       src={url}
       loading={loading}
-      sandbox="allow-forms allow-scripts"
+      sandbox={frameSandbox}
       referrerPolicy="strict-origin-when-cross-origin"
       tabIndex={interactive ? 0 : -1}
       onError={() => setFailed(true)}
