@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone, ClipboardList, Activity,
   Images, Inbox, Settings, BarChart3, LogOut, Plus, Pencil, Trash2, X, Search,
@@ -15,6 +15,7 @@ const txt = (name, label) => ({ name, label, type: 'text' })
 const chk = (name, label) => ({ name, label, type: 'check' })
 const num = (name, label) => ({ name, label, type: 'number' })
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const ENTITIES = [
   { key: 'projects', label: 'Projects', icon: FolderKanban, titleOf: (x) => x.title?.en || x.slug || '(untitled)',
     seed: () => seedProjects.map((p, i) => ({ _id: localId() + i, slug: p.slug, title: p.title, desc: p.desc, category: p.category, tech: p.tech, liveUrl: p.live || '', featured: !!p.featured, published: true, order: i })),
@@ -313,6 +314,34 @@ export default function AdminApp() {
   const [toast, setToast] = useState('')
   const [login, setLogin] = useState({ email: '', password: '' })
   const [loginError, setLoginError] = useState(''); const [busy, setBusy] = useState(false)
+  const googleContainer = useRef(null); const googleHandler = useRef(null); const [csrfToken, setCsrfToken] = useState('')
+  googleHandler.current = async (credential) => {
+    if (!csrfToken) return setLoginError('Google sign-in is still preparing. Reload and try again.')
+    setBusy(true); setLoginError('')
+    try {
+      const data = await apiFetch('/api/v1/auth/oauth/google', { method: 'POST', body: { credential, csrfToken } })
+      if (data.user?.accountType !== 'admin') { await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {}); throw new Error('This Google account does not have admin access.') }
+      setSession(data.accessToken, data.user); setUser(data.user)
+    } catch (err) { setLoginError(err.message) } finally { setBusy(false) }
+  }
+  useEffect(() => {
+    if (!hasApi || !GOOGLE_CLIENT_ID || user) return undefined
+    let active = true
+    apiFetch('/api/v1/auth/csrf').then((d) => { if (active) setCsrfToken(d.csrfToken) }).catch(() => {})
+    const render = () => {
+      if (!active || !googleContainer.current || !window.google?.accounts?.id) return
+      window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => googleHandler.current?.(r.credential) })
+      googleContainer.current.innerHTML = ''
+      window.google.accounts.id.renderButton(googleContainer.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(360, googleContainer.current.clientWidth || 360) })
+    }
+    if (window.google?.accounts?.id) render()
+    else {
+      let script = document.getElementById('google-identity-services')
+      if (!script) { script = document.createElement('script'); script.id = 'google-identity-services'; script.src = 'https://accounts.google.com/gsi/client'; script.async = true; document.head.appendChild(script) }
+      script.addEventListener('load', render)
+    }
+    return () => { active = false }
+  }, [user])
 
   useEffect(() => { document.title = 'Admin — BelalWebCreation' }, [])
   useEffect(() => {
@@ -361,6 +390,7 @@ export default function AdminApp() {
         <input required type="email" className="input" placeholder="Admin email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} />
         <input required type="password" className="input" placeholder="Password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
         <button disabled={busy} className="btn justify-center bg-primary text-white disabled:opacity-60 dark:bg-accent dark:text-primary">{busy ? 'Logging in…' : 'Login'}</button>
+        {hasApi && GOOGLE_CLIENT_ID && <><div className="flex items-center gap-3 text-xs font-semibold text-muted"><span className="h-px flex-1 bg-line dark:bg-white/10" />or<span className="h-px flex-1 bg-line dark:bg-white/10" /></div><div ref={googleContainer} className="flex min-h-11 justify-center" /></>}
         <a href="/" className="text-center text-sm font-semibold text-secondary">← Back to website</a>
       </div>
     </form></div>

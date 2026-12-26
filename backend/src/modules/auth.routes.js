@@ -78,14 +78,7 @@ r.post('/login', passwordLoginLimiter, asyncHandler(async (req, res) => {
 async function createOrFindSocialUser({ provider, providerId, email, name }) {
   const key = `${provider}:${providerId}`
   let user = await User.findOne({ 'providerAccounts.key': key }).populate('role')
-  if (user) {
-    if (adminRoleNames.has(user.role?.name)) {
-      const error = new Error('For security, sign in to this administrator account with its password login.')
-      error.status = 409
-      throw error
-    }
-    return user
-  }
+  if (user) return user
 
   const normalizedEmail = String(email || '').trim().toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
@@ -100,6 +93,12 @@ async function createOrFindSocialUser({ provider, providerId, email, name }) {
     throw error
   }
   if (user && adminRoleNames.has(user.role?.name)) {
+    const adminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase()
+    if (provider === 'google' && adminEmail && normalizedEmail === adminEmail) {
+      user.providerAccounts = [...(user.providerAccounts || []), { provider, providerId: String(providerId), key, email: normalizedEmail, linkedAt: new Date() }]
+      await user.save()
+      return User.findById(user.id).populate('role')
+    }
     const error = new Error('For security, sign in to this administrator account with its existing login method.')
     error.status = 409
     throw error
