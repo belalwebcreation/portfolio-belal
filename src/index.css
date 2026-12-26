@@ -53,6 +53,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .nav-account, .nav-language, .nav-theme, .nav-menu { display: grid; min-width: 38px; height: 38px; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; text-decoration: none; }
 .nav-language { width: auto; padding: 0 12px; font: inherit; font-size: 12px; font-weight: 800; }
 .nav-account:hover, .nav-language:hover, .nav-theme:hover { border-color: #93aa60; }
+.account-menu { position: relative; }
+.nav-account--profile { position: relative; overflow: visible; padding: 3px; }
+.account-avatar { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-soft); color: var(--forest); font-size: 10px; font-weight: 850; }
+.account-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.account-avatar--small { width: 42px; height: 42px; font-size: 13px; }
+.account-avatar__online { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: #67a55b; }
+.account-menu__panel { position: absolute; top: calc(100% + 12px); right: 0; z-index: 80; width: min(310px,calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 12px; color: var(--ink); box-shadow: 0 22px 65px rgba(13,25,17,.2); }
+.account-menu__identity { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 5px 5px 13px; }
+.account-menu__identity > div { display: grid; min-width: 0; gap: 3px; }
+.account-menu__identity strong,.account-menu__identity span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu__identity strong { font-size: 12px; }
+.account-menu__identity > div > span { color: var(--muted); font-size: 10px; }
+.account-menu__destination,.account-menu__logout { display: flex; width: 100%; min-height: 40px; align-items: center; justify-content: space-between; gap: 8px; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 10px 5px; color: var(--ink); font: inherit; font-size: 11px; font-weight: 750; text-align: left; text-decoration: none; cursor: pointer; }
+.account-menu__logout { justify-content: flex-start; color: #a34136; }
+.account-menu__destination:hover,.account-menu__logout:hover { color: #688d36; }
 .nav-cta { display: inline-flex; height: 40px; align-items: center; gap: 8px; margin-left: 4px; border-radius: 999px; background: var(--forest); padding: 0 16px; color: white; font-size: 12px; font-weight: 750; text-decoration: none; transition: transform .2s ease, background .2s ease; }
 .nav-cta:hover { transform: translateY(-1px); background: #285543; }
 .nav-menu { display: none; }
@@ -311,6 +326,13 @@ textarea.input { min-height: 103px; resize: vertical; }
 .footer-bottom a { color: var(--lime); font-weight: 750; text-decoration: none; }
 .whatsapp-float { position: fixed; right: 20px; bottom: 19px; z-index: 40; display: inline-flex; min-height: 43px; align-items: center; gap: 7px; border: 1px solid rgba(255,255,255,.34); border-radius: 999px; background: #1b4735; padding: 0 14px; color: white; box-shadow: 0 5px 18px rgba(8,20,14,.2); font-size: 11px; font-weight: 800; text-decoration: none; transition: transform .2s ease; }
 .whatsapp-float:hover { transform: translateY(-2px); }.whatsapp-float svg { color: var(--lime); }
+.signin-prompt { position: fixed; right: 20px; bottom: 73px; z-index: 45; width: min(330px,calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 17px 18px 16px; color: var(--ink); box-shadow: 0 20px 58px rgba(13,25,17,.2); animation: signin-prompt-in .28s ease-out both; }
+.signin-prompt__close { position: absolute; top: 10px; right: 10px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.signin-prompt__eyebrow { display: block; padding-right: 29px; color: #688d36; font-size: 9px; font-weight: 850; letter-spacing: .13em; }
+.signin-prompt > p { max-width: 245px; margin: 8px 0 14px; font-family: "Space Grotesk","Hind Siliguri",sans-serif; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.signin-prompt > a { display: inline-flex; min-height: 39px; align-items: center; gap: 8px; border-radius: 999px; background: var(--forest); padding: 0 14px; color: #fff; font-size: 11px; font-weight: 800; text-decoration: none; }
+.signin-prompt > a:hover { background: #285543; }
+@keyframes signin-prompt-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Shared components used by the client portal and admin dashboard. */
 .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold transition duration-200 hover:-translate-y-0.5 active:translate-y-0; }

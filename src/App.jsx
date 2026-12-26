@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, MotionConfig } from 'framer-motion'
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Check, CheckCircle2, Code2, Download,
-  ExternalLink, Github, Globe2, Layers3, Mail, MapPin, Menu, MessageCircle, Moon, RefreshCw,
+  ExternalLink, Github, Globe2, Layers3, LogOut, Mail, MapPin, Menu, MessageCircle, Moon, RefreshCw,
   Send, Server, Sparkles, Sun, UserRound, Workflow, X,
 } from 'lucide-react'
 import {
@@ -11,10 +11,13 @@ import {
   demos as seedDemos, skills as seedSkills, timeline, blogPosts as seedBlog,
   testimonials as seedTestimonials,
 } from './data/content.js'
-import { apiFetch, hasApi } from './lib/api.js'
+import { apiFetch, clearSession, getToken, getUser, hasApi, restoreSession } from './lib/api.js'
 import ProjectSitePreview from './components/ProjectSitePreview.jsx'
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+const SIGN_IN_PROMPT_KEY = 'portfolio-google-signin-dismissed'
 const t = (value, lang) => value?.[lang] ?? value?.en ?? ''
+const initials = (user) => String(user?.name || user?.email || 'Client').trim().split(/[\s@]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'C'
 const enter = (delay = 0) => ({
   initial: { opacity: 0, y: 20 },
   whileInView: { opacity: 1, y: 0 },
@@ -23,6 +26,23 @@ const enter = (delay = 0) => ({
 })
 const stack = ['MongoDB', 'Express.js', 'React.js', 'Node.js', 'REST APIs', 'Tailwind CSS', 'Git & GitHub']
 const icons = [Globe2, Layers3, Workflow, Code2, Server, Sparkles]
+
+function AccountAvatar({ user, small = false }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [user?.avatarUrl])
+  return <span className={`account-avatar${small ? ' account-avatar--small' : ''}`}>
+    {user?.avatarUrl && !failed ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : <span aria-hidden="true">{initials(user)}</span>}
+  </span>
+}
+
+function SignInPrompt({ lang, onDismiss }) {
+  return <aside className="signin-prompt" aria-label={lang === 'bn' ? 'Google দিয়ে সাইন ইন' : 'Sign in with Google'}>
+    <button type="button" className="signin-prompt__close" aria-label={lang === 'bn' ? 'বার্তা বন্ধ করুন' : 'Dismiss sign-in suggestion'} onClick={onDismiss}><X size={15} /></button>
+    <span className="signin-prompt__eyebrow">{lang === 'bn' ? 'আপনার ক্লায়েন্ট পোর্টাল' : 'YOUR CLIENT PORTAL'}</span>
+    <p>{lang === 'bn' ? 'প্রজেক্টের আপডেট এক জায়গায় রাখুন।' : 'Keep your project updates in one place.'}</p>
+    <a href="/login?next=%2Fclient" onClick={onDismiss}>{lang === 'bn' ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google'}<ArrowRight size={15} /></a>
+  </aside>
+}
 
 function SectionHeading({ kicker, title, desc, lang }) {
   return (
@@ -164,6 +184,11 @@ export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'bn')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const [open, setOpen] = useState(false)
+  const [accountUser, setAccountUser] = useState(() => hasApi ? getUser() : (getToken() ? getUser() : null))
+  const [accountReady, setAccountReady] = useState(() => !hasApi)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const [showSignInPrompt, setShowSignInPrompt] = useState(false)
+  const accountMenuRef = useRef(null)
   const [filter, setFilter] = useState('all')
   const [previewProject, setPreviewProject] = useState(null)
   const [sent, setSent] = useState('')
@@ -176,6 +201,31 @@ export default function App() {
   const [skills, setSkills] = useState(seedSkills)
   const [blogPosts, setBlogPosts] = useState(seedBlog)
   const [testimonials, setTestimonials] = useState(seedTestimonials)
+
+  useEffect(() => {
+    if (!hasApi) return undefined
+    let active = true
+    restoreSession().then((data) => { if (active) setAccountUser(data?.user || null) })
+      .catch(() => { if (active) setAccountUser(null) })
+      .finally(() => { if (active) setAccountReady(true) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!accountReady || accountUser || !hasApi || !GOOGLE_CLIENT_ID) { setShowSignInPrompt(false); return undefined }
+    try { if (sessionStorage.getItem(SIGN_IN_PROMPT_KEY) === '1') return undefined } catch { /* show the prompt if browser storage is unavailable */ }
+    const timer = window.setTimeout(() => setShowSignInPrompt(true), 4500)
+    return () => window.clearTimeout(timer)
+  }, [accountReady, accountUser])
+
+  useEffect(() => {
+    if (!accountMenuOpen) return undefined
+    const closeOutside = (event) => { if (!accountMenuRef.current?.contains(event.target)) setAccountMenuOpen(false) }
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setAccountMenuOpen(false) }
+    window.addEventListener('pointerdown', closeOutside)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => { window.removeEventListener('pointerdown', closeOutside); window.removeEventListener('keydown', closeOnEscape) }
+  }, [accountMenuOpen])
 
   useEffect(() => {
     if (!hasApi) return
@@ -223,6 +273,18 @@ export default function App() {
   const L = lang
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }))
 
+  async function logoutAccount() {
+    if (hasApi) await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {})
+    clearSession()
+    setAccountUser(null)
+    setAccountMenuOpen(false)
+  }
+
+  function dismissSignInPrompt() {
+    try { sessionStorage.setItem(SIGN_IN_PROMPT_KEY, '1') } catch { /* dismissal still applies for this page view */ }
+    setShowSignInPrompt(false)
+  }
+
   async function submit(event) {
     event.preventDefault()
     setSending(true)
@@ -256,7 +318,16 @@ export default function App() {
               {nav.map(([id, label]) => <a key={id} href={'#' + id}>{t(label, L)}</a>)}
             </nav>
             <div className="nav-actions">
-              <a href="/login" className="nav-account" aria-label={L === 'bn' ? 'ক্লায়েন্ট পোর্টাল' : 'Client portal'}><UserRound size={18} /></a>
+              {accountUser ? <div className="account-menu" ref={accountMenuRef}>
+                <button type="button" className="nav-account nav-account--profile" aria-label={L === 'bn' ? `${accountUser.name || accountUser.email} অ্যাকাউন্ট মেনু` : `${accountUser.name || accountUser.email} account menu`} aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen((value) => !value)}>
+                  <AccountAvatar user={accountUser} /><span className="account-avatar__online" aria-hidden="true" />
+                </button>
+                {accountMenuOpen && <div className="account-menu__panel">
+                  <div className="account-menu__identity"><AccountAvatar user={accountUser} small /><div><strong>{accountUser.name || 'Client account'}</strong><span>{accountUser.email}</span></div></div>
+                  <a className="account-menu__destination" href={accountUser.accountType === 'admin' ? '/admin' : accountUser.accountType === 'coworker' ? '/coworker' : '/client'}>{accountUser.accountType === 'admin' ? (L === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin dashboard') : accountUser.accountType === 'coworker' ? (L === 'bn' ? 'কোলাবোরেটর ওয়ার্কস্পেস' : 'Collaborator workspace') : (L === 'bn' ? 'ক্লায়েন্ট পোর্টাল' : 'Client portal')}<ArrowRight size={15} /></a>
+                  <button type="button" className="account-menu__logout" onClick={logoutAccount}><LogOut size={15} />{L === 'bn' ? 'সাইন আউট' : 'Sign out'}</button>
+                </div>}
+              </div> : <a href="/login" className="nav-account" aria-label={L === 'bn' ? 'ক্লায়েন্ট পোর্টাল' : 'Client portal'}><UserRound size={18} /></a>}
               <button type="button" className="nav-language" onClick={() => setLang(L === 'bn' ? 'en' : 'bn')}>{L === 'bn' ? 'EN' : 'বাংলা'}</button>
               <button type="button" className="nav-theme" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
               <a href="#contact" className="nav-cta">{L === 'bn' ? 'প্রজেক্ট নিয়ে কথা বলুন' : 'Start a project'}<ArrowUpRight size={16} /></a>
@@ -398,6 +469,7 @@ export default function App() {
           </div>
         </footer>
         <a className="whatsapp-float" href={site.whatsappLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={20} /><span>WhatsApp</span></a>
+        {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} />}
         {previewProject && <ProjectPreviewDialog project={previewProject} lang={L} onClose={() => setPreviewProject(null)} />}
       </div>
     </MotionConfig>

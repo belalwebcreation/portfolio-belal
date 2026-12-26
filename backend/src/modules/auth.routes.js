@@ -14,6 +14,9 @@ const oauthLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHe
 const passwordLoginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false })
 const refreshLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false })
 const adminRoleNames = new Set(['Super Admin', 'Admin', 'Content Manager', 'Support Manager'])
+const normalizeAvatarUrl = (value) => {
+  try { const url = new URL(String(value || '')); return url.protocol === 'https:' ? url.href : '' } catch { return '' }
+}
 
 const cookieOptions = (maxAge) => {
   const defaultSameSite = process.env.NODE_ENV === 'production' ? 'none' : 'lax'
@@ -38,6 +41,7 @@ const publicUser = (u) => {
     id: u.id,
     name: u.name,
     email: u.email,
+    avatarUrl: u.avatarUrl || '',
     role: roleName,
     permissions: u.role?.permissions || [],
     accountType,
@@ -79,10 +83,18 @@ r.post('/login', passwordLoginLimiter, asyncHandler(async (req, res) => {
   res.json(await issueSession(res, user))
 }))
 
-async function createOrFindSocialUser({ provider, providerId, email, name }) {
+async function createOrFindSocialUser({ provider, providerId, email, name, avatarUrl }) {
   const key = `${provider}:${providerId}`
+  const safeAvatarUrl = normalizeAvatarUrl(avatarUrl)
   let user = await User.findOne({ 'providerAccounts.key': key }).populate('role')
-  if (user) return user
+  if (user) {
+    if (safeAvatarUrl && user.avatarUrl !== safeAvatarUrl) {
+      user.avatarUrl = safeAvatarUrl
+      await user.save()
+      return User.findById(user.id).populate('role')
+    }
+    return user
+  }
 
   const normalizedEmail = String(email || '').trim().toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
@@ -100,6 +112,7 @@ async function createOrFindSocialUser({ provider, providerId, email, name }) {
     const adminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase()
     if (provider === 'google' && adminEmail && normalizedEmail === adminEmail) {
       user.providerAccounts = [...(user.providerAccounts || []), { provider, providerId: String(providerId), key, email: normalizedEmail, linkedAt: new Date() }]
+      if (safeAvatarUrl) user.avatarUrl = safeAvatarUrl
       await user.save()
       return User.findById(user.id).populate('role')
     }
@@ -114,7 +127,7 @@ async function createOrFindSocialUser({ provider, providerId, email, name }) {
   }
   const account = { provider, providerId: String(providerId), key, email: normalizedEmail, linkedAt: new Date() }
   const clientRole = await findRole('Client')
-  user = await User.create({ name: String(name || 'Client').trim().slice(0, 120), email: normalizedEmail, providerAccounts: [account], accountType: 'client', coworkerStatus: 'not_applied', role: clientRole.id })
+  user = await User.create({ name: String(name || 'Client').trim().slice(0, 120), email: normalizedEmail, avatarUrl: safeAvatarUrl, providerAccounts: [account], accountType: 'client', coworkerStatus: 'not_applied', role: clientRole.id })
   return User.findById(user.id).populate('role')
 }
 
@@ -127,7 +140,7 @@ r.post('/oauth/google', oauthLimiter, verifyCsrf, asyncHandler(async (req, res) 
     const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: clientId })
     const payload = ticket.getPayload()
     if (!payload?.sub || !payload.email || payload.email_verified !== true) return res.status(401).json({ error: 'Google did not confirm this email address.' })
-    const user = await createOrFindSocialUser({ provider: 'google', providerId: payload.sub, email: payload.email, name: payload.name })
+    const user = await createOrFindSocialUser({ provider: 'google', providerId: payload.sub, email: payload.email, name: payload.name, avatarUrl: payload.picture })
     if (!user?.isActive) return res.status(403).json({ error: 'Account inactive' })
     res.json(await issueSession(res, user))
   } catch (error) {
@@ -157,14 +170,14 @@ r.post('/oauth/facebook', oauthLimiter, verifyCsrf, asyncHandler(async (req, res
       return res.status(401).json({ error: 'Facebook sign-in could not be verified. Try again.' })
     }
     const profileUrl = new URL(`https://graph.facebook.com/${graphVersion}/me`)
-    profileUrl.searchParams.set('fields', 'id,name,email')
+    profileUrl.searchParams.set('fields', 'id,name,email,picture.type(large)')
     profileUrl.searchParams.set('access_token', userToken)
     const profileResponse = await fetch(profileUrl, { signal: AbortSignal.timeout(8000), cache: 'no-store' })
     const profile = await profileResponse.json()
     if (!profileResponse.ok || profile.id !== debug.data.user_id || !profile.email) {
       return res.status(422).json({ error: 'Facebook did not return an email address. Try Google sign-in or contact the administrator.' })
     }
-    const user = await createOrFindSocialUser({ provider: 'facebook', providerId: profile.id, email: profile.email, name: profile.name })
+    const user = await createOrFindSocialUser({ provider: 'facebook', providerId: profile.id, email: profile.email, name: profile.name, avatarUrl: profile.picture?.data?.url })
     if (!user?.isActive) return res.status(403).json({ error: 'Account inactive' })
     res.json(await issueSession(res, user))
   } catch (error) {

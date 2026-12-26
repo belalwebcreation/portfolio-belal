@@ -7,6 +7,7 @@ const providerAccount=new Schema({provider:{type:String,enum:['google','facebook
 const userSchema=new Schema({
   name:{type:String,trim:true,maxLength:120},
   email:{type:String,unique:true,required:true,lowercase:true,trim:true},
+  avatarUrl:{type:String,default:''},
   passwordHash:{type:String,select:false},
   providerAccounts:{type:[providerAccount],default:[]},
   accountType:{type:String,enum:['client','coworker'],default:'client'},
