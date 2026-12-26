@@ -82,7 +82,7 @@ export default function BelalWebAI({ lang = 'en' }) {
         <input value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} placeholder={isBangla ? 'MERN নিয়ে কিছু জিজ্ঞাসা করুন…' : 'Ask anything about MERN…'} aria-label={isBangla ? 'আপনার প্রশ্ন' : 'Your question'} />
         <button type="submit" disabled={!input.trim() || sending} aria-label={isBangla ? 'প্রশ্ন পাঠান' : 'Send question'}><Send size={16} /></button>
       </form>
-      <p className="belal-ai__footnote">{isBangla ? 'AI উত্তরে ভুল থাকতে পারে; বার্তা OpenAI-তে যায়। পাসওয়ার্ড বা API key দেবেন না।' : 'AI can be wrong. Messages go to OpenAI; don’t share passwords or API keys.'}</p>
+      <p className="belal-ai__footnote">{isBangla ? 'AI উত্তরে ভুল থাকতে পারে; বার্তা AI provider-এর কাছে যায়। পাসওয়ার্ড বা API key দেবেন না।' : 'AI can be wrong. Messages go to the AI provider; don’t share passwords or API keys.'}</p>
     </section>}
     <button type="button" className={'belal-ai__launcher' + (open ? ' is-open' : '')} onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={open ? (isBangla ? 'BelalWeb AI বন্ধ করুন' : 'Close BelalWeb AI') : (isBangla ? 'BelalWeb AI-কে প্রশ্ন করুন' : 'Ask BelalWeb AI')}>
       {open ? <X size={20} /> : <><Bot size={20} /><span>BelalWeb AI</span></>}
