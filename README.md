@@ -102,7 +102,9 @@ support CSV export or filtering where available.
    `FACEBOOK_APP_ID`; keep `FACEBOOK_APP_SECRET` only in `backend/.env`.
 4. Set `VITE_API_URL`, `CORS_ORIGINS`, MongoDB and JWT secrets. When frontend
    and API are on different sites, serve both over HTTPS and set
-   `COOKIE_SAME_SITE=none` so the secure refresh cookie can be sent.
+   `COOKIE_SAME_SITE=none` so the secure refresh cookie can be sent. OAuth
+   sign-in uses a short-lived signed token and exact allowed-origin check, so
+   it does not depend on a cross-site CSRF cookie.
    Set `TRUST_PROXY_HOPS` to the actual proxy count for your backend host so
    rate limits use client IPs correctly.
 5. For email alerts, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`,
@@ -152,7 +154,8 @@ configured to pass them through.
   an existing password. Run `npm run seed:admin` only when you want to reset it.
 - Set `VITE_API_URL` to the public API origin and `CORS_ORIGINS` to the exact
   frontend origin. Use HTTPS. If frontend and API use different sites, set
-  `COOKIE_SAME_SITE=none`; the backend enables secure cookies in production.
+  `COOKIE_SAME_SITE=none`; production defaults to secure `SameSite=None`
+  refresh cookies when no override is supplied.
 - Add the deployed frontend domain to Google and Meta sign-in configuration.
   Configure SMTP separately if email notifications are wanted.
 - Add `VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID` to the frontend build

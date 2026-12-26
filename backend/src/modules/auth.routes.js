@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import rateLimit from 'express-rate-limit'
@@ -16,7 +16,8 @@ const refreshLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standard
 const adminRoleNames = new Set(['Super Admin', 'Admin', 'Content Manager', 'Support Manager'])
 
 const cookieOptions = (maxAge) => {
-  const requestedSameSite = String(process.env.COOKIE_SAME_SITE || 'lax').toLowerCase()
+  const defaultSameSite = process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+  const requestedSameSite = String(process.env.COOKIE_SAME_SITE || defaultSameSite).toLowerCase()
   const sameSite = ['lax', 'strict', 'none'].includes(requestedSameSite) ? requestedSameSite : 'lax'
   return { httpOnly: true, sameSite, secure: process.env.NODE_ENV === 'production' || sameSite === 'none', path: '/', ...(maxAge ? { maxAge } : {}) }
 }
@@ -25,10 +26,10 @@ const readCookie = (req, name) => {
   if (!pair) return ''
   try { return decodeURIComponent(pair.slice(name.length + 1)) } catch { return '' }
 }
-const secureEqual = (a, b) => {
-  const left = Buffer.from(String(a || ''))
-  const right = Buffer.from(String(b || ''))
-  return left.length > 0 && left.length === right.length && timingSafeEqual(left, right)
+const allowedOrigins = () => String(process.env.CORS_ORIGINS || 'http://localhost:5173').split(',').map((origin) => origin.trim()).filter(Boolean)
+const hasAllowedOrigin = (req, { required = false } = {}) => {
+  const origin = req.get('origin')
+  return origin ? allowedOrigins().includes(origin) : !required
 }
 const publicUser = (u) => {
   const roleName = u.role?.name || ''
@@ -53,15 +54,18 @@ const issueSession = async (res, user) => {
   return { accessToken, user: publicUser(user) }
 }
 const verifyCsrf = (req, res, next) => {
-  const cookieToken = readCookie(req, 'oauthCsrf')
-  const bodyToken = req.body?.csrfToken
-  if (!secureEqual(cookieToken, bodyToken)) return res.status(403).json({ error: 'OAuth request expired. Reload and try again.' })
+  if (!hasAllowedOrigin(req, { required: true })) return res.status(403).json({ error: 'OAuth sign-in is only allowed from the configured website origin.' })
+  let payload
+  try { payload = jwt.verify(String(req.body?.csrfToken || ''), process.env.JWT_ACCESS_SECRET) } catch {
+    return res.status(403).json({ error: 'OAuth request expired. Reload and try again.' })
+  }
+  if (payload.purpose !== 'oauth-login') return res.status(403).json({ error: 'OAuth request expired. Reload and try again.' })
   next()
 }
 
 r.get('/csrf', (req, res) => {
-  const csrfToken = randomBytes(32).toString('hex')
-  res.cookie('oauthCsrf', csrfToken, { ...cookieOptions(10 * 60 * 1000), httpOnly: true })
+  if (!hasAllowedOrigin(req)) return res.status(403).json({ error: 'OAuth sign-in is only allowed from the configured website origin.' })
+  const csrfToken = jwt.sign({ purpose: 'oauth-login', nonce: randomBytes(24).toString('hex') }, process.env.JWT_ACCESS_SECRET, { expiresIn: '10m' })
   res.set('Cache-Control', 'no-store')
   res.json({ csrfToken })
 })
@@ -202,7 +206,6 @@ r.post('/logout', asyncHandler(async (req, res) => {
     } catch {}
   }
   res.clearCookie('refreshToken', cookieOptions())
-  res.clearCookie('oauthCsrf', cookieOptions())
   res.json({ ok: true })
 }))
 

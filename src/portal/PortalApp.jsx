@@ -125,10 +125,14 @@ function LoginPage() {
   useEffect(() => {
     if (!hasApi) return undefined
     let active = true
-    apiFetch('/api/v1/auth/csrf')
+    const refreshCsrfToken = () => apiFetch('/api/v1/auth/csrf')
       .then((data) => { if (active) setCsrfToken(data.csrfToken) })
       .catch((requestError) => { if (active) setError('Could not connect to the API: ' + requestError.message) })
-    return () => { active = false }
+    refreshCsrfToken()
+    const timer = window.setInterval(refreshCsrfToken, 7 * 60 * 1000)
+    const onFocus = () => { if (document.visibilityState === 'visible') refreshCsrfToken() }
+    window.addEventListener('focus', onFocus)
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus) }
   }, [])
 
   useEffect(() => {
