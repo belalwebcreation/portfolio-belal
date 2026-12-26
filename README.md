@@ -117,12 +117,14 @@ support CSV export or filtering where available.
 5. For email alerts, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`,
    `SMTP_USER`, and `SMTP_PASS` in `backend/.env`. Leave them blank to disable
    outbound notifications without blocking account or project actions.
-6. To enable BelalWeb AI, set `OPENAI_API_KEY` in `backend/.env` or the backend
-   host's secret environment. `OPENAI_MODEL` is optional and defaults to
-   `gpt-6.1-terra`. Keep the key in the backend; do not add it to a `VITE_`
-   frontend variable. Chat messages are sent to OpenAI for answer generation;
-   this app does not save chat history in MongoDB. Restart or redeploy the
-   backend after adding the key.
+6. To enable BelalWeb AI, set `OPENROUTER_API_KEY` in `backend/.env` or the
+   backend host's secret environment. The default `OPENROUTER_MODEL` is
+   `openrouter/free`, which selects an available free model; provider rate
+   limits apply. An optional `OPENAI_API_KEY` fallback is also supported. Keep
+   provider keys in the backend; do not add them to a `VITE_` frontend
+   variable. Chat messages go to the selected AI provider; this app does not
+   save chat history in MongoDB. Restart or redeploy the backend after adding
+   a key.
 7. Install backend dependencies and start the backend:
 
 ```bash

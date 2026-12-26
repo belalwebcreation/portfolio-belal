@@ -352,10 +352,15 @@ textarea.input { min-height: 103px; resize: vertical; }
 @keyframes signin-prompt-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 .belal-ai { position: fixed; bottom: 20px; left: 20px; z-index: 72; font-family: "DM Sans","Hind Siliguri",system-ui,sans-serif; }
-.belal-ai__launcher { display: inline-flex; min-height: 50px; align-items: center; justify-content: center; gap: 9px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: var(--forest); padding: 0 17px; color: #fff; box-shadow: 0 12px 32px rgba(15,29,20,.22); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; }
-.belal-ai__launcher:hover { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(15,29,20,.28); }
+.belal-ai__launcher { position: relative; display: grid; width: 62px; height: 62px; place-items: center; border: 1px solid rgba(216,244,91,.52); border-radius: 50%; background: linear-gradient(145deg,#24513f,#10271f 74%); padding: 0; color: #fff; box-shadow: 0 13px 36px rgba(15,29,20,.3), inset 0 1px 0 rgba(255,255,255,.2); cursor: pointer; transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+.belal-ai__launcher::before { position: absolute; inset: -5px; border: 1px solid rgba(104,141,54,.3); border-radius: 50%; content: ""; pointer-events: none; transition: inset .22s ease, border-color .22s ease; }
+.belal-ai__launcher:not(.is-open)::after { position: absolute; top: 50%; left: calc(100% + 12px); transform: translate(-4px,-50%); border: 1px solid var(--line); border-radius: 999px; background: var(--surface); padding: 9px 12px; color: var(--ink); content: "BelalWeb AI"; font: 750 10px "DM Sans","Hind Siliguri",system-ui,sans-serif; white-space: nowrap; opacity: 0; pointer-events: none; box-shadow: 0 8px 24px rgba(15,29,20,.14); transition: opacity .18s ease, transform .18s ease; }
+.belal-ai__launcher:not(.is-open):hover::after,.belal-ai__launcher:not(.is-open):focus-visible::after { transform: translate(0,-50%); opacity: 1; }
+.belal-ai__launcher:hover { transform: translateY(-3px); border-color: var(--lime); box-shadow: 0 17px 42px rgba(15,29,20,.36), 0 0 0 5px rgba(216,244,91,.08), inset 0 1px 0 rgba(255,255,255,.2); }
+.belal-ai__launcher:hover::before { inset: -7px; border-color: rgba(104,141,54,.48); }
 .belal-ai__launcher svg { color: var(--lime); }
-.belal-ai__launcher.is-open { width: 46px; min-height: 46px; padding: 0; }
+.belal-ai__launcher-badge { position: absolute; right: -2px; bottom: -1px; display: grid; min-width: 23px; height: 19px; place-items: center; border: 2px solid var(--page); border-radius: 999px; background: var(--lime); padding: 0 5px; color: #18201b; font-family: "Space Grotesk",sans-serif; font-size: 8px; font-weight: 900; letter-spacing: .2px; }
+.belal-ai__launcher.is-open { width: 46px; height: 46px; border-color: rgba(255,255,255,.2); }
 .belal-ai__panel { position: absolute; bottom: 64px; left: 0; display: flex; width: min(390px,calc(100vw - 28px)); height: min(570px,calc(100dvh - 112px)); min-height: 380px; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 26px 80px rgba(10,21,14,.25); animation: belal-ai-open .2s ease-out both; }
 .belal-ai__header { display: flex; min-height: 70px; align-items: center; gap: 11px; border-bottom: 1px solid rgba(255,255,255,.12); background: var(--forest); padding: 12px 15px; color: #fff; }
 .belal-ai__avatar { display: grid; width: 39px; height: 39px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.18); border-radius: 13px; background: rgba(255,255,255,.1); color: var(--lime); }
@@ -385,7 +390,11 @@ textarea.input { min-height: 103px; resize: vertical; }
 .belal-ai__composer input:focus-visible { outline: none; }
 .belal-ai__composer button { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 12px; background: var(--forest); color: var(--lime); cursor: pointer; }
 .belal-ai__composer button:disabled { cursor: not-allowed; opacity: .45; }
-.belal-ai__footnote { margin: 0; border-top: 1px solid var(--line); padding: 7px 13px 9px; color: var(--muted); font-size: 9px; text-align: center; }
+.belal-ai__footnote { display: grid; gap: 3px; margin: 0; border-top: 1px solid var(--line); padding: 8px 13px 10px; color: var(--muted); font-size: 9px; line-height: 1.5; text-align: center; }
+.belal-ai__footnote p { margin: 0; }
+.belal-ai__footnote small { font-size: 8px; }
+.belal-ai__footnote a { color: #587432; font-weight: 800; text-decoration: underline; text-decoration-color: rgba(104,141,54,.45); text-underline-offset: 2px; }
+.is-dark .belal-ai__footnote a { color: var(--lime); }
 @keyframes belal-ai-open { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes belal-ai-bounce { to { opacity: .38; transform: translateY(-3px); } }
 
@@ -484,7 +493,7 @@ textarea.input { min-height: 103px; resize: vertical; }
   .footer-main { grid-template-columns: 1fr 1fr; gap: 28px 18px; }.footer-brand { grid-column: 1/-1; }
   .footer-bottom { flex-wrap: wrap; font-size: 9px; }.whatsapp-float { right: 12px; bottom: 12px; min-height: 39px; }
   .belal-ai { bottom: 12px; left: 12px; }.belal-ai__panel { bottom: 60px; width: calc(100vw - 24px); height: min(570px,calc(100dvh - 94px)); min-height: 340px; }
-  .belal-ai__launcher { min-height: 44px; padding-inline: 13px; font-size: 10px; }.belal-ai__launcher.is-open { width: 42px; min-height: 42px; }
+  .belal-ai__launcher { width: 54px; height: 54px; }.belal-ai__launcher.is-open { width: 42px; height: 42px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
