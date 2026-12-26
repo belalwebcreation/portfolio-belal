@@ -11,7 +11,7 @@ import {
   demos as seedDemos, skills as seedSkills, timeline, blogPosts as seedBlog,
   testimonials as seedTestimonials,
 } from './data/content.js'
-import { apiFetch, clearSession, getToken, getUser, hasApi, restoreSession } from './lib/api.js'
+import { apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession } from './lib/api.js'
 import ProjectSitePreview from './components/ProjectSitePreview.jsx'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
@@ -35,12 +35,91 @@ function AccountAvatar({ user, small = false }) {
   </span>
 }
 
-function SignInPrompt({ lang, onDismiss }) {
+function GooglePromptButton({ lang, onSignedIn }) {
+  const container = useRef(null)
+  const signedInHandler = useRef(onSignedIn)
+  const [csrfToken, setCsrfToken] = useState('')
+  const [ready, setReady] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  signedInHandler.current = onSignedIn
+
+  useEffect(() => {
+    let active = true
+    apiFetch('/api/v1/auth/csrf')
+      .then((data) => { if (active) setCsrfToken(data.csrfToken) })
+      .catch((requestError) => { if (active) setError(requestError.message || 'Could not prepare secure sign-in.') })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!csrfToken || !GOOGLE_CLIENT_ID) return undefined
+    let active = true
+    const renderGoogle = () => {
+      if (!active || !container.current || !window.google?.accounts?.id) return
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        context: 'signin',
+        ux_mode: 'popup',
+        auto_select: false,
+        callback: async ({ credential } = {}) => {
+          if (!credential) {
+            setError('Google sign-in was cancelled. Please try again.')
+            return
+          }
+          setBusy(true)
+          setError('')
+          try {
+            const data = await apiFetch('/api/v1/auth/oauth/google', { method: 'POST', body: { credential, csrfToken } })
+            setSession(data.accessToken, data.user)
+            signedInHandler.current?.(data.user)
+          } catch (requestError) {
+            setError(requestError.message || 'Google sign-in could not be completed.')
+          } finally {
+            setBusy(false)
+          }
+        },
+      })
+      container.current.innerHTML = ''
+      window.google.accounts.id.renderButton(container.current, {
+        theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with',
+        width: Math.min(280, container.current.clientWidth || 280), locale: lang === 'bn' ? 'bn' : 'en',
+      })
+      setReady(true)
+    }
+    let script = document.getElementById('google-identity-services')
+    if (window.google?.accounts?.id) renderGoogle()
+    else {
+      if (!script) {
+        script = document.createElement('script')
+        script.id = 'google-identity-services'
+        script.src = 'https://accounts.google.com/gsi/client'
+        script.async = true
+        script.defer = true
+        document.head.appendChild(script)
+      }
+      script.addEventListener('load', renderGoogle)
+      script.addEventListener('error', () => { if (active) setError('Google sign-in could not load. Check the allowed website origin in Google Cloud.') }, { once: true })
+    }
+    return () => { active = false }
+  }, [csrfToken, lang])
+
+  return <>
+    <div className="signin-prompt__google-wrap" aria-label={lang === 'bn' ? 'Google দিয়ে সাইন ইন' : 'Sign in with Google'} aria-busy={busy}>
+      <div ref={container} className="signin-prompt__google" />
+      {(!ready || busy) && <span className="signin-prompt__google-loading">{busy ? (lang === 'bn' ? 'সাইন ইন হচ্ছে…' : 'Signing in…') : error ? (lang === 'bn' ? 'সাইন-ইন এখন প্রস্তুত নয়' : 'Sign-in is temporarily unavailable') : (lang === 'bn' ? 'Google সাইন-ইন প্রস্তুত হচ্ছে…' : 'Preparing Google sign-in…')}</span>}
+    </div>
+    {error && <p className="signin-prompt__error" role="alert">{error}</p>}
+  </>
+}
+
+function SignInPrompt({ lang, onDismiss, onSignedIn }) {
   return <aside className="signin-prompt" aria-label={lang === 'bn' ? 'Google দিয়ে সাইন ইন' : 'Sign in with Google'}>
     <button type="button" className="signin-prompt__close" aria-label={lang === 'bn' ? 'বার্তা বন্ধ করুন' : 'Dismiss sign-in suggestion'} onClick={onDismiss}><X size={15} /></button>
     <span className="signin-prompt__eyebrow">{lang === 'bn' ? 'আপনার ক্লায়েন্ট পোর্টাল' : 'YOUR CLIENT PORTAL'}</span>
     <p>{lang === 'bn' ? 'প্রজেক্টের আপডেট এক জায়গায় রাখুন।' : 'Keep your project updates in one place.'}</p>
-    <a href="/login?next=%2Fclient" onClick={onDismiss}>{lang === 'bn' ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google'}<ArrowRight size={15} /></a>
+    <GooglePromptButton lang={lang} onSignedIn={onSignedIn} />
+    <a className="signin-prompt__fallback" href="/login" onClick={onDismiss}>{lang === 'bn' ? 'সব সাইন-ইন অপশন' : 'More sign-in options'}<ArrowRight size={14} /></a>
   </aside>
 }
 
@@ -285,6 +364,13 @@ export default function App() {
     setShowSignInPrompt(false)
   }
 
+  function completePromptSignIn(user) {
+    try { sessionStorage.setItem(SIGN_IN_PROMPT_KEY, '1') } catch { /* session is already stored by the sign-in flow */ }
+    setAccountUser(user)
+    setShowSignInPrompt(false)
+    location.assign(user?.accountType === 'admin' ? '/admin' : user?.accountType === 'coworker' ? '/coworker' : '/client')
+  }
+
   async function submit(event) {
     event.preventDefault()
     setSending(true)
@@ -469,7 +555,7 @@ export default function App() {
           </div>
         </footer>
         <a className="whatsapp-float" href={site.whatsappLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={20} /><span>WhatsApp</span></a>
-        {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} />}
+        {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} onSignedIn={completePromptSignIn} />}
         {previewProject && <ProjectPreviewDialog project={previewProject} lang={L} onClose={() => setPreviewProject(null)} />}
       </div>
     </MotionConfig>

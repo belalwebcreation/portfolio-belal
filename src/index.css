@@ -329,9 +329,14 @@ textarea.input { min-height: 103px; resize: vertical; }
 .signin-prompt { position: fixed; right: 20px; bottom: 73px; z-index: 45; width: min(330px,calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 17px 18px 16px; color: var(--ink); box-shadow: 0 20px 58px rgba(13,25,17,.2); animation: signin-prompt-in .28s ease-out both; }
 .signin-prompt__close { position: absolute; top: 10px; right: 10px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .signin-prompt__eyebrow { display: block; padding-right: 29px; color: #688d36; font-size: 9px; font-weight: 850; letter-spacing: .13em; }
-.signin-prompt > p { max-width: 245px; margin: 8px 0 14px; font-family: "Space Grotesk","Hind Siliguri",sans-serif; font-size: 15px; font-weight: 700; line-height: 1.4; }
-.signin-prompt > a { display: inline-flex; min-height: 39px; align-items: center; gap: 8px; border-radius: 999px; background: var(--forest); padding: 0 14px; color: #fff; font-size: 11px; font-weight: 800; text-decoration: none; }
-.signin-prompt > a:hover { background: #285543; }
+.signin-prompt > p:not(.signin-prompt__error) { max-width: 245px; margin: 8px 0 14px; font-family: "Space Grotesk","Hind Siliguri",sans-serif; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.signin-prompt__google-wrap { position: relative; min-height: 40px; width: 100%; }
+.signin-prompt__google { display: flex; min-height: 40px; width: 100%; align-items: center; justify-content: center; overflow: hidden; border-radius: 999px; }
+.signin-prompt__google iframe { max-width: 100%; }
+.signin-prompt__google-loading { position: absolute; inset: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 10px; font-weight: 700; }
+.signin-prompt__error { margin: 8px 0 0; color: #b4233c; font-size: 11px; line-height: 1.4; }
+.signin-prompt__fallback { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; color: var(--muted); font-size: 10px; font-weight: 750; text-decoration: none; }
+.signin-prompt__fallback:hover { color: var(--forest); }
 @keyframes signin-prompt-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Shared components used by the client portal and admin dashboard. */

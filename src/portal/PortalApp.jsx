@@ -77,28 +77,15 @@ function LoginPage() {
   const [error, setError] = useState('')
   const [googleReady, setGoogleReady] = useState(false)
   const [facebookReady, setFacebookReady] = useState(false)
-  const [mode, setMode] = useState(() => new URLSearchParams(location.search).get('mode') === 'admin' ? 'admin' : 'client')
-  const [adminLogin, setAdminLogin] = useState({ email: '', password: '' })
   const params = new URLSearchParams(location.search)
-  const defaultNext = mode === 'admin' ? '/admin' : '/client'
-  const requestedNext = params.get('next') || defaultNext
-  let safeNext = defaultNext
+  const requestedNext = params.get('next') || '/client'
+  let safeNext = '/client'
   try {
     const candidate = new URL(requestedNext, location.origin)
-    const matchesMode = mode === 'admin' ? candidate.pathname.startsWith('/admin') : !candidate.pathname.startsWith('/admin')
-    if (candidate.origin === location.origin && matchesMode) {
+    if (candidate.origin === location.origin && !candidate.pathname.startsWith('/admin')) {
       safeNext = candidate.pathname + candidate.search + candidate.hash
     }
   } catch {}
-
-  function changeMode(nextMode) {
-    setMode(nextMode)
-    setError('')
-    const nextParams = new URLSearchParams(location.search)
-    nextParams.set('mode', nextMode)
-    if (!nextParams.has('next') || ['/admin', '/client'].includes(nextParams.get('next'))) nextParams.set('next', nextMode === 'admin' ? '/admin' : '/client')
-    history.replaceState(null, '', location.pathname + '?' + nextParams.toString())
-  }
 
   async function finishLogin(provider, body) {
     if (!hasApi) return setError('Account sign-in is unavailable until VITE_API_URL is configured in the frontend build.')
@@ -107,10 +94,6 @@ function LoginPage() {
     setError('')
     try {
       const data = await apiFetch('/api/v1/auth/oauth/' + provider, { method: 'POST', body: { ...body, csrfToken } })
-      if (mode === 'admin' && data.user?.accountType !== 'admin') {
-        await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {})
-        throw new Error('This Google account is not the configured admin account. Check ADMIN_EMAIL on the backend.')
-      }
       setSession(data.accessToken, data.user)
       const destination = data.user?.accountType === 'admin' ? '/admin' : data.user?.accountType === 'coworker' ? '/coworker' : safeNext
       location.assign(destination)
@@ -168,10 +151,10 @@ function LoginPage() {
       googleScript.addEventListener('error', () => { if (active) setError('Google Identity Services failed to load. Check the allowed JavaScript origin for this OAuth client.') }, { once: true })
     }
     return () => { active = false }
-  }, [csrfToken, mode])
+  }, [csrfToken])
 
   useEffect(() => {
-    if (!hasApi || !FACEBOOK_APP_ID || mode !== 'client') return undefined
+    if (!hasApi || !FACEBOOK_APP_ID) return undefined
     let active = true
     const initializeFacebook = () => {
       if (!active || !window.FB) return
@@ -192,7 +175,7 @@ function LoginPage() {
       }
     }
     return () => { active = false }
-  }, [mode])
+  }, [])
 
   async function signInWithFacebook() {
     if (!window.FB) return setError('Facebook sign-in is still loading. Please try again in a moment.')
@@ -207,61 +190,44 @@ function LoginPage() {
     }, { scope: 'email,public_profile', return_scopes: true })
   }
 
-  async function signInAdmin(event) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      if (!hasApi) {
-        if (!adminLogin.email.includes('@') || adminLogin.password.length < 4) throw new Error('Enter an email and a password of at least 4 characters for local preview.')
-        const user = { name: 'Belal Hossain', email: adminLogin.email, role: 'Local preview', accountType: 'admin' }
-        setSession('local-preview', user)
-        location.assign('/admin')
-        return
-      }
-      const data = await apiFetch('/api/v1/auth/login', { method: 'POST', body: adminLogin })
-      if (data.user?.accountType !== 'admin') {
-        await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {})
-        throw new Error('This account does not have admin access.')
-      }
-      setSession(data.accessToken, data.user)
-      location.assign('/admin')
-    } catch (requestError) {
-      setError(requestError.message || 'Admin sign-in could not be completed.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return <div className="grid min-h-screen place-items-center bg-[radial-gradient(900px_500px_at_90%_5%,rgba(37,99,235,.13),transparent_65%),#F4F7FC] px-5 py-10 dark:bg-[radial-gradient(900px_500px_at_90%_5%,rgba(20,184,166,.12),transparent_65%),#060D1A]">
-    <div className="w-full max-w-xl">
+    <div className="w-full max-w-5xl">
       <a href="/" className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-primary dark:text-white"><ArrowLeft size={17} />Back to portfolio</a>
-      <section className="card !rounded-[2rem] !p-7 shadow-lift sm:!p-10">
-        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary text-white dark:bg-accent dark:text-deep"><UserRound size={23} /></div>
-        <p className="mt-6 text-xs font-extrabold uppercase tracking-[.2em] text-teal-700 dark:text-accent">BelalWebCreation</p>
-        <h1 className="mt-2 font-display text-3xl font-extrabold text-primary dark:text-white">{mode === 'admin' ? 'Admin sign-in' : 'Sign in or create an account'}</h1>
-        <p className="mt-3 leading-relaxed text-muted dark:text-slate-400">{mode === 'admin' ? 'Use the admin password or the Google account registered for this site.' : 'Continue with Google or Facebook. New accounts join as clients; apply separately to become a collaborator.'}</p>
-        <div className="mt-6 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-nightelev" role="tablist" aria-label="Choose account type">
-          <button type="button" role="tab" aria-selected={mode === 'client'} onClick={() => changeMode('client')} className={'rounded-xl px-3 py-2.5 text-sm font-bold transition ' + (mode === 'client' ? 'bg-white text-primary shadow-sm dark:bg-nightcard dark:text-white' : 'text-muted')}>Client / collaborator</button>
-          <button type="button" role="tab" aria-selected={mode === 'admin'} onClick={() => changeMode('admin')} className={'rounded-xl px-3 py-2.5 text-sm font-bold transition ' + (mode === 'admin' ? 'bg-white text-primary shadow-sm dark:bg-nightcard dark:text-white' : 'text-muted')}>Admin</button>
+      <section className="grid overflow-hidden rounded-[2rem] border border-line bg-white shadow-lift dark:border-white/10 dark:bg-nightcard lg:grid-cols-[.88fr_1.12fr]">
+        <div className="relative hidden min-h-[570px] flex-col justify-between overflow-hidden bg-primary p-10 text-white dark:bg-[#0B2924] lg:flex">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" />
+          <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10" />
+          <div className="relative">
+            <a href="/" className="inline-flex items-center gap-3 font-display text-lg font-extrabold text-white"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 text-xl">B</span>BelalWebCreation</a>
+            <p className="mt-16 text-xs font-extrabold uppercase tracking-[.2em] text-accent">Your project workspace</p>
+            <h2 className="mt-4 max-w-sm font-display text-4xl font-extrabold leading-tight">One account for every project.</h2>
+            <p className="mt-5 max-w-sm leading-relaxed text-white/70">Follow project progress, share details, and keep important updates together in one secure place.</p>
+          </div>
+          <div className="relative grid gap-3 text-sm font-semibold text-white/85">
+            <span className="inline-flex items-center gap-3"><ShieldCheck size={18} className="text-accent" />Secure Google and Facebook sign-in</span>
+            <span className="inline-flex items-center gap-3"><BadgeCheck size={18} className="text-accent" />Admin and collaborator access by account role</span>
+          </div>
         </div>
+        <div className="p-7 sm:p-10 lg:p-12">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary text-white dark:bg-accent dark:text-deep"><UserRound size={23} /></div>
+          <p className="mt-6 text-xs font-extrabold uppercase tracking-[.2em] text-teal-700 dark:text-accent">Client & collaborator portal</p>
+          <h1 className="mt-2 font-display text-3xl font-extrabold text-primary dark:text-white sm:text-4xl">Welcome to your workspace</h1>
+          <p className="mt-3 max-w-lg leading-relaxed text-muted dark:text-slate-400">Sign in or create an account to manage your projects. We’ll open the right workspace for your account automatically.</p>
         {!hasApi && <p role="status" className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">The API is not connected. Set <code>VITE_API_URL</code> in the frontend build environment. Social sign-in needs the live API.</p>}
         {hasApi && !GOOGLE_CLIENT_ID && <p role="status" className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">Google sign-in is missing <code>VITE_GOOGLE_CLIENT_ID</code> in this frontend build. Add the same Google Web client ID to the frontend build environment and backend <code>GOOGLE_CLIENT_ID</code>, then redeploy.</p>}
         {error && <p role="alert" className="mt-4 rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
-        {mode === 'client' ? <div className="mt-5 grid gap-3">
-          {hasApi && GOOGLE_CLIENT_ID ? <div ref={googleContainer} className={'flex min-h-11 justify-center ' + (!googleReady ? 'items-center rounded-full border border-line text-sm font-semibold text-muted dark:border-white/10 dark:text-slate-400' : '')}>{!googleReady && (csrfToken ? 'Loading Google sign-in…' : 'Preparing secure sign-in…')}</div> : <button type="button" disabled className="btn w-full border border-line !py-3 text-muted opacity-70 dark:border-white/10"><Globe size={18} />Google sign-in is not configured</button>}
-          <button type="button" onClick={signInWithFacebook} disabled={!hasApi || !FACEBOOK_APP_ID || busy || !csrfToken || !facebookReady} className="btn w-full justify-center bg-[#1877F2] !py-3 text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"><Facebook size={18} fill="currentColor" />Continue with Facebook</button>
-          <p className="text-center text-xs leading-relaxed text-muted dark:text-slate-500">Collaborator access starts with a CV and portfolio review after you join.</p>
-        </div> : <div className="mt-5 grid gap-4">
-          <form onSubmit={signInAdmin} className="grid gap-3">
-            <label className="grid gap-1.5 text-xs font-bold text-muted">Admin email<input required type="email" autoComplete="username" className="input" placeholder="admin@example.com" value={adminLogin.email} onChange={(event) => setAdminLogin({ ...adminLogin, email: event.target.value })} /></label>
-            <label className="grid gap-1.5 text-xs font-bold text-muted">Password<input required type="password" autoComplete="current-password" className="input" placeholder="Admin password" value={adminLogin.password} onChange={(event) => setAdminLogin({ ...adminLogin, password: event.target.value })} /></label>
-            <button type="submit" disabled={busy} className="btn justify-center bg-primary text-white disabled:opacity-60 dark:bg-accent dark:text-primary">{busy ? 'Signing in…' : 'Sign in as admin'}<ArrowRight size={16} /></button>
-          </form>
-          {hasApi && GOOGLE_CLIENT_ID && <><div className="flex items-center gap-3 text-xs font-semibold text-muted"><span className="h-px flex-1 bg-line dark:bg-white/10" />or continue with Google<span className="h-px flex-1 bg-line dark:bg-white/10" /></div><div ref={googleContainer} className="flex min-h-11 justify-center" /></>}
-        </div>}
-        <div className="mt-7 border-t border-line pt-5 text-xs leading-relaxed text-muted dark:border-white/10 dark:text-slate-500">For collaborator access, submit your CV and work evidence for administrator review.</div>
+          <div className="mt-7 grid gap-3">
+            {hasApi && GOOGLE_CLIENT_ID ? <div className="relative min-h-12">
+              <div ref={googleContainer} className="flex min-h-12 justify-center" />
+              {!googleReady && <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-full border border-line text-sm font-semibold text-muted dark:border-white/10 dark:text-slate-400">{csrfToken ? 'Loading Google sign-in…' : 'Preparing secure sign-in…'}</div>}
+            </div> : <button type="button" disabled className="btn w-full justify-center border border-line !py-3 text-muted opacity-70 dark:border-white/10"><Globe size={18} />Google sign-in is not configured</button>}
+            <button type="button" onClick={signInWithFacebook} disabled={!hasApi || !FACEBOOK_APP_ID || busy || !csrfToken || !facebookReady} className="btn w-full justify-center bg-[#1877F2] !py-3 text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"><Facebook size={18} fill="currentColor" />Continue with Facebook</button>
+          </div>
+          <div className="mt-6 flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-muted dark:bg-nightelev dark:text-slate-400"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-teal-700 dark:text-accent" /><p>Use your Google account to open the workspace linked to it. Admin access is assigned automatically to the configured admin email.</p></div>
+          <div className="mt-6 border-t border-line pt-5 text-sm leading-relaxed text-muted dark:border-white/10 dark:text-slate-500">Want to work with the studio? <a className="font-bold text-primary underline decoration-accent decoration-2 underline-offset-4 dark:text-white" href="/coworker/apply">Apply as a collaborator</a>. CV and portfolio evidence are reviewed before access is approved.</div>
+        </div>
       </section>
+      <p className="mt-5 text-center text-xs text-muted dark:text-slate-500">Your account details are used to manage your project workspace.</p>
     </div>
   </div>
 }
