@@ -128,6 +128,9 @@ r.post('/oauth/google', oauthLimiter, verifyCsrf, asyncHandler(async (req, res) 
     res.json(await issueSession(res, user))
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message })
+    if (/audience|recipient/i.test(String(error.message || ''))) {
+      return res.status(401).json({ error: 'Google Client ID mismatch. Set the same Web client ID as VITE_GOOGLE_CLIENT_ID in backend GOOGLE_CLIENT_ID, then rebuild and redeploy.' })
+    }
     if (error.name?.startsWith('Mongo') || error.name === 'ValidationError') throw error
     return res.status(401).json({ error: 'Google sign-in could not be verified. Try again.' })
   }

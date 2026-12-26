@@ -97,8 +97,8 @@ support CSV export or filtering where available.
    `backend/.env`.
 2. Create a Google OAuth web client and a Meta app with Facebook Login enabled.
    Add the deployed site domain to each provider's allowed origins/app domains.
-3. Set the same Google web client ID in `VITE_GOOGLE_CLIENT_ID` and
-   `GOOGLE_CLIENT_ID`. Set the Meta app ID in `VITE_FACEBOOK_APP_ID` and
+3. Set the same Google Web client ID in frontend `VITE_GOOGLE_CLIENT_ID` and
+   backend `GOOGLE_CLIENT_ID`. Set the Meta app ID in `VITE_FACEBOOK_APP_ID` and
    `FACEBOOK_APP_ID`; keep `FACEBOOK_APP_SECRET` only in `backend/.env`.
 4. Set `VITE_API_URL`, `CORS_ORIGINS`, MongoDB and JWT secrets. When frontend
    and API are on different sites, serve both over HTTPS and set
@@ -125,12 +125,23 @@ running MongoDB backend.
 The backend requires Node.js 22 or newer.
 
 OAuth API routes validate Google ID tokens on the server and validate Facebook
-user tokens against the configured Meta app. See the official setup guidance:
+user tokens against the configured Meta app. The client and admin sign-in modes
+are together at `/login`; opening `/admin` sends a signed-out admin to that
+same page. Admin Google sign-in requires the Google account email to match
+`ADMIN_EMAIL`. See the official setup guidance:
 [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
 and [Meta access-token debugging](https://developers.facebook.com/docs/facebook-login/guides/access-tokens/debugging/).
 For safety, a second social provider is not silently linked to an existing
 account by matching email; users must use their original sign-in provider.
-Social login is blocked for admin accounts; use the admin password login.
+
+The repository intentionally has no live `.env` files. A Google client ID
+added only to the backend will not render the browser button: the frontend also
+needs `VITE_GOOGLE_CLIENT_ID` and `VITE_API_URL` in the environment that runs
+the Vite production build. Those `VITE_` values are included in the built
+frontend, so rebuild and redeploy after changing them. The backend runtime must
+also have the identical client ID as `GOOGLE_CLIENT_ID`. Repository variables
+or secrets only reach the frontend if the deployment build is explicitly
+configured to pass them through.
 
 ### Production deployment
 
@@ -144,6 +155,9 @@ Social login is blocked for admin accounts; use the admin password login.
   `COOKIE_SAME_SITE=none`; the backend enables secure cookies in production.
 - Add the deployed frontend domain to Google and Meta sign-in configuration.
   Configure SMTP separately if email notifications are wanted.
+- Add `VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID` to the frontend build
+  environment, and the matching `GOOGLE_CLIENT_ID` to the backend runtime.
+  Redeploy both after changing their configuration.
 - Coworker documents currently live in MongoDB and are capped at 6 MB each.
   Move them to private object storage before document volume grows.
 

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone, ClipboardList, Activity,
   Images, Inbox, Settings, BarChart3, LogOut, Plus, Pencil, Trash2, X, Search,
   Moon, Sun, ExternalLink, AlertTriangle, CheckCircle2, UsersRound, UserCheck, XCircle, Download,
 } from 'lucide-react'
-import { apiDownload, apiFetch, hasApi, getToken, getUser, setSession, clearSession, localList, localSave, localId, restoreSession } from '../lib/api.js'
+import { apiDownload, apiFetch, hasApi, getToken, getUser, clearSession, localList, localSave, localId, restoreSession } from '../lib/api.js'
 import { projects as seedProjects, services as seedServices, demos as seedDemos, skills as seedSkills, site } from '../data/content.js'
 import { ActivityPage, ClientProjectsPage, CoworkerTasksPage } from './WorkflowPages.jsx'
 
@@ -15,7 +15,6 @@ const txt = (name, label) => ({ name, label, type: 'text' })
 const chk = (name, label) => ({ name, label, type: 'check' })
 const num = (name, label) => ({ name, label, type: 'number' })
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const ENTITIES = [
   { key: 'projects', label: 'Projects', icon: FolderKanban, titleOf: (x) => x.title?.en || x.slug || '(untitled)',
     seed: () => seedProjects.map((p, i) => ({ _id: localId() + i, slug: p.slug, title: p.title, desc: p.desc, category: p.category, tech: p.tech, liveUrl: p.live || '', featured: !!p.featured, published: true, order: i })),
@@ -312,37 +311,6 @@ export default function AdminApp() {
   const [page, setPage] = useState(() => location.hash.replace('#', '') || 'overview')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const [toast, setToast] = useState('')
-  const [login, setLogin] = useState({ email: '', password: '' })
-  const [loginError, setLoginError] = useState(''); const [busy, setBusy] = useState(false)
-  const googleContainer = useRef(null); const googleHandler = useRef(null); const [csrfToken, setCsrfToken] = useState('')
-  googleHandler.current = async (credential) => {
-    if (!csrfToken) return setLoginError('Google sign-in is still preparing. Reload and try again.')
-    setBusy(true); setLoginError('')
-    try {
-      const data = await apiFetch('/api/v1/auth/oauth/google', { method: 'POST', body: { credential, csrfToken } })
-      if (data.user?.accountType !== 'admin') { await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {}); throw new Error('This Google account does not have admin access.') }
-      setSession(data.accessToken, data.user); setUser(data.user)
-    } catch (err) { setLoginError(err.message) } finally { setBusy(false) }
-  }
-  useEffect(() => {
-    if (!hasApi || !GOOGLE_CLIENT_ID || user) return undefined
-    let active = true
-    apiFetch('/api/v1/auth/csrf').then((d) => { if (active) setCsrfToken(d.csrfToken) }).catch(() => {})
-    const render = () => {
-      if (!active || !googleContainer.current || !window.google?.accounts?.id) return
-      window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => googleHandler.current?.(r.credential) })
-      googleContainer.current.innerHTML = ''
-      window.google.accounts.id.renderButton(googleContainer.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(360, googleContainer.current.clientWidth || 360) })
-    }
-    if (window.google?.accounts?.id) render()
-    else {
-      let script = document.getElementById('google-identity-services')
-      if (!script) { script = document.createElement('script'); script.id = 'google-identity-services'; script.src = 'https://accounts.google.com/gsi/client'; script.async = true; document.head.appendChild(script) }
-      script.addEventListener('load', render)
-    }
-    return () => { active = false }
-  }, [user])
-
   useEffect(() => { document.title = 'Admin — BelalWebCreation' }, [])
   useEffect(() => {
     if (!hasApi) return undefined
@@ -354,24 +322,15 @@ export default function AdminApp() {
     }).catch(() => { if (active) { clearSession(); setUser(null) } }).finally(() => { if (active) setSessionReady(true) })
     return () => { active = false }
   }, [])
+  useEffect(() => {
+    if (!sessionReady || user?.accountType === 'admin') return
+    const params = new URLSearchParams({ mode: 'admin', next: '/admin' })
+    location.replace('/login?' + params.toString())
+  }, [sessionReady, user])
   useEffect(() => { localStorage.setItem('theme', dark ? 'dark' : 'light'); document.documentElement.classList.toggle('dark', dark) }, [dark])
   const go = (p) => { setPage(p); location.hash = p }
   const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
-  async function doLogin(e) {
-    e.preventDefault(); setBusy(true); setLoginError('')
-    try {
-      if (hasApi) {
-        const data = await apiFetch('/api/v1/auth/login', { method: 'POST', body: login })
-        if (data.user?.accountType !== 'admin') { await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {}); throw new Error('This account does not have admin access.') }
-        setSession(data.accessToken, data.user); setUser(data.user)
-      } else {
-        if (!login.email.includes('@') || login.password.length < 4) throw new Error('Enter an email and a password of at least 4 characters (local preview).')
-        const u = { name: 'Belal Hossain', email: login.email, role: 'Local preview', accountType: 'admin' }
-        setSession('local-preview', u); setUser(u)
-      }
-    } catch (err) { setLoginError(err.message) } finally { setBusy(false) }
-  }
   async function logout() {
     if (hasApi) await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {})
     clearSession(); setUser(null)
@@ -379,21 +338,7 @@ export default function AdminApp() {
 
   if (!sessionReady) return <div className="grid min-h-screen place-items-center bg-[#F5F7FB] px-5 dark:bg-night"><p className="text-sm font-semibold text-muted">Restoring secure admin session…</p></div>
 
-  if (!user || user.accountType !== 'admin') return <div className="grid min-h-screen place-items-center bg-[#F5F7FB] px-5 dark:bg-night">
-    <form onSubmit={doLogin} className="card w-full max-w-md">
-      <p className="text-lg font-extrabold text-primary dark:text-white">Belal<span className="text-accent">WebCreation</span> Admin</p>
-      <h1 className="mt-4 text-2xl font-extrabold text-primary dark:text-white">Login</h1>
-      {!hasApi && <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-        <AlertTriangle size={18} className="shrink-0" />Backend not configured (VITE_API_URL empty): local preview mode. Changes are saved in this browser only — set VITE_API_URL and run the backend for real login and data.</p>}
-      {loginError && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{loginError}</p>}
-      <div className="mt-5 grid gap-4">
-        <input required type="email" className="input" placeholder="Admin email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} />
-        <input required type="password" className="input" placeholder="Password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
-        <button disabled={busy} className="btn justify-center bg-primary text-white disabled:opacity-60 dark:bg-accent dark:text-primary">{busy ? 'Logging in…' : 'Login'}</button>
-        {hasApi && GOOGLE_CLIENT_ID && <><div className="flex items-center gap-3 text-xs font-semibold text-muted"><span className="h-px flex-1 bg-line dark:bg-white/10" />or<span className="h-px flex-1 bg-line dark:bg-white/10" /></div><div ref={googleContainer} className="flex min-h-11 justify-center" /></>}
-        <a href="/" className="text-center text-sm font-semibold text-secondary">← Back to website</a>
-      </div>
-    </form></div>
+  if (!user || user.accountType !== 'admin') return <div className="grid min-h-screen place-items-center bg-[#F5F7FB] px-5 dark:bg-night"><div className="card w-full max-w-md text-center"><p className="font-semibold text-primary dark:text-white">Opening the shared sign-in page…</p><a href="/login?mode=admin&amp;next=%2Fadmin" className="btn mt-4 bg-primary text-white dark:bg-accent dark:text-primary">Continue to sign in</a></div></div>
 
   const nav = [{ key: 'overview', label: 'Overview', icon: LayoutDashboard }, ...ENTITIES.slice(0, 7),
     { key: 'coworkers', label: 'Coworkers', icon: UsersRound },
