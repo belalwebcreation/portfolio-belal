@@ -48,7 +48,7 @@ Never commit `.env`. Cloudinary/email keys go in `.env` when those phases start.
 
 ## Admin (`/admin`, code-split lazy bundle)
 Login, sidebar dashboard, analytics overview (real counts, honest zeros),
-full CRUD UI for Projects / Services / Skills / Blog / Testimonials / Demos /
+full CRUD UI for Projects / Coworkers / Services / Skills / Blog / Testimonials / Demos /
 Gallery / Settings (bilingual EN/বাংলা fields, search, publish/feature flags),
 contact inbox with status workflow. With `VITE_API_URL` set it talks to the
 backend (JWT access token + httpOnly refresh-cookie rotation, auto-refresh
@@ -62,6 +62,18 @@ bundled real content; page views post to `/api/v1/public/analytics`.
 SEO: canonical, Open Graph + Twitter cards, Person JSON-LD, `robots.txt`
 (admin disallowed), `sitemap.xml`, `_redirects` SPA fallback for `/admin`.
 Update the placeholder domain in index.html/robots/sitemap at deployment.
+
+## Coworker project showcase
+Admin → Coworkers: create a coworker profile (photo, role, specialty, bio,
+skills, social links, publish toggle). Admin → Projects → New/Edit: select
+the coworker in "Project by (coworker)" and add their contribution role;
+leave it on "Belal Hossain — my own project" for own work. Public showcase:
+coworker projects carry a badge + profile strip on the card, an
+All / Belal's / Coworker filter, a "Meet the Coworkers" team section, and a
+profile modal with bio, skills, links and that coworker's projects.
+API: `GET /api/v1/public/coworkers`, `GET /api/v1/public/coworkers/:slug`;
+projects populate the published coworker profile only (draft profiles and
+private fields never leak). Deleting a coworker unassigns their projects.
 
 ## Remaining (Phase 7, on Belal's command)
 Cloudinary uploads, email notifications, SEO prerender, automated tests,

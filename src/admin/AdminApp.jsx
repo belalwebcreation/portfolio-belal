@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone,
   Images, Inbox, Settings, BarChart3, LogOut, Plus, Pencil, Trash2, X, Search,
-  Moon, Sun, ExternalLink, AlertTriangle, CheckCircle2,
+  Moon, Sun, ExternalLink, AlertTriangle, CheckCircle2, Users, UserRoundPlus,
 } from 'lucide-react'
 import { apiFetch, hasApi, getToken, getUser, setSession, clearSession, localList, localSave, localId } from '../lib/api.js'
 import { projects as seedProjects, services as seedServices, demos as seedDemos, skills as seedSkills, site } from '../data/content.js'
@@ -18,8 +18,18 @@ const ENTITIES = [
   { key: 'projects', label: 'Projects', icon: FolderKanban, titleOf: (x) => x.title?.en || x.slug || '(untitled)',
     seed: () => seedProjects.map((p, i) => ({ _id: localId() + i, slug: p.slug, title: p.title, desc: p.desc, category: p.category, tech: p.tech, liveUrl: p.live || '', featured: !!p.featured, published: true, order: i })),
     fields: [txt('slug', 'Slug (unique)'), bi('title', 'Title'), biArea('desc', 'Description'), bi('category', 'Category'),
+      { name: 'coworker', label: 'Project by (coworker)', type: 'coworkerSelect' },
+      bi('coworkerRole', 'Coworker contribution (e.g. UI Design)'),
       { name: 'tech', label: 'Tech stack (comma separated)', type: 'csv' }, txt('liveUrl', 'Live URL'), txt('githubUrl', 'GitHub URL'),
       txt('thumbnail', 'Thumbnail URL'), chk('featured', 'Featured'), chk('published', 'Published'), num('order', 'Display order')] },
+  { key: 'coworkers', label: 'Coworkers', icon: Users, titleOf: (x) => x.name || '(unnamed coworker)', seed: () => [],
+    fields: [txt('name', 'Full name'), txt('slug', 'Profile slug (auto from name if empty)'),
+      bi('role', 'Role / title'), bi('specialty', 'Specialty'), biArea('bio', 'Bio'),
+      txt('avatarUrl', 'Photo URL'), txt('coverUrl', 'Cover image URL'), txt('location', 'Location'),
+      { name: 'skills', label: 'Skills (comma separated)', type: 'csv' },
+      txt('githubUrl', 'GitHub URL'), txt('linkedinUrl', 'LinkedIn URL'),
+      txt('facebookUrl', 'Facebook URL'), txt('websiteUrl', 'Website / portfolio URL'),
+      chk('published', 'Published on showcase'), num('order', 'Display order')] },
   { key: 'services', label: 'Services', icon: Wrench, titleOf: (x) => x.title?.en || '(untitled)',
     seed: () => seedServices.map((s, i) => ({ _id: localId() + i, title: s.title, desc: s.desc, published: true, order: i })),
     fields: [bi('title', 'Title'), biArea('desc', 'Description'), { name: 'tech', label: 'Tech (comma separated)', type: 'csv' }, chk('published', 'Published'), num('order', 'Display order')] },
@@ -52,7 +62,7 @@ const ENTITIES = [
 const emptyFor = (entity) => Object.fromEntries(entity.fields.map((f) => [f.name,
   f.type === 'bi' || f.type === 'biArea' ? { en: '', bn: '' } : f.type === 'check' ? false : f.type === 'csv' ? [] : f.type === 'select' ? f.options[0] : '']))
 
-function Field({ f, value, onChange }) {
+function Field({ f, value, onChange, coworkers = [] }) {
   const cls = 'input !py-2.5'
   if (f.type === 'bi' || f.type === 'biArea') {
     const v = value || { en: '', bn: '' }
@@ -60,6 +70,29 @@ function Field({ f, value, onChange }) {
     return <div className="grid gap-2 sm:grid-cols-2">
       <label className="text-sm">{f.label} (English)<Tag rows={3} className={cls} value={v.en || ''} onChange={(e) => onChange({ ...v, en: e.target.value })} /></label>
       <label className="text-sm">{f.label} (বাংলা)<Tag rows={3} className={cls} value={v.bn || ''} onChange={(e) => onChange({ ...v, bn: e.target.value })} /></label>
+    </div>
+  }
+  if (f.type === 'coworkerSelect') {
+    const selectedId = value && typeof value === 'object' ? (value._id || value.id || '') : (value || '')
+    const selected = coworkers.find((c) => String(c._id || c.id) === String(selectedId))
+    return <div className="rounded-2xl border border-line p-4 dark:border-[#263449]">
+      <label className="text-sm font-semibold">{f.label}
+        <select className={cls} value={selectedId} onChange={(e) => onChange(e.target.value || null)}>
+          <option value="">Belal Hossain — my own project</option>
+          {coworkers.map((c) => <option key={c._id || c.id} value={c._id || c.id}>
+            {c.name}{c.role?.en ? ` — ${c.role.en}` : ''}{c.published === false ? ' (draft profile)' : ''}</option>)}
+        </select></label>
+      {selected
+        ? <div className="mt-3 flex items-center gap-3">
+            {selected.avatarUrl
+              ? <img src={selected.avatarUrl} alt="" className="h-11 w-11 rounded-full object-cover" />
+              : <span className="grid h-11 w-11 place-items-center rounded-full bg-primary font-bold text-white dark:bg-accent dark:text-primary">{(selected.name || '?').slice(0, 1)}</span>}
+            <div className="text-sm"><p className="font-bold text-primary dark:text-white">{selected.name}</p>
+              <p className="text-muted">{selected.role?.en || selected.specialty?.en || 'Coworker'} · profile will show on the public showcase</p></div>
+          </div>
+        : <p className="mt-2 text-sm text-muted">Select a coworker to publish this as their project — their profile card will appear with it on the showcase.</p>}
+      {coworkers.length === 0 && <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-secondary">
+        <UserRoundPlus size={15} />No coworker yet — add one first from the “Coworkers” menu, then come back and select them here.</p>}
     </div>
   }
   if (f.type === 'check') return <label className="flex items-center gap-2 text-sm font-medium">
@@ -79,6 +112,14 @@ function CrudPage({ entity, notify }) {
   const [editing, setEditing] = useState(null) // null | {} new | item
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
+  const [coworkers, setCoworkers] = useState([])
+  const needsCoworkers = entity.fields.some((f) => f.type === 'coworkerSelect')
+  useEffect(() => { if (!needsCoworkers) return; (async () => {
+    try {
+      if (hasApi) setCoworkers(await apiFetch('/api/v1/admin/coworkers', { auth: true }))
+      else setCoworkers(localList('coworkers', []))
+    } catch { setCoworkers([]) }
+  })() }, [entity.key]) // eslint-disable-line
 
   async function load() {
     setError('')
@@ -136,7 +177,13 @@ function CrudPage({ entity, notify }) {
       : <div className="card mt-6 !p-0 overflow-x-auto"><table className="w-full text-left text-sm">
           <thead><tr className="border-b border-line dark:border-[#263449]"><th className="p-4">Title</th><th className="p-4">Status</th><th className="p-4 text-right">Actions</th></tr></thead>
           <tbody>{shown.map((x) => <tr key={x._id} className="border-b border-line/60 last:border-0 dark:border-[#263449]/60">
-            <td className="p-4 font-medium">{entity.titleOf(x)}{x.liveUrl && <a href={x.liveUrl} target="_blank" rel="noreferrer" className="ml-2 inline-flex text-secondary"><ExternalLink size={14} /></a>}</td>
+            <td className="p-4 font-medium">{entity.titleOf(x)}{x.liveUrl && <a href={x.liveUrl} target="_blank" rel="noreferrer" className="ml-2 inline-flex text-secondary"><ExternalLink size={14} /></a>}
+              {entity.key === 'projects' && (x.coworker
+                ? <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300"><Users size={12} />{typeof x.coworker === 'object' ? x.coworker.name : 'Coworker project'}</span>
+                : <span className="ml-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-500 dark:bg-nightelev dark:text-slate-400">My project</span>)}
+              {entity.key === 'coworkers' && x.projectCount !== undefined &&
+                <span className="ml-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-500 dark:bg-nightelev dark:text-slate-400">{x.projectCount} project{x.projectCount === 1 ? '' : 's'}</span>}
+            </td>
             <td className="p-4 text-muted">{x.status || (x.published === undefined ? '—' : x.published ? 'Published' : 'Draft')}{x.featured ? ' · Featured' : ''}</td>
             <td className="p-4"><div className="flex justify-end gap-2">
               <button aria-label="Edit" onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2 dark:border-[#263449]"><Pencil size={15} /></button>
@@ -150,7 +197,7 @@ function CrudPage({ entity, notify }) {
           <button type="button" aria-label="Close" onClick={() => setEditing(null)}><X /></button>
         </div>
         <div className="mt-5 grid gap-4">
-          {entity.fields.map((f) => <Field key={f.name} f={f} value={editing[f.name]} onChange={(v) => setEditing({ ...editing, [f.name]: v })} />)}
+          {entity.fields.map((f) => <Field key={f.name} f={f} value={editing[f.name]} coworkers={coworkers} onChange={(v) => setEditing({ ...editing, [f.name]: v })} />)}
         </div>
         <div className="mt-6 flex gap-3">
           <button disabled={busy} className="btn bg-primary text-white disabled:opacity-60 dark:bg-accent dark:text-primary">{busy ? 'Saving…' : 'Save'}</button>
@@ -210,14 +257,15 @@ function Overview({ go }) {
         const count = (k, seed) => localList(k, seed ? seed() : []).length
         const contacts = localList('contacts', JSON.parse(localStorage.getItem('inquiries') || '[]'))
         setData({ events: 0, pageViews: 0, messages: contacts.length, unread: contacts.filter((c) => !c.status || c.status === 'new').length,
-          projects: count('projects', ENTITIES[0].seed), blogs: count('blogs'), testimonials: count('testimonials'), demos: count('demos', ENTITIES[5].seed), recent: [], topPaths: [] })
+          projects: count('projects', ENTITIES[0].seed), blogs: count('blogs'), testimonials: count('testimonials'), demos: count('demos', ENTITIES[6].seed), coworkers: count('coworkers'), coworkerProjects: localList('projects', []).filter((x) => x.coworker).length, recent: [], topPaths: [] })
       }
     } catch (e) { setError(e.message) }
   })() }, [])
   const cards = data ? [
     ['Page views', data.pageViews ?? data.events ?? 0], ['Analytics events', data.events ?? 0],
     ['Contact messages', data.messages ?? 0], ['Unread messages', data.unread ?? 0],
-    ['Projects', data.projects ?? '—'], ['Blog posts', data.blogs ?? '—'],
+    ['Projects', data.projects ?? '—'], ['Coworker projects', data.coworkerProjects ?? '—'],
+    ['Coworkers', data.coworkers ?? '—'], ['Blog posts', data.blogs ?? '—'],
     ['Testimonials', data.testimonials ?? '—'], ['Demos', data.demos ?? '—'],
   ] : []
   return <div>
@@ -286,8 +334,8 @@ export default function AdminApp() {
       </div>
     </form></div>
 
-  const nav = [{ key: 'overview', label: 'Overview', icon: LayoutDashboard }, ...ENTITIES.slice(0, 7),
-    { key: 'contacts', label: 'Contacts', icon: Inbox }, ENTITIES[7], { key: 'analytics', label: 'Analytics', icon: BarChart3 }]
+  const nav = [{ key: 'overview', label: 'Overview', icon: LayoutDashboard }, ...ENTITIES.slice(0, 8),
+    { key: 'contacts', label: 'Contacts', icon: Inbox }, ENTITIES[8], { key: 'analytics', label: 'Analytics', icon: BarChart3 }]
   const entity = ENTITIES.find((x) => x.key === page)
 
   return <div className="min-h-screen bg-[#F5F7FB] text-ink dark:bg-night dark:text-slate-100 lg:grid lg:grid-cols-[260px_1fr]">

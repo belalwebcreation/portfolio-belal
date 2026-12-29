@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import {
   Moon, Sun, Menu, X, MapPin, MessageCircle, Download, ArrowRight, ArrowUpRight,
   ExternalLink, Mail, CheckCircle2, Globe, ShoppingCart, Newspaper, LayoutDashboard,
-  Code2, Plane, Satellite, Layers, Workflow, Sparkles, BadgeCheck, Quote, BookOpen, Send
+  Code2, Plane, Satellite, Layers, Workflow, Sparkles, BadgeCheck, Quote, BookOpen, Send, Users, Github, Linkedin, Facebook
 } from 'lucide-react'
 import { site, ui, highlights, about, services as seedServices, projects as seedProjects, demos as seedDemos, skills as seedSkills, timeline, blogPosts as seedBlog, testimonials as seedTestimonials } from './data/content.js'
 import { apiFetch, hasApi } from './lib/api.js'
@@ -40,6 +40,69 @@ function Section({ id, eyebrow, title, sub, children, lang, tint }) {
   )
 }
 
+const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
+function CoworkerAvatar({ coworker, size = 'h-11 w-11 text-sm' }) {
+  return coworker.avatarUrl
+    ? <img src={coworker.avatarUrl} alt={coworker.name} loading="lazy" className={`${size} shrink-0 rounded-full object-cover ring-2 ring-accent/30`} />
+    : <span className={`${size} grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-secondary to-accent font-display font-extrabold text-white ring-2 ring-accent/30`}>{initials(coworker.name)}</span>
+}
+function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
+  }, [onClose])
+  const links = [[coworker.githubUrl, Github, 'GitHub'], [coworker.linkedinUrl, Linkedin, 'LinkedIn'],
+    [coworker.facebookUrl, Facebook, 'Facebook'], [coworker.websiteUrl, Globe, 'Website']].filter(([url]) => url)
+  const own = projects.filter((x) => x.coworker && (x.coworker.id === coworker.id || x.coworker.slug === coworker.slug))
+  return (
+    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={coworker.name} onClick={onClose}>
+      <div className="mx-auto my-8 max-w-2xl overflow-hidden rounded-[1.8rem] bg-white shadow-2xl dark:bg-nightcard" onClick={(e) => e.stopPropagation()}>
+        <div className={`relative h-36 bg-gradient-to-br from-[#123B7A] via-[#0E5E6F] to-[#0B2A4A] ${coworker.coverUrl ? '' : ''}`}>
+          {coworker.coverUrl && <img src={coworker.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+          <div className="hero-grid absolute inset-0" />
+          <button onClick={onClose} aria-label="Close" className="glass absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full text-white"><X size={18} /></button>
+          <span className="glass absolute left-5 top-5 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold text-white">
+            <Users size={13} />{lang === 'bn' ? 'সহযোগী টিম মেম্বার' : 'Coworker · Team Member'}</span>
+        </div>
+        <div className="px-6 pb-7 sm:px-8">
+          <div className="-mt-12 flex items-end gap-4">
+            <CoworkerAvatar coworker={coworker} size="h-24 w-24 text-2xl" />
+            <div className="pb-1">
+              <h3 className="font-display text-2xl font-extrabold text-primary dark:text-white">{coworker.name}</h3>
+              <p className="font-semibold text-secondary dark:text-accent">{t(coworker.role, lang) || t(coworker.specialty, lang)}</p>
+              {coworker.location && <p className="mt-0.5 flex items-center gap-1 text-sm text-muted dark:text-slate-400"><MapPin size={14} />{coworker.location}</p>}
+            </div>
+          </div>
+          {t(coworker.bio, lang) && <p className="mt-5 leading-relaxed text-muted dark:text-slate-300">{t(coworker.bio, lang)}</p>}
+          {coworker.skills?.length > 0 && <div className="mt-5 flex flex-wrap gap-1.5">
+            {coworker.skills.map((x) => <span key={x} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-nightelev dark:text-slate-300">{x}</span>)}
+          </div>}
+          {links.length > 0 && <div className="mt-6 flex flex-wrap gap-2.5">
+            {links.map(([url, Icon, label]) => (
+              <a key={label} href={url} target="_blank" rel="noreferrer" className="btn border border-line !px-4 !py-2.5 text-sm dark:border-white/10">
+                <Icon size={16} />{label}</a>))}
+          </div>}
+          <h4 className="mt-8 font-display text-lg font-bold text-primary dark:text-white">
+            {lang === 'bn' ? `${coworker.name}-এর প্রজেক্ট` : `Projects by ${coworker.name}`}
+            <span className="ml-2 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-extrabold text-teal-700 dark:text-accent">{own.length}</span></h4>
+          {own.length === 0
+            ? <p className="mt-3 text-sm text-muted dark:text-slate-400">{lang === 'bn' ? 'এখনো কোনো প্রজেক্ট প্রকাশিত হয়নি।' : 'No published projects yet.'}</p>
+            : <div className="mt-4 grid gap-3 sm:grid-cols-2">{own.map((x) => (
+                <div key={x.slug} className="rounded-2xl border border-line p-4 dark:border-white/10">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-secondary dark:text-accent">{t(x.category, lang)}</p>
+                  <p className="mt-1 font-bold leading-snug text-primary dark:text-white">{t(x.title, lang)}</p>
+                  {t(x.coworkerRole, lang) && <p className="mt-1 text-sm text-muted dark:text-slate-400">{t(x.coworkerRole, lang)}</p>}
+                  {x.live && <a href={x.live} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-secondary dark:text-accent">
+                    {lang === 'bn' ? 'লাইভ দেখুন' : 'View live'}<ExternalLink size={14} /></a>}
+                </div>))}</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'bn')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
@@ -51,6 +114,7 @@ export default function App() {
   const [services, setServices] = useState(seedServices); const [projects, setProjects] = useState(seedProjects)
   const [demos, setDemos] = useState(seedDemos); const [skills, setSkills] = useState(seedSkills)
   const [blogPosts, setBlogPosts] = useState(seedBlog); const [testimonials, setTestimonials] = useState(seedTestimonials)
+  const [coworkers, setCoworkers] = useState([]); const [owner, setOwner] = useState('all'); const [profile, setProfile] = useState(null)
   useEffect(() => {
     if (!hasApi) return; let live = true
     const get = (path, fn) => apiFetch(path).then(d => { if (live && Array.isArray(d) && d.length) fn(d) }).catch(() => {})
@@ -58,6 +122,7 @@ export default function App() {
     get('/api/v1/public/projects', d => setProjects(d.map(x => ({ ...x, live: x.liveUrl || null, tech: x.tech || [] }))))
     get('/api/v1/public/demos', d => setDemos(d.map(x => ({ ...x, live: x.liveUrl || null }))))
     get('/api/v1/public/blogs', setBlogPosts); get('/api/v1/public/testimonials', setTestimonials)
+    get('/api/v1/public/coworkers', setCoworkers)
     get('/api/v1/public/skills', d => { const groups = {}; d.forEach(x => { const k = x.group?.en || 'Skills'; (groups[k] ??= { group: x.group, items: [] }).items.push(x.name) }); setSkills(Object.values(groups)) })
     apiFetch('/api/v1/public/analytics', { method: 'POST', body: { type: 'page_view', path: location.pathname, referrer: document.referrer } }).catch(() => {})
     return () => { live = false }
@@ -67,7 +132,9 @@ export default function App() {
   const L = lang
   const nav = [['home', ui.nav.home], ['about', ui.nav.about], ['services', ui.nav.services], ['projects', ui.nav.projects], ['demos', ui.nav.demos], ['skills', ui.nav.skills], ['blog', ui.nav.blog], ['contact', ui.nav.contact]]
   const cats = ['all', ...new Set(projects.map(p => t(p.category, L)))]
-  const shown = filter === 'all' ? projects : projects.filter(p => t(p.category, L) === filter)
+  const hasCoworkerProjects = projects.some(p => p.coworker)
+  const shown = projects.filter(p => (filter === 'all' || t(p.category, L) === filter)
+    && (owner === 'all' || (owner === 'coworker' ? !!p.coworker : !p.coworker)))
 
   async function submit(e) {
     e.preventDefault()
@@ -288,6 +355,18 @@ export default function App() {
               </button>
             ))}
           </div>
+          {hasCoworkerProjects && (
+            <div className="mb-9 -mt-4 flex flex-wrap items-center gap-2.5">
+              {[['all', L === 'bn' ? 'সবার কাজ' : 'All Work'],
+                ['mine', L === 'bn' ? 'বেলালের প্রজেক্ট' : "Belal's Projects"],
+                ['coworker', L === 'bn' ? 'সহযোগীদের প্রজেক্ট' : 'Coworker Projects']].map(([key, label]) => (
+                <button key={key} onClick={() => setOwner(key)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition duration-300 ${owner === key
+                    ? 'bg-secondary text-white shadow-premium'
+                    : 'border border-line bg-white text-slate-600 hover:border-accent hover:text-primary dark:border-white/10 dark:bg-nightcard dark:text-slate-300 dark:hover:text-white'}`}>
+                  {key === 'coworker' && <Users size={14} />}{label}</button>))}
+            </div>
+          )}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {shown.map((p, i) => (
               <motion.article key={p.slug} {...fade((i % 3) * .08)}
@@ -298,6 +377,8 @@ export default function App() {
                   <div className="relative flex h-full flex-col justify-between p-6">
                     <div className="flex items-center justify-between">
                       <span className="glass rounded-full px-3.5 py-1.5 text-xs font-extrabold text-white">{t(p.category, L)}</span>
+                      {p.coworker && <span className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold text-cyan-200">
+                        <Users size={12} />{L === 'bn' ? 'সহযোগীর প্রজেক্ট' : 'Coworker Project'}</span>}
                       {p.live && (
                         <span className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold text-emerald-300">
                           <span className="animate-pulseDot h-1.5 w-1.5 rounded-full bg-emerald-400" />LIVE
@@ -310,6 +391,19 @@ export default function App() {
                 <div className="flex flex-1 flex-col p-7">
                   <h3 className="font-display text-lg font-bold leading-snug text-primary dark:text-white">{t(p.title, L)}</h3>
                   <p className="mt-2.5 flex-1 text-sm leading-relaxed text-muted dark:text-slate-400">{t(p.desc, L)}</p>
+                  {p.coworker && (
+                    <button onClick={() => setProfile(p.coworker)}
+                      className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-accent/25 bg-accent/[.06] p-3 text-left transition hover:border-accent/60 hover:bg-accent/10 dark:border-accent/20">
+                      <CoworkerAvatar coworker={p.coworker} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-bold text-primary dark:text-white">{p.coworker.name}</span>
+                        <span className="block truncate text-sm text-muted dark:text-slate-400">
+                          {t(p.coworkerRole, L) || t(p.coworker.role, L) || t(p.coworker.specialty, L)}</span>
+                      </span>
+                      <span className="shrink-0 text-xs font-extrabold text-secondary dark:text-accent">
+                        {L === 'bn' ? 'প্রোফাইল' : 'Profile'}<ArrowUpRight size={14} className="inline" /></span>
+                    </button>
+                  )}
                   <div className="mt-5 flex flex-wrap gap-1.5">
                     {p.tech.map(x => <span key={x} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-nightelev dark:text-slate-300">{x}</span>)}
                   </div>
@@ -326,6 +420,37 @@ export default function App() {
             ))}
           </div>
         </Section>
+
+        {coworkers.length > 0 && (
+          <Section id="team" lang={L} tint eyebrow={L === 'bn' ? 'একসাথে কাজ' : 'Working Together'}
+            title={{ en: 'Meet the Coworkers', bn: 'সহযোগী টিমের সঙ্গে পরিচিত হোন' }}
+            sub={{ en: 'Trusted collaborators whose projects are showcased here — open a profile to see their work.',
+                   bn: 'বিশ্বস্ত সহযোগীরা, যাদের প্রজেক্ট এখানে প্রদর্শিত হচ্ছে — প্রোফাইল খুলে তাদের কাজ দেখুন।' }}>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {coworkers.map((c, i) => (
+                <motion.button key={c.slug || c.id} {...fade((i % 3) * .08)} onClick={() => setProfile(c)}
+                  className="card card-hover group text-left">
+                  <div className="flex items-center gap-4">
+                    <CoworkerAvatar coworker={c} size="h-16 w-16 text-lg" />
+                    <div className="min-w-0">
+                      <h3 className="truncate font-display text-lg font-bold text-primary dark:text-white">{c.name}</h3>
+                      <p className="truncate font-semibold text-secondary dark:text-accent">{t(c.role, L) || t(c.specialty, L)}</p>
+                      {c.location && <p className="mt-0.5 flex items-center gap-1 text-sm text-muted dark:text-slate-400"><MapPin size={13} />{c.location}</p>}
+                    </div>
+                  </div>
+                  {t(c.bio, L) && <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-muted dark:text-slate-400">{t(c.bio, L)}</p>}
+                  <div className="mt-5 flex items-center justify-between">
+                    <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-extrabold text-teal-700 dark:text-accent">
+                      {c.projectCount || 0} {L === 'bn' ? 'টি প্রজেক্ট' : (c.projectCount === 1 ? 'project' : 'projects')}</span>
+                    <span className="inline-flex items-center gap-1 text-sm font-bold text-secondary dark:text-accent">
+                      {L === 'bn' ? 'প্রোফাইল দেখুন' : 'View profile'}<ArrowRight size={15} className="transition group-hover:translate-x-1" /></span>
+                  </div>
+                </motion.button>
+              ))}
+            </div>
+          </Section>
+        )}
+        {profile && <CoworkerProfileModal coworker={profile} projects={projects} lang={L} onClose={() => setProfile(null)} />}
 
         {/* ── Demos ───────────────────────────────────────────────── */}
         <Section id="demos" lang={L} tint eyebrow={L === 'bn' ? 'দেখে সিদ্ধান্ত নিন' : 'See Before You Decide'}

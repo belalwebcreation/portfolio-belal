@@ -5,7 +5,25 @@ const opts={timestamps:true}
 export const Role=mongoose.model('Role',new Schema({name:{type:String,unique:true,required:true},permissions:[String]},opts))
 export const User=mongoose.model('User',new Schema({name:String,email:{type:String,unique:true,required:true,lowercase:true},passwordHash:{type:String,required:true,select:false},role:{type:Schema.Types.ObjectId,ref:'Role'},isActive:{type:Boolean,default:true}},opts))
 export const UserSession=mongoose.model('UserSession',new Schema({user:{type:Schema.Types.ObjectId,ref:'User',index:true},refreshTokenHash:String,expiresAt:Date},opts))
-export const Project=mongoose.model('Project',new Schema({slug:{type:String,unique:true},title:bi,desc:bi,category:bi,tech:[String],liveUrl:String,githubUrl:String,thumbnail:String,screenshots:[String],featured:Boolean,published:{type:Boolean,default:false},order:Number,deletedAt:Date},opts))
+// Public showcase profile for a coworker/team member. Admin-managed; a
+// project can be assigned to one coworker and their profile shows on the
+// public showcase. `user` optionally links the profile to a login account.
+export const CoworkerProfile=mongoose.model('CoworkerProfile',new Schema({
+  slug:{type:String,unique:true,required:true,index:true},
+  name:{type:String,required:true,trim:true,maxLength:120},
+  role:bi,specialty:bi,bio:bi,
+  avatarUrl:{type:String,default:''},coverUrl:{type:String,default:''},
+  location:{type:String,default:'',maxLength:120},
+  skills:{type:[String],default:[]},
+  githubUrl:{type:String,default:''},linkedinUrl:{type:String,default:''},
+  facebookUrl:{type:String,default:''},websiteUrl:{type:String,default:''},
+  user:{type:Schema.Types.ObjectId,ref:'User',default:null,index:true},
+  published:{type:Boolean,default:true},order:{type:Number,default:0},
+},opts))
+export const Project=mongoose.model('Project',new Schema({slug:{type:String,unique:true},title:bi,desc:bi,category:bi,tech:[String],liveUrl:String,githubUrl:String,thumbnail:String,screenshots:[String],featured:Boolean,published:{type:Boolean,default:false},order:Number,deletedAt:Date,
+  // Coworker showcase: null = Belal's own project.
+  coworker:{type:Schema.Types.ObjectId,ref:'CoworkerProfile',default:null,index:true},
+  coworkerRole:bi},opts))
 export const Service=mongoose.model('Service',new Schema({title:bi,desc:bi,features:[bi],tech:[String],order:Number,published:{type:Boolean,default:true}},opts))
 export const Skill=mongoose.model('Skill',new Schema({name:String,group:bi,icon:String,proficiency:String,order:Number,featured:Boolean},opts))
 export const Testimonial=mongoose.model('Testimonial',new Schema({clientName:String,designation:String,company:String,photo:String,content:bi,rating:Number,approved:{type:Boolean,default:false},published:{type:Boolean,default:false},order:Number},opts))
