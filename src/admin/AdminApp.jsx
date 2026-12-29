@@ -42,7 +42,8 @@ const ENTITIES = [
   { key: 'blogs', label: 'Blog', icon: Newspaper, titleOf: (x) => x.title?.en || x.slug || '(untitled)', seed: () => [],
     fields: [txt('slug', 'Slug (unique)'), bi('title', 'Title'), biArea('body', 'Body'), txt('category', 'Category'),
       { name: 'tags', label: 'Tags (comma separated)', type: 'csv' }, txt('cover', 'Cover image URL'),
-      { name: 'status', label: 'Status', type: 'select', options: ['draft', 'published', 'scheduled'] }] },
+      { name: 'status', label: 'Status', type: 'select', options: ['draft', 'published', 'scheduled'] },
+      { name: 'publishAt', label: 'Publish at (for scheduled)', type: 'datetime' }] },
   { key: 'testimonials', label: 'Testimonials', icon: Quote, titleOf: (x) => x.clientName || '(unnamed)', seed: () => [],
     fields: [txt('clientName', 'Client name'), txt('designation', 'Designation'), txt('company', 'Company'), txt('photo', 'Photo URL'),
       biArea('content', 'Review'), num('rating', 'Rating (1-5)'), chk('approved', 'Approved'), chk('published', 'Published'), num('order', 'Display order')] },
@@ -106,6 +107,8 @@ function Field({ f, value, onChange, coworkers = [] }) {
     <input className={cls} value={(value || []).join(', ')} onChange={(e) => onChange(e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} /></label>
   if (f.type === 'number') return <label className="text-sm">{f.label}
     <input type="number" className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></label>
+  if (f.type === 'datetime') return <label className="text-sm">{f.label}
+    <input type="datetime-local" className={cls} value={value ? String(value).slice(0, 16) : ''} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : '')} /></label>
   if (f.type === 'url') return <label className="text-sm">{f.label}
     <input type="url" inputMode="url" autoComplete="url" placeholder="https://…" className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>
   return <label className="text-sm">{f.label}<input className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>
@@ -124,7 +127,7 @@ function CrudPage({ entity, notify }) {
       if (hasApi) setCoworkers(await apiFetch('/api/v1/admin/coworkers', { auth: true }))
       else setCoworkers(localList('coworkers', []))
     } catch { setCoworkers([]) }
-  })() }, [entity.key]) // eslint-disable-line
+  })() }, [entity.key])
 
   async function load() {
     setError('')
@@ -133,7 +136,7 @@ function CrudPage({ entity, notify }) {
       else setItems(localList(entity.key, entity.seed()))
     } catch (e) { setError(e.message); setItems([]) }
   }
-  useEffect(() => { load() }, [entity.key]) // eslint-disable-line
+  useEffect(() => { load() }, [entity.key])
 
   const shown = useMemo(() => (items || []).filter((x) =>
     JSON.stringify(x).toLowerCase().includes(query.toLowerCase())), [items, query])
@@ -142,6 +145,7 @@ function CrudPage({ entity, notify }) {
     e.preventDefault(); setBusy(true)
     try {
       const payload = { ...editing }
+      if (!payload.publishAt) delete payload.publishAt
       if (entity.key === 'settings' && typeof payload.value === 'string') {
         if (payload.value === 'true') payload.value = true
         else if (payload.value === 'false') payload.value = false
@@ -201,7 +205,7 @@ function CrudPage({ entity, notify }) {
       : shown.length === 0 ? <p className="card mt-6 text-muted dark:text-slate-400">No records yet. Use “New” to add the first one.</p>
       : entity.key === 'projects' ? <div className="mt-6 grid gap-3">{shown.map((x) => <article key={x._id} className="card flex flex-wrap items-center gap-4 !p-4 sm:flex-nowrap">
           <ProjectSitePreview src={x.liveUrl} title={x.title?.en || x.slug} className="!h-14 !w-20 shrink-0 rounded-xl" />
-          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-bold text-primary dark:text-white">{entity.titleOf(x)}</h2><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${x.published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{x.published ? 'Published' : 'Draft'}</span>{x.featured && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">Featured</span>}</div><p className="mt-1 truncate text-sm text-muted">{x.category?.en || x.category || 'No category'}{x.slug ? ` · /${x.slug}` : ''}</p></div>
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-bold text-primary dark:text-white">{entity.titleOf(x)}</h2><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${x.published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{x.published ? 'Published' : 'Draft'}</span>{x.featured && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">Featured</span>}</div><p className="mt-1 truncate text-sm text-muted">{x.category?.en || x.category?.bn || (typeof x.category === 'string' ? x.category : '') || 'No category'}{x.slug ? ` · /${x.slug}` : ''}</p></div>
           <div className="flex gap-2"><button aria-label={`Edit ${entity.titleOf(x)}`} onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2.5 dark:border-[#263449]"><Pencil size={15} /></button><button aria-label={`Delete ${entity.titleOf(x)}`} onClick={() => remove(x)} className="rounded-lg border border-line p-2.5 text-red-600 dark:border-[#263449]"><Trash2 size={15} /></button></div>
         </article>)}</div>
       : <div className="card mt-6 !p-0 overflow-x-auto"><table className="w-full text-left text-sm">
@@ -252,7 +256,7 @@ function ContactsPage({ notify }) {
       }
     } catch (e) { setError(e.message); setItems([]) }
   }
-  useEffect(() => { load() }, []) // eslint-disable-line
+  useEffect(() => { load() }, [])
   async function update(item, patch) {
     try {
       if (hasApi) await apiFetch(`/api/v1/admin/contacts/${item._id}`, { method: 'PATCH', body: patch, auth: true })
@@ -294,7 +298,7 @@ function CoworkerApplicationsPage({ notify }) {
     try { setItems(await apiFetch(`/api/v1/admin/coworkers/applications?status=${status}&q=${encodeURIComponent(query)}`, { auth: true })) }
     catch (requestError) { setError(requestError.message); setItems([]) }
   }
-  useEffect(() => { load() }, [status, query]) // eslint-disable-line
+  useEffect(() => { load() }, [status, query])
   async function downloadDocument(application, document) {
     try {
       const result = await apiDownload(`/api/v1/admin/coworkers/applications/${application.id}/documents/${document.id}`)
@@ -364,9 +368,7 @@ function Overview({ go }) {
     ['Portfolio projects', data.projects ?? '—'], ['Client projects', data.clientProjects ?? '—'],
     ['Pending coworkers', data.pendingCoworkers ?? '—'], ['Active tasks', data.activeTasks ?? '—'],
     ['Blog posts', data.blogs ?? '—'], ['Testimonials', data.testimonials ?? '—'], ['Demos', data.demos ?? '—'],
-    ['Projects', data.projects ?? '—'], ['Coworker projects', data.coworkerProjects ?? '—'],
-    ['Coworkers', data.coworkers ?? '—'], ['Blog posts', data.blogs ?? '—'],
-    ['Testimonials', data.testimonials ?? '—'], ['Demos', data.demos ?? '—'],
+    ['Coworker projects', data.coworkerProjects ?? '—'], ['Coworkers', data.coworkers ?? '—'],
   ] : []
   return <div>
     <h1 className="text-2xl font-extrabold text-primary dark:text-white">Dashboard</h1>

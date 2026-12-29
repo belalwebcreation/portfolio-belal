@@ -1,0 +1,35 @@
+// Catches undefined identifiers (the History/Facebook/fade crash class) that
+// Vite build does not. Run `npm run lint` before every deploy (CI does).
+const browserGlobals = Object.fromEntries(
+  ['window', 'document', 'localStorage', 'sessionStorage', 'location', 'navigator',
+   'fetch', 'console', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+   'URL', 'URLSearchParams', 'FormData', 'Blob', 'File', 'Image', 'Event',
+   'CustomEvent', 'AbortController', 'AbortSignal', 'requestAnimationFrame', 'cancelAnimationFrame',
+   'getComputedStyle', 'matchMedia', 'alert', 'confirm', 'prompt', 'atob', 'btoa',
+   'crypto', 'Intl', 'queueMicrotask', 'structuredClone', 'TextEncoder', 'TextDecoder',
+   'IntersectionObserver', 'ResizeObserver', 'MutationObserver', 'WebSocket',
+   'Notification', 'history', 'screen', 'innerWidth', 'innerHeight', 'scrollTo',
+   'addEventListener', 'removeEventListener', 'dispatchEvent', 'postMessage',
+   'devicePixelRatio', 'performance', 'self', 'globalThis'].map((name) => [name, 'readonly']))
+const nodeGlobals = Object.fromEntries(
+  ['process', 'console', 'Buffer', 'setTimeout', 'clearTimeout', 'setInterval',
+   'clearInterval', 'setImmediate', 'clearImmediate', 'URL', 'URLSearchParams',
+   'fetch', 'crypto', 'TextEncoder', 'TextDecoder', 'AbortController', 'AbortSignal',
+   'queueMicrotask', 'structuredClone', 'globalThis', '__dirname', '__filename']
+    .map((name) => [name, 'readonly']))
+
+export default [
+  {
+    files: ['src/**/*.{js,jsx}'],
+    languageOptions: {
+      ecmaVersion: 'latest', sourceType: 'module', globals: browserGlobals,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    rules: { 'no-undef': 'error' },
+  },
+  {
+    files: ['backend/src/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: nodeGlobals },
+    rules: { 'no-undef': 'error' },
+  },
+]

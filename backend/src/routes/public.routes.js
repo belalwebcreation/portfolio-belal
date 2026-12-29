@@ -6,7 +6,8 @@ import {asyncHandler} from '../utils/asyncHandler.js'
 import {sendMail} from '../utils/mailer.js'
 const r=Router()
 const contactLimiter=rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false})
-r.get('/site-settings',asyncHandler(async(req,res)=>res.json(await SiteSetting.find())))
+const PUBLIC_SETTING_KEYS=['whatsapp','email','slogan']
+r.get('/site-settings',asyncHandler(async(req,res)=>res.json(await SiteSetting.find({key:{$in:PUBLIC_SETTING_KEYS}}).select('key value -_id'))))
 const withCoworker=(doc)=>{const o=doc.toObject(); o.coworker=publicCoworker(doc.coworker); return o}
 r.get('/projects',asyncHandler(async(req,res)=>{
   const items=await Project.find({published:true,deletedAt:null}).populate('coworker').sort({order:1})
@@ -31,7 +32,7 @@ r.get('/coworkers/:slug',asyncHandler(async(req,res)=>{
 r.get('/services',asyncHandler(async(req,res)=>res.json(await Service.find({published:true}).sort({order:1}))))
 r.get('/skills',asyncHandler(async(req,res)=>res.json(await Skill.find().sort({order:1}))))
 r.get('/testimonials',asyncHandler(async(req,res)=>res.json(await Testimonial.find({approved:true,published:true}).sort({order:1}))))
-r.get('/blogs',asyncHandler(async(req,res)=>res.json(await BlogPost.find({status:'published'}).sort({createdAt:-1}))))
+r.get('/blogs',asyncHandler(async(req,res)=>res.json(await BlogPost.find({$or:[{status:'published'},{status:'scheduled',publishAt:{$lte:new Date()}}]}).sort({publishAt:-1,createdAt:-1}))))
 r.get('/demos',asyncHandler(async(req,res)=>res.json(await DemoWebsite.find({published:true}).sort({order:1}))))
 r.post('/contacts',contactLimiter,asyncHandler(async(req,res)=>{
   const body=req.body||{}

@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import rateLimit from 'express-rate-limit'
@@ -50,10 +50,11 @@ const publicUser = (u) => {
   }
 }
 const findRole = async (name) => Role.findOneAndUpdate({ name }, { $setOnInsert: { name, permissions: [] } }, { upsert: true, new: true })
+const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex')
 const issueSession = async (res, user) => {
   const accessToken = jwt.sign({ sub: user.id }, process.env.JWT_ACCESS_SECRET, { expiresIn: '15m' })
-  const refreshToken = jwt.sign({ sub: user.id }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' })
-  await UserSession.create({ user: user.id, refreshTokenHash: await bcrypt.hash(refreshToken, 10), expiresAt: new Date(Date.now() + 7 * 864e5) })
+  const refreshToken = jwt.sign({ sub: user.id, jti: randomUUID() }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' })
+  await UserSession.create({ user: user.id, refreshTokenHash: hashToken(refreshToken), expiresAt: new Date(Date.now() + 7 * 864e5) })
   res.cookie('refreshToken', refreshToken, cookieOptions(7 * 864e5))
   return { accessToken, user: publicUser(user) }
 }
@@ -193,14 +194,12 @@ r.post('/refresh', refreshLimiter, asyncHandler(async (req, res) => {
   if (!token) return res.status(401).json({ error: 'No refresh token' })
   let payload
   try { payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET) } catch { return res.status(401).json({ error: 'Refresh token expired' }) }
-  const sessions = await UserSession.find({ user: payload.sub, expiresAt: { $gt: new Date() } })
-  let matched = null
-  for (const session of sessions) { if (await bcrypt.compare(token, session.refreshTokenHash)) { matched = session; break } }
+  const matched = await UserSession.findOne({ user: payload.sub, refreshTokenHash: hashToken(token), expiresAt: { $gt: new Date() } })
   if (!matched) return res.status(401).json({ error: 'Session revoked' })
   const user = await User.findById(payload.sub).populate('role')
   if (!user || !user.isActive) return res.status(401).json({ error: 'Account inactive' })
-  const refreshToken = jwt.sign({ sub: user.id }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' })
-  matched.refreshTokenHash = await bcrypt.hash(refreshToken, 10)
+  const refreshToken = jwt.sign({ sub: user.id, jti: randomUUID() }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' })
+  matched.refreshTokenHash = hashToken(refreshToken)
   matched.expiresAt = new Date(Date.now() + 7 * 864e5)
   await matched.save()
   res.cookie('refreshToken', refreshToken, cookieOptions(7 * 864e5))
@@ -212,10 +211,7 @@ r.post('/logout', asyncHandler(async (req, res) => {
   if (token) {
     try {
       const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET)
-      const sessions = await UserSession.find({ user: payload.sub, expiresAt: { $gt: new Date() } })
-      for (const session of sessions) {
-        if (await bcrypt.compare(token, session.refreshTokenHash)) { await session.deleteOne(); break }
-      }
+      await UserSession.deleteOne({ user: payload.sub, refreshTokenHash: hashToken(token) })
     } catch {}
   }
   res.clearCookie('refreshToken', cookieOptions())

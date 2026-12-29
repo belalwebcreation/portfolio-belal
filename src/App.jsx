@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion, MotionConfig } from 'framer-motion'
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Check, CheckCircle2, Code2, Download,
-  ExternalLink, Github, Globe2, Layers3, LogOut, Mail, MapPin, Menu, MessageCircle, Moon, RefreshCw,
+  ExternalLink, Facebook, Github, Globe, Globe2, Layers3, Linkedin, LogOut, Mail, MapPin, Menu, MessageCircle, Moon, RefreshCw,
   Send, Users, Server, Sparkles, Sun, UserRound, Workflow, X,
 } from 'lucide-react'
 import {
@@ -19,6 +19,7 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const SIGN_IN_PROMPT_KEY = 'portfolio-google-signin-dismissed'
 const t = (value, lang) => value?.[lang] ?? value?.en ?? ''
 const initials = (user) => String(user?.name || user?.email || 'Client').trim().split(/[\s@]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'C'
+const coworkerInitials = (name) => String(name || 'C').trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'C'
 const enter = (delay = 0) => ({
   initial: { opacity: 0, y: 20 },
   whileInView: { opacity: 1, y: 0 },
@@ -275,7 +276,7 @@ function Section({ id, eyebrow, title, sub, children, lang, tint }) {
     <section id={id} className={`relative overflow-hidden py-20 sm:py-24 lg:py-28 ${tint ? 'bg-white dark:bg-nightcard/50' : ''}`}>
       {tint && <div className="dot-grid pointer-events-none absolute right-0 top-0 h-64 w-64 opacity-60 [mask-image:radial-gradient(circle_at_top_right,black,transparent_70%)]" />}
       <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
-        <motion.div {...fade()} className="max-w-3xl">
+        <motion.div {...enter()} className="max-w-3xl">
           <p className="eyebrow">{eyebrow}</p>
           <h2 className="mt-4 font-display text-3xl font-extrabold leading-[1.12] tracking-tight text-primary dark:text-white sm:text-4xl lg:text-[2.75rem]">
             {t(title, lang)}
@@ -350,6 +351,35 @@ function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
   )
 }
 
+function BlogPostModal({ post, lang, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
+  }, [onClose])
+  const body = t(post.body, lang) || t(post.desc, lang)
+  return (
+    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t(post.title, lang)} onClick={onClose}>
+      <article className="mx-auto my-8 max-w-2xl overflow-hidden rounded-[1.8rem] bg-white shadow-2xl dark:bg-nightcard" onClick={(e) => e.stopPropagation()}>
+        {post.cover && <img src={post.cover} alt="" className="h-56 w-full object-cover" />}
+        <div className="px-6 py-7 sm:px-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              {post.category && <p className="text-xs font-extrabold uppercase tracking-wider text-secondary dark:text-accent">{post.category}</p>}
+              <h3 className="mt-1 font-display text-2xl font-extrabold text-primary dark:text-white">{t(post.title, lang)}</h3>
+            </div>
+            <button onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line dark:border-white/10"><X size={18} /></button>
+          </div>
+          {body
+            ? body.split(/\n{2,}/).map((para, i) => <p key={i} className="mt-4 leading-relaxed text-muted dark:text-slate-300">{para}</p>)
+            : <p className="mt-4 text-muted dark:text-slate-400">{lang === 'bn' ? 'বিস্তারিত শিগগিরই আসছে।' : 'Full text coming soon.'}</p>}
+        </div>
+      </article>
+    </div>
+  )
+}
+
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'bn')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
@@ -374,6 +404,8 @@ export default function App() {
   const [skills, setSkills] = useState(seedSkills)
   const [blogPosts, setBlogPosts] = useState(seedBlog)
   const [testimonials, setTestimonials] = useState(seedTestimonials)
+  const [siteInfo, setSiteInfo] = useState(site)
+  const [openPost, setOpenPost] = useState(null)
 
   useEffect(() => {
     if (!hasApi) return undefined
@@ -411,6 +443,13 @@ export default function App() {
 get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ ...item, id: item._id || item.id })))
     get('/api/v1/public/demos', setDemos, (items) => items.map((item) => ({ ...item, live: item.liveUrl || item.live || null })))
     get('/api/v1/public/blogs', setBlogPosts)
+    apiFetch('/api/v1/public/site-settings').then((items) => {
+      if (!live || !Array.isArray(items)) return
+      const map = Object.fromEntries(items.map((x) => [x.key, x.value]))
+      const whatsapp = typeof map.whatsapp === 'string' && map.whatsapp.trim() ? map.whatsapp.trim() : site.whatsapp
+      const email = typeof map.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(map.email.trim()) ? map.email.trim() : site.email
+      setSiteInfo({ ...site, whatsapp, email, whatsappLink: 'https://wa.me/' + whatsapp.replace(/\D/g, '') })
+    }).catch(() => {})
     get('/api/v1/public/testimonials', setTestimonials)
     get('/api/v1/public/skills', setSkills, (items) => {
       const groups = {}
@@ -436,7 +475,7 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
 
   const nav = [
     ['projects', { en: 'Work', bn: 'কাজ' }],
-    ['about', ui.nav.about], ...(coworkers.length ? [['team', { en: 'Team', bn: 'Team' }]] : []), ...(coworkers.length ? [['team', { en: 'Team', bn: 'Team' }]] : []),
+    ['about', ui.nav.about], ...(coworkers.length ? [['team', { en: 'Team', bn: 'টিম' }]] : []),
     ['services', ui.nav.services],
     ['demos', { en: 'Live demos', bn: 'লাইভ ডেমো' }],
     ['skills', ui.nav.skills],
@@ -588,7 +627,7 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
                    bn: 'বিশ্বস্ত সহযোগীরা, যাদের প্রজেক্ট এখানে প্রদর্শিত হচ্ছে — প্রোফাইল খুলে তাদের কাজ দেখুন।' }}>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {coworkers.map((c, i) => (
-                <motion.button key={c.slug || c.id} {...fade((i % 3) * .08)} onClick={() => setProfile(c)}
+                <motion.button key={c.slug || c.id} {...enter((i % 3) * .08)} onClick={() => setProfile(c)}
                   className="card card-hover group text-left">
                   <div className="flex items-center gap-4">
                     <CoworkerAvatar coworker={c} size="h-16 w-16 text-lg" />
@@ -640,7 +679,7 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
 
           {(testimonials.length > 0 || blogPosts.length > 0) && <section className="content-section editorial-section"><div className="page-width editorial-grid">
             {testimonials.length > 0 && <article className="editorial-card"><p className="eyebrow"><span />{L === 'bn' ? 'ক্লায়েন্ট মতামত' : 'Client notes'}</p><h2>{L === 'bn' ? 'একসাথে কাজের অভিজ্ঞতা' : 'Working together'}</h2>{testimonials.map((item, index) => <blockquote key={item._id || index}>{t(item.content, L)}<cite>{item.clientName}</cite></blockquote>)}</article>}
-            {blogPosts.length > 0 && <article id="blog" className="editorial-card"><p className="eyebrow"><span />{L === 'bn' ? 'লেখালেখি' : 'Writing'}</p><h2>{L === 'bn' ? 'ব্লগ ও জ্ঞান শেয়ারিং' : 'Notes from the work'}</h2>{blogPosts.map((post) => <div className="blog-link" key={post.slug}><span>{t(post.title, L)}</span><ArrowUpRight size={17} /></div>)}</article>}
+            {blogPosts.length > 0 && <article id="blog" className="editorial-card"><p className="eyebrow"><span />{L === 'bn' ? 'লেখালেখি' : 'Writing'}</p><h2>{L === 'bn' ? 'ব্লগ ও জ্ঞান শেয়ারিং' : 'Notes from the work'}</h2>{blogPosts.map((post) => <button type="button" className="blog-link" key={post.slug} onClick={() => setOpenPost(post)}><span>{t(post.title, L)}</span><ArrowUpRight size={17} /></button>)}</article>}
           </div></section>}
 
           <section id="contact" className="contact-section">
@@ -648,13 +687,13 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
               <div className="contact-heading"><p className="eyebrow"><span />{L === 'bn' ? 'পরের ধাপ' : 'The next step'}</p><h2>{L === 'bn' ? <>আপনার আইডিয়াটা<br /><em>বাস্তবে আনি।</em></> : <>Have a good idea?<br /><em>Let’s make it real.</em></>}</h2><p>{L === 'bn' ? 'প্রজেক্টের লক্ষ্য, সময় বা বাজেট—যা জানা আছে লিখুন। সেখান থেকেই আলোচনা শুরু হবে।' : 'Share the goal, timeline, or budget you have in mind. We can take it from there.'}</p></div>
               <div className="contact-layout">
                 <div className="contact-details">
-                  <a href={'mailto:' + site.email}><span className="contact-icon"><Mail size={18} /></span><span><small>{L === 'bn' ? 'ইমেইল' : 'Email'}</small><strong>{site.email}</strong></span><ArrowUpRight size={17} /></a>
-                  <a href={site.whatsappLink} target="_blank" rel="noreferrer"><span className="contact-icon"><MessageCircle size={18} /></span><span><small>WhatsApp</small><strong>{site.whatsapp}</strong></span><ArrowUpRight size={17} /></a>
+                  <a href={'mailto:' + siteInfo.email}><span className="contact-icon"><Mail size={18} /></span><span><small>{L === 'bn' ? 'ইমেইল' : 'Email'}</small><strong>{siteInfo.email}</strong></span><ArrowUpRight size={17} /></a>
+                  <a href={siteInfo.whatsappLink} target="_blank" rel="noreferrer"><span className="contact-icon"><MessageCircle size={18} /></span><span><small>WhatsApp</small><strong>{siteInfo.whatsapp}</strong></span><ArrowUpRight size={17} /></a>
                   <div><span className="contact-icon"><MapPin size={18} /></span><span><small>{L === 'bn' ? 'অবস্থান' : 'Based in'}</small><strong>{t(site.location, L)}</strong></span></div>
                   <div className="social-links">{site.socials.map((social) => <a key={social.label} href={social.url} target="_blank" rel="noreferrer">{social.label}<ArrowUpRight size={14} /></a>)}</div>
                 </div>
                 <div className="contact-form-card">
-                  {sent ? <div className="form-success" role="status"><span><CheckCircle2 size={30} /></span><h3>{sent === 'delivered' ? (L === 'bn' ? 'ধন্যবাদ, বার্তা পেয়েছি।' : 'Thanks, your message is in.') : (L === 'bn' ? 'Preview-তে বার্তাটি শুধু আপনার ব্রাউজারে আছে।' : 'This preview saved the message in your browser only.')}</h3><p>{sent === 'delivered' ? (L === 'bn' ? 'শিগগিরই উত্তর দেব।' : 'I’ll get back to you soon.') : (L === 'bn' ? 'সরাসরি পাঠাতে ইমেইল বা WhatsApp ব্যবহার করুন।' : 'Use email or WhatsApp to send it directly.')}</p>{sent === 'local' && <a className="text-link" href={'mailto:' + site.email}>{site.email}<ArrowUpRight size={16} /></a>}</div> :
+                  {sent ? <div className="form-success" role="status"><span><CheckCircle2 size={30} /></span><h3>{sent === 'delivered' ? (L === 'bn' ? 'ধন্যবাদ, বার্তা পেয়েছি।' : 'Thanks, your message is in.') : (L === 'bn' ? 'Preview-তে বার্তাটি শুধু আপনার ব্রাউজারে আছে।' : 'This preview saved the message in your browser only.')}</h3><p>{sent === 'delivered' ? (L === 'bn' ? 'শিগগিরই উত্তর দেব।' : 'I’ll get back to you soon.') : (L === 'bn' ? 'সরাসরি পাঠাতে ইমেইল বা WhatsApp ব্যবহার করুন।' : 'Use email or WhatsApp to send it directly.')}</p>{sent === 'local' && <a className="text-link" href={'mailto:' + siteInfo.email}>{siteInfo.email}<ArrowUpRight size={16} /></a>}</div> :
                     <form onSubmit={submit} aria-busy={sending}>
                       <div className="form-row"><label>{L === 'bn' ? 'নাম' : 'Name'}<input required name="name" autoComplete="name" className="input" value={form.name} onChange={(event) => updateForm('name', event.target.value)} placeholder={L === 'bn' ? 'আপনার নাম' : 'Your name'} /></label><label>{L === 'bn' ? 'ইমেইল' : 'Email'}<input required name="email" type="email" autoComplete="email" className="input" value={form.email} onChange={(event) => updateForm('email', event.target.value)} placeholder="you@example.com" /></label></div>
                       <div className="form-row"><label>{L === 'bn' ? 'কোন সেবা' : 'Service'}<select name="service" className="input" value={form.service} onChange={(event) => updateForm('service', event.target.value)}><option value="">{L === 'bn' ? 'সেবা বেছে নিন' : 'Choose a service'}</option>{services.map((service, index) => <option key={service.id || service._id || index} value={service.title.en}>{t(service.title, L)}</option>)}</select></label><label>{L === 'bn' ? 'সময়সীমা' : 'Timeline'}<select name="timeline" className="input" value={form.timeline} onChange={(event) => updateForm('timeline', event.target.value)}><option value="">{L === 'bn' ? 'এখনও ঠিক হয়নি' : 'Not decided yet'}</option><option value="Within 1 month">{L === 'bn' ? '১ মাসের মধ্যে' : 'Within 1 month'}</option><option value="1-3 months">{L === 'bn' ? '১–৩ মাস' : '1–3 months'}</option><option value="Flexible">{L === 'bn' ? 'নমনীয়' : 'Flexible'}</option></select></label></div>
@@ -679,10 +718,10 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
             <div className="footer-bottom"><span>© {new Date().getFullYear()} Belal Hossain · BelalWebCreation</span><span>{t(site.location, L)}</span><a href="#home">{L === 'bn' ? 'উপরে ফিরুন' : 'Back to top'}↑</a></div>
           </div>
         </footer>
-        <a className="whatsapp-float" href={site.whatsappLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={20} /><span>WhatsApp</span></a>
+        <a className="whatsapp-float" href={siteInfo.whatsappLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={20} /><span>WhatsApp</span></a>
         <BelalWebAI lang={L} />
         {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} onSignedIn={completePromptSignIn} />}
-        {profile && <CoworkerProfileModal coworker={profile} projects={projects} lang={L} onClose={() => setProfile(null)} />}{previewProject && <ProjectPreviewDialog project={previewProject} lang={L} onClose={() => setPreviewProject(null)} />}
+        {profile && <CoworkerProfileModal coworker={profile} projects={projects} lang={L} onClose={() => setProfile(null)} />}{openPost && <BlogPostModal post={openPost} lang={L} onClose={() => setOpenPost(null)} />}{previewProject && <ProjectPreviewDialog project={previewProject} lang={L} onClose={() => setPreviewProject(null)} />}
       </div>
     </MotionConfig>
   )
