@@ -1,6 +1,6 @@
 import { Component, useEffect, useMemo, useState } from 'react'
 import {
-  LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone, ClipboardList, Activity,
+  LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone, ClipboardList, Activity, History,
   Images, Inbox, Settings, BarChart3, LogOut, Plus, Pencil, Trash2, X, Search,
   Moon, Sun, ExternalLink, AlertTriangle, CheckCircle2, UsersRound, UserCheck, XCircle, Download,
   Users, UserRoundPlus,
