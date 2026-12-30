@@ -167,13 +167,21 @@ const hash1 = (n) => {
 /* Canvas textures (all labels/screens; no font downloads)             */
 /* ------------------------------------------------------------------ */
 
+// GPU anisotropy cap, learned in Canvas onCreated; textures created
+// before that get the safe default and are clamped on creation.
+let maxAnisotropy = 8
+const clampAnisotropy = (texture) => {
+  texture.anisotropy = Math.min(8, maxAnisotropy)
+  return texture
+}
+
 function makeCanvas(w, h) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
+  clampAnisotropy(texture)
   texture.minFilter = THREE.LinearMipmapLinearFilter
   texture.generateMipmaps = true
   return { canvas, ctx: canvas.getContext('2d'), texture }
@@ -230,7 +238,7 @@ function cachedTex(key, w, h, draw, repeat) {
     made.texture.wrapT = THREE.RepeatWrapping
     made.texture.repeat.set(repeat, repeat)
   }
-  made.texture.anisotropy = 8
+  clampAnisotropy(made.texture)
   made.texture.needsUpdate = true
   texCache[key] = made.texture
   return made.texture
@@ -259,12 +267,12 @@ function displaced(geo, amp, freq, seed) {
 }
 const pineNeedleTexture = () => cachedTex('pine', 256, 256, (ctx, w, h) => {
   ctx.clearRect(0, 0, w, h)
-  for (let i = 0; i < 900; i += 1) {
+  for (let i = 0; i < 650; i += 1) {
     const x = hash1(i * 3 + 1) * w; const y = hash1(i * 5 + 2) * h
     const len = 14 + hash1(i * 7) * 26; const droop = 0.5 + hash1(i * 11) * 0.8
     const g = 70 + Math.floor(hash1(i * 13) * 90)
-    ctx.strokeStyle = `rgba(${g * 0.35},${g},${g * 0.55},0.95)`
-    ctx.lineWidth = 1.6
+    ctx.strokeStyle = `rgba(${g * 0.35},${g},${g * 0.55},0.9)`
+    ctx.lineWidth = 2.6
     ctx.beginPath(); ctx.moveTo(x, y)
     ctx.quadraticCurveTo(x + len * 0.5, y + len * droop * 0.4, x + len, y + len * droop)
     ctx.stroke()
@@ -330,12 +338,12 @@ const barkTexture = () => cachedTex('bark', 128, 256, (ctx, w, h) => {
 }, 2)
 const grassBladeTexture = () => cachedTex('grass', 128, 128, (ctx, w, h) => {
   ctx.clearRect(0, 0, w, h)
-  for (let i = 0; i < 46; i += 1) {
+  for (let i = 0; i < 38; i += 1) {
     const x = 8 + hash1(i * 3 + 51) * (w - 16)
     const bend = (hash1(i * 5) - 0.5) * 46; const top = 6 + hash1(i * 7) * 44
     const g = 95 + Math.floor(hash1(i * 11) * 105)
     ctx.strokeStyle = `rgba(${g * 0.42},${g},${g * 0.5},0.98)`
-    ctx.lineWidth = 2.6
+    ctx.lineWidth = 3.6
     ctx.beginPath(); ctx.moveTo(x, h)
     ctx.quadraticCurveTo(x + bend * 0.3, h * 0.55, x + bend, top); ctx.stroke()
   }
@@ -477,7 +485,7 @@ const leafClusterTexture = () => cachedTex('leafcluster', 256, 256, (ctx, w, h) 
     ctx.save(); ctx.translate(x, y); ctx.rotate(a + 0.6)
     ctx.fillStyle = `rgba(${g * 0.38},${g},${g * 0.52},0.96)`
     ctx.beginPath(); ctx.ellipse(len / 2, 0, len / 2, len * 0.2, 0, 0, 7); ctx.fill()
-    ctx.strokeStyle = 'rgba(214,243,91,0.35)'; ctx.lineWidth = 1
+    ctx.strokeStyle = 'rgba(214,243,91,0.25)'; ctx.lineWidth = 1.8
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke()
     ctx.restore()
   }
@@ -489,14 +497,14 @@ const fernTexture = () => cachedTex('fern', 192, 192, (ctx, w, h) => {
     const topX = 96 + Math.sin(lean) * 78; const topY = 14 + Math.abs(lean) * 42
     const g = 92 + Math.floor(hash1(frond * 13) * 80)
     ctx.strokeStyle = `rgba(${g * 0.4},${g},${g * 0.52},0.98)`
-    ctx.lineWidth = 2.4
+    ctx.lineWidth = 3
     ctx.beginPath(); ctx.moveTo(96, h)
     ctx.quadraticCurveTo(96 + Math.sin(lean) * 30, h * 0.55, topX, topY); ctx.stroke()
     for (let leaflet = 0; leaflet < 11; leaflet += 1) {
       const k = leaflet / 11
       const x = 96 + (topX - 96) * k * k; const y = h - (h - topY) * k
       const len = 26 * (1 - k * 0.75)
-      ctx.lineWidth = 1.7
+      ctx.lineWidth = 2.6
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len, y - len * 0.42); ctx.stroke()
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y - len * 0.42); ctx.stroke()
     }
@@ -586,7 +594,7 @@ function PulsingGlow({ position, color, scale, opacity, phase }) {
     ref.current.material.opacity = opacity * (0.85 + wave * 0.15)
   })
   return (
-    <sprite ref={ref} position={position} scale={[scale, scale, 1]} raycast={() => null} renderOrder={3}>
+    <sprite ref={ref} position={position} scale={[scale, scale, 1]} raycast={() => null} renderOrder={4}>
       <spriteMaterial map={glowTexture()} color={color} transparent opacity={opacity}
         blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
     </sprite>
@@ -598,7 +606,7 @@ function GlowSprite({ position = [0, 0, 0], color = LIME, scale = 2, opacity = 0
   const effective = opacity * (dark ? 1 : 0.3) // additive washes out in daylight
   if (pulse) return <PulsingGlow position={position} color={color} scale={scale} opacity={effective} phase={pulse} />
   return (
-    <sprite position={position} scale={[scale, scale, 1]} raycast={() => null} renderOrder={3}>
+    <sprite position={position} scale={[scale, scale, 1]} raycast={() => null} renderOrder={4}>
       <spriteMaterial map={glowTexture()} color={color} transparent opacity={effective}
         blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
     </sprite>
@@ -771,14 +779,16 @@ function makeWaterfallMaterial({ opacity, additive }) {
       void main() {
         // Streaks stretched vertically, scrolling down (uv.y 1 = top).
         float flow = fbm(vec2(vUv.x * 16.0, vUv.y * 2.4 + uTime * 1.35));
-        float strands = fbm(vec2(vUv.x * 42.0, vUv.y * 1.2 + uTime * 2.1));
+        float strands = fbm(vec2(vUv.x * 24.0, vUv.y * 1.2 + uTime * 2.1));
         float foam = smoothstep(0.52, 0.85, flow * 0.65 + strands * 0.45);
         // Fade side edges, keep the lip bright, dissolve at the plunge.
         float edge = smoothstep(0.0, 0.28, vUv.x) * (1.0 - smoothstep(0.72, 1.0, vUv.x));
         float vertical = smoothstep(0.0, 0.34, vUv.y) * (0.55 + 0.45 * vUv.y);
         float alpha = edge * vertical * (0.28 + 0.72 * foam) * uOpacity;
         vec3 color = mix(uDeep, uFoam, foam);
-        color *= 0.85 + foam * 0.9; // foam highlights cross the bloom threshold
+        // Clamped under the Bloom threshold: unclamped foam strobed
+        // across it on every sub-pixel move while zooming.
+        color = min(color * (0.8 + foam * 0.45), vec3(1.25));
         gl_FragColor = vec4(color, alpha);
       }`,
   })
@@ -942,9 +952,9 @@ function useLabelTexture({ title, sub, lines, accent, w = 640, h = 320 }) {
 function LabelPlane({ title, sub, lines, accent, width = 4, height = 2, position, rotation, opacity = 1 }) {
   const texture = useLabelTexture({ title, sub, lines, accent, w: 640, h: Math.round(640 * height / width) })
   return (
-    <mesh position={position} rotation={rotation} renderOrder={5}>
+    <mesh position={position} rotation={rotation} renderOrder={7}>
       <planeGeometry args={[width, height]} />
-      <meshBasicMaterial map={texture} transparent opacity={opacity} toneMapped={false} />
+      <meshBasicMaterial map={texture} transparent opacity={opacity} toneMapped={false} depthWrite={false} />
     </mesh>
   )
 }
@@ -992,7 +1002,7 @@ function ZoneSign({ zone, lang, position, rotationY = 0 }) {
         <cylinderGeometry args={[0.06, 0.08, height - 0.5, 8]} />
         <meshStandardMaterial color={GOLD} roughness={0.45} metalness={0.55} />
       </mesh>
-      <mesh ref={boardRef} position={[0, height, 0]} renderOrder={5}>
+      <mesh ref={boardRef} position={[0, height, 0]} renderOrder={7}>
         <planeGeometry args={[2.55, 0.79]} />
         <meshBasicMaterial ref={materialRef} map={texture} transparent
           opacity={0.6} toneMapped={false} depthWrite={false} />
@@ -1005,13 +1015,13 @@ function ZoneSign({ zone, lang, position, rotationY = 0 }) {
 /* Island, paths, nature                                               */
 /* ------------------------------------------------------------------ */
 
-function PathStrip({ from, to, dark }) {
+function PathStrip({ from, to, dark, lift = 0 }) {
   const dx = to[0] - from[0]
   const dz = to[1] - from[1]
   const length = Math.hypot(dx, dz)
   const angle = Math.atan2(dx, dz)
   return (
-    <group position={[(from[0] + to[0]) / 2, 0, (from[1] + to[1]) / 2]} rotation={[0, angle, 0]}>
+    <group position={[(from[0] + to[0]) / 2, lift, (from[1] + to[1]) / 2]} rotation={[0, angle, 0]}>
       {/* Layer stack: island top 0.00, pad 0.04, stream 0.08,
           path 0.10 (top 0.145), lime rail 0.17, zone ring 0.19 */}
       <mesh position={[0, 0.10, 0]} receiveShadow>
@@ -1240,7 +1250,7 @@ function Nature({ dark, quality }) {
   }, [quality])
   const grassMaterial = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({
-      map: grassBladeTexture(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1,
+      map: grassBladeTexture(), alphaTest: 0.32, side: THREE.DoubleSide, roughness: 1,
     })
     material.customProgramCacheKey = () => 'grass-sway-v1'
     material.onBeforeCompile = (shader) => {
@@ -1354,9 +1364,9 @@ function Nature({ dark, quality }) {
         <meshStandardMaterial map={barkTexture()} roughness={1} />
       </InstancedMeshes>
       {forest.boughLayers.map((layer, li) => (
-        <InstancedMeshes key={`bough-${li}`} items={layer} castShadow={high}>
+        <InstancedMeshes key={`bough-${li}`} items={layer}>
           <primitive object={geo.bough} attach="geometry" />
-          <meshStandardMaterial map={pineNeedleTexture()} alphaTest={0.45}
+          <meshStandardMaterial map={pineNeedleTexture()} alphaTest={0.35}
             side={THREE.DoubleSide} roughness={0.95} />
         </InstancedMeshes>
       ))}
@@ -1373,9 +1383,9 @@ function Nature({ dark, quality }) {
         <meshStandardMaterial map={leafTexture()} bumpMap={leafBumpTexture()}
           bumpScale={0.06} roughness={0.95} />
       </InstancedMeshes>
-      <InstancedMeshes items={forest.leafCards} castShadow={high}>
+      <InstancedMeshes items={forest.leafCards}>
         <primitive object={geo.leafCard} attach="geometry" />
-        <meshStandardMaterial map={leafClusterTexture()} alphaTest={0.45}
+        <meshStandardMaterial map={leafClusterTexture()} alphaTest={0.35}
           side={THREE.DoubleSide} roughness={0.95} />
       </InstancedMeshes>
     </>
@@ -1428,7 +1438,7 @@ function Nature({ dark, quality }) {
       </InstancedMeshes>
       <InstancedMeshes items={undergrowth.ferns}>
         <primitive object={geo.fernCard} attach="geometry" />
-        <meshStandardMaterial map={fernTexture()} alphaTest={0.42}
+        <meshStandardMaterial map={fernTexture()} alphaTest={0.32}
           side={THREE.DoubleSide} roughness={1} />
       </InstancedMeshes>
       <InstancedMeshes items={flowers}>
@@ -1479,7 +1489,7 @@ function Nature({ dark, quality }) {
               <mesh key={layer} position={[0.6, 1.9 + layer * 0.52, 0]}
                 scale={[1.05 - layer * 0.22, 0.95, 1.05 - layer * 0.22]}>
                 <primitive object={geo.bough} attach="geometry" />
-                <meshStandardMaterial map={pineNeedleTexture()} alphaTest={0.45}
+                <meshStandardMaterial map={pineNeedleTexture()} alphaTest={0.35}
                   side={THREE.DoubleSide} color={TREE_GREENS[(i + layer) % TREE_GREENS.length]} roughness={0.95} />
               </mesh>
             ))}
@@ -1521,10 +1531,10 @@ function PathNodes({ dark, quality }) {
           <mesh>
             <sphereGeometry args={[0.17, 12, 12]} />
             <meshStandardMaterial color={i % 2 ? GOLD : LIME} emissive={i % 2 ? GOLD : LIME}
-              emissiveIntensity={dark ? 2 : 0.65} roughness={0.35} />
+              emissiveIntensity={dark ? 1.45 : 0.65} roughness={0.35} />
           </mesh>
           {quality !== 'low' && (
-            <sprite ref={(el) => { sprites.current[i] = el }} scale={[2.1, 2.1, 1]} raycast={() => null} renderOrder={3}>
+            <sprite ref={(el) => { sprites.current[i] = el }} scale={[2.1, 2.1, 1]} raycast={() => null} renderOrder={4}>
               <spriteMaterial map={glowTexture()} color={i % 2 ? GOLD : LIME} transparent
                 opacity={dark ? 0.5 : 0.16} blending={THREE.AdditiveBlending}
                 depthWrite={false} toneMapped={false} />
@@ -1608,10 +1618,10 @@ function Waterfalls({ dark, quality }) {
     <group>
       {falls.map((a, i) => (
         <group key={`fall-${i}`} position={[Math.sin(a) * 35.1, 0, Math.cos(a) * 35.1]} rotation={[0, a, 0]}>
-          <mesh position={[0, -4.75, 0]} material={materials.body} renderOrder={1}>
+          <mesh position={[0, -4.75, 0]} material={materials.body} renderOrder={2}>
             <planeGeometry args={[2.5, 9.6]} />
           </mesh>
-          <mesh position={[0, -4.75, 0.22]} material={materials.core} renderOrder={1}>
+          <mesh position={[0, -4.75, 0.22]} material={materials.core} renderOrder={2}>
             <planeGeometry args={[1.25, 9.6]} />
           </mesh>
           {/* Foam lip where the water leaves the rim */}
@@ -1620,7 +1630,7 @@ function Waterfalls({ dark, quality }) {
             <meshStandardMaterial color="#DFF5E4" emissive="#BFE8CF"
               emissiveIntensity={dark ? 0.35 : 0.08} roughness={0.6} transparent opacity={0.92} />
           </mesh>
-          <mesh ref={(el) => { foam.current[i] = el }} renderOrder={1}
+          <mesh ref={(el) => { foam.current[i] = el }} renderOrder={2}
             position={[0, -8.82, 1.3]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[1.25, 2.45, 32]} />
             <meshBasicMaterial color="#DFF5E4" transparent opacity={0.3}
@@ -1630,13 +1640,13 @@ function Waterfalls({ dark, quality }) {
       ))}
       {quality !== 'low' && falls.flatMap((a, fi) => [0, 1].map((k) => (
         <sprite key={`rising-${fi}-${k}`} ref={(el) => { rising.current[fi * 2 + k] = el }}
-          renderOrder={2} raycast={() => null}>
+          renderOrder={3} raycast={() => null}>
           <spriteMaterial map={glowTexture()} color={dark ? '#A8E6D2' : '#FFFFFF'}
             transparent opacity={0.12} depthWrite={false} toneMapped={false} />
         </sprite>
       )))}
       {mist.map((item, i) => (
-        <sprite key={`mist-${i}`} ref={(el) => { mistSprites.current[i] = el }} renderOrder={2}
+        <sprite key={`mist-${i}`} ref={(el) => { mistSprites.current[i] = el }} renderOrder={3}
           position={item.base} scale={[item.scale, item.scale * 0.42, 1]} raycast={() => null}>
           <spriteMaterial map={glowTexture()} color={dark ? '#8FD8C8' : '#FFFFFF'}
             transparent opacity={dark ? 0.1 : 0.15} depthWrite={false} toneMapped={false} />
@@ -1690,15 +1700,17 @@ function Stream({ dark }) {
     fragmentShader: `
       varying vec2 vUv; uniform float uTime; uniform float uDark;
       void main(){
-        float flow = sin((vUv.x * 26.0) - uTime * 2.6 + sin(vUv.y * 9.0) * 1.4) * 0.5 + 0.5;
-        // Scrolling ripple rings (fake normal sparkle on the surface)
-        float ripple = sin(vUv.x * 72.0 - uTime * 3.4 + sin(vUv.y * 44.0 + uTime * 1.2) * 2.2);
-        ripple = smoothstep(0.72, 1.0, ripple) * 0.35;
+        float flow = sin((vUv.x * 14.0) - uTime * 2.6 + sin(vUv.y * 6.0) * 1.4) * 0.5 + 0.5;
+        // Scrolling ripples, lower frequency + derivative fade so they
+        // dissolve instead of shimmering when minified by zoom/pan.
+        float ripple = sin(vUv.x * 28.0 - uTime * 3.4 + sin(vUv.y * 18.0 + uTime * 1.2) * 2.2);
+        float aa = clamp(1.0 - fwidth(vUv.x * 28.0) * 1.5, 0.15, 1.0);
+        ripple = smoothstep(0.72, 1.0, ripple) * 0.3 * aa;
         float edge = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
         vec3 deep = mix(vec3(0.36,0.72,0.58), vec3(0.03,0.30,0.22), uDark);
         vec3 lite = mix(vec3(0.85,1.0,0.92), vec3(0.45,0.95,0.72), uDark);
         vec3 col = mix(deep, lite, flow * 0.55 + ripple);
-        gl_FragColor = vec4(col * (0.85 + flow * 0.5), edge * 0.88);
+        gl_FragColor = vec4(min(col * (0.85 + flow * 0.4), vec3(1.2)), edge * 0.88);
       }`,
   }), [])
   useEffect(() => { material.uniforms.uDark.value = dark ? 1 : 0 }, [material, dark])
@@ -1734,14 +1746,14 @@ function Stream({ dark }) {
   return (
     <group>
       <mesh position={[0, 0.08, -25]} rotation={[-Math.PI / 2, 0, 0]}
-        material={material} renderOrder={1}>
+        material={material} renderOrder={2}>
         <planeGeometry args={[19, 3.1]} />
       </mesh>
-      <mesh position={[-15.3, 0.08, -24.85]} rotation={[-Math.PI / 2, 0, -channelAngle]}
-        material={material} renderOrder={1}>
+      <mesh position={[-15.3, 0.095, -24.85]} rotation={[-Math.PI / 2, 0, -channelAngle]}
+        material={material} renderOrder={2}>
         <planeGeometry args={[19, 2.2]} />
       </mesh>
-      <mesh position={[0, 0.075, -25]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+      <mesh position={[0, 0.055, -25]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
         <circleGeometry args={[4.6, 28]} />
         <meshStandardMaterial color={dark ? '#0E4A38' : '#7FC8A8'} roughness={0.25}
           metalness={0.1} emissive={dark ? '#0A3D2C' : '#000000'} emissiveIntensity={0.7}
@@ -1920,7 +1932,7 @@ function Island({ dark, quality }) {
           </mesh>
         </group>
       ))}
-      {paths.map(([from, to], i) => <PathStrip key={`path-${i}`} from={from} to={to} dark={dark} />)}
+      {paths.map(([from, to], i) => <PathStrip key={`path-${i}`} from={from} to={to} dark={dark} lift={i * 0.002} />)}
       <PathNodes dark={dark} quality={quality} />
       <ZonePad center={ZONE_CENTERS.home} radius={8} dark={dark} />
       <ZonePad center={ZONE_CENTERS.projects} radius={10} scaleX={1.08} dark={dark} />
@@ -1975,7 +1987,7 @@ function usePortraitTexture() {
       (tex) => {
         if (!alive) { tex.dispose(); return }
         tex.colorSpace = THREE.SRGBColorSpace
-        tex.anisotropy = 4
+        tex.anisotropy = Math.min(4, maxAnisotropy)
         loaded = tex
         setTexture(tex)
       },
@@ -2013,7 +2025,7 @@ function HomeGate({ lang, dark, quality }) {
           </mesh>
           <mesh position={[0, 3.7, 0.68]}>
             <boxGeometry args={[0.16, 6.4, 0.06]} />
-            <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.7 : 0.5} />
+            <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.35 : 0.5} />
           </mesh>
           <mesh position={[0, 0.35, 0]}>
             <cylinderGeometry args={[1.15, 1.35, 0.7, 10]} />
@@ -2053,11 +2065,11 @@ function HomeGate({ lang, dark, quality }) {
             <GlassMat quality={quality} color={GOLD} emissive={GOLD}
               emissiveIntensity={dark ? 0.45 : 0.12} />
           </mesh>
-          <mesh>
+          <mesh renderOrder={5}>
             <planeGeometry args={[2.55, 3.25]} />
-            <meshBasicMaterial map={portrait} toneMapped={false} transparent opacity={0.97} />
+            <meshBasicMaterial map={portrait} toneMapped={false} transparent opacity={0.97} depthWrite={false} />
           </mesh>
-          <mesh position={[0, 0, 0.03]}>
+          <mesh position={[0, 0, 0.06]} renderOrder={6}>
             <planeGeometry args={[2.55, 3.25]} />
             <meshBasicMaterial color={LIME} transparent opacity={dark ? 0.09 : 0.04} depthWrite={false} />
           </mesh>
@@ -2359,7 +2371,7 @@ function useMonitorTexture(item, lang) {
   const title = t(item.title, lang)
   const made = useMemo(() => {
     const m = makeCanvas(640, 512)
-    m.texture.anisotropy = 8
+    clampAnisotropy(m.texture)
     m.texture.minFilter = THREE.LinearMipmapLinearFilter
     drawMonitor(m.ctx, 640, 512, item, lang, null)
     m.texture.needsUpdate = true
@@ -2572,7 +2584,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       {matched && (
         <mesh ref={ring} position={[0, 0.32, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[1.75, 2.02, 40]} />
-          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.9 : 0.7} transparent opacity={0.95}
+          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.45 : 0.7} transparent opacity={0.95}
             polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
         </mesh>
       )}
@@ -2632,7 +2644,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
           <meshBasicMaterial ref={screenMat} map={texture} toneMapped
             transparent={dimmed || isLive} opacity={dimmed ? 0.42 : 1} />
         </mesh>
-        <mesh position={[0, 0, 0.2]} renderOrder={4}>
+        <mesh position={[0, 0, 0.2]} renderOrder={5}>
           <planeGeometry args={[3.05, 2.44]} />
           <meshBasicMaterial ref={sheenMat} map={sheenTexture()} transparent
             opacity={dark ? 0.5 : 0.3}
@@ -2740,7 +2752,7 @@ function ServiceBay({ group, lang, dark, quality, position }) {
           </mesh>
           <mesh position={[x > 0 ? -0.31 : 0.31, 2.8, 0]}>
             <boxGeometry args={[0.07, 4.9, 0.07]} />
-            <meshStandardMaterial color={group.accent} emissive={group.accent} emissiveIntensity={dark ? 1.9 : 0.55} />
+            <meshStandardMaterial color={group.accent} emissive={group.accent} emissiveIntensity={dark ? 1.45 : 0.55} />
           </mesh>
         </group>
       ))}
@@ -2827,7 +2839,7 @@ function SkillNode({ name, angle, radius, baseY, index, dark, quality, selected,
       {selected && (
         <mesh rotation={[Math.PI / 2.4, 0, 0]}>
           <torusGeometry args={[0.72, 0.045, 8, 36]} />
-          <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.8} />
+          <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.4} />
         </mesh>
       )}
       {quality === 'high' && (
@@ -2888,7 +2900,7 @@ function SkillsReactor({ skills, lang, dark, quality }) {
       {/* Subtle volumetric god-ray shafts behind the reactor core */}
       {quality !== 'low' && [-0.5, 0, 0.5].map((tilt, i) => (
         <mesh key={`ray-${i}`} position={[tilt * 3.4, 6.4, -2.6]}
-          rotation={[0.32, 0, tilt]} renderOrder={2} raycast={() => null}>
+          rotation={[0.32, 0, tilt]} renderOrder={3} raycast={() => null}>
           <coneGeometry args={[1.5 + i * 0.35, 11, 18, 1, true]} />
           <meshBasicMaterial color={dark ? '#BFE8CF' : '#FFF3D6'} transparent
             opacity={dark ? 0.045 : 0.03} blending={THREE.AdditiveBlending}
@@ -2969,7 +2981,7 @@ function JourneyBridge({ timeline, lang, dark, quality }) {
             </mesh>
             <mesh position={[0, height + 0.28, 0]}>
               <sphereGeometry args={[0.3, 16, 16]} />
-              <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={dark ? 1.9 : 0.6} />
+              <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={dark ? 1.45 : 0.6} />
             </mesh>
             {quality !== 'low' && (
               <GlowSprite position={[0, height + 0.28, 0.25]} color={accent} scale={1.9} opacity={0.42} dark={dark} />
@@ -3239,7 +3251,7 @@ function ContactTower({ lang, dark, quality }) {
         return (
           <mesh key={`win-${i}`} position={[Math.sin(a) * r, y, Math.cos(a) * r]} rotation={[0, a, 0]}>
             <boxGeometry args={[0.42, 0.55, 0.08]} />
-            <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.7 : 0.5} />
+            <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.35 : 0.5} />
           </mesh>
         )
       })}
@@ -3249,7 +3261,7 @@ function ContactTower({ lang, dark, quality }) {
       </mesh>
       <mesh ref={beacon} position={[0, 13.15, 0]}>
         <sphereGeometry args={[0.48, 18, 18]} />
-        <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={2} />
+        <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={1.45} />
       </mesh>
       <mesh ref={halo} position={[0, 13.15, 0]}>
         <sphereGeometry args={[0.85, 18, 18]} />
@@ -3399,7 +3411,7 @@ function Rover({ items, shared, dark, quality }) {
         {[-0.36, 0.36].map((x) => (
           <mesh key={x} position={[x, 0.66, 0.8]}>
             <sphereGeometry args={[0.11, 12, 12]} />
-            <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={2.2} />
+            <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={1.5} />
           </mesh>
         ))}
         <mesh position={[0, 1.62, -0.3]}>
@@ -3408,7 +3420,7 @@ function Rover({ items, shared, dark, quality }) {
         </mesh>
         <mesh position={[0, 1.95, -0.3]}>
           <sphereGeometry args={[0.1, 12, 12]} />
-          <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.8} />
+          <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.4} />
         </mesh>
         <mesh position={[0, 0.34, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.95, 0.05, 8, 40]} />
@@ -3526,10 +3538,14 @@ function SkyDome({ dark, quality }) {
           neb = smoothstep(0.25, 0.95, neb) * smoothstep(0.02, 0.45, y);
           col += vec3(0.05, 0.32, 0.2) * neb * mix(0.05, 0.34, uDark);
           col += vec3(0.35, 0.5, 0.18) * neb * neb * mix(0.0, 0.12, uDark);
-          // Hash starfield with gentle twinkle (night; faint by day)
-          vec3 cell = floor(vDir * 90.0);
-          float star = step(0.997, hash(cell));
-          float twinkle = 0.72 + 0.28 * sin(uTime * 2.1 + hash(cell + 7.0) * 40.0);
+          // Soft radial stars: jittered point per cell with smooth
+          // falloff (hard step() cells popped/blinked while orbiting).
+          vec3 sp = vDir * 70.0;
+          vec3 cell = floor(sp);
+          vec3 jitter = vec3(hash(cell + 1.0), hash(cell + 2.0), hash(cell + 3.0)) - 0.5;
+          float starDist = length(fract(sp) - 0.5 - jitter * 0.55);
+          float star = smoothstep(0.22, 0.0, starDist) * step(0.992, hash(cell));
+          float twinkle = 0.8 + 0.2 * sin(uTime * 1.6 + hash(cell + 7.0) * 40.0);
           col += vec3(0.9, 1.0, 0.94) * star * twinkle
             * smoothstep(0.04, 0.35, y) * mix(0.06, 0.85, uDark);
         }
@@ -3562,11 +3578,17 @@ function RendererTuning({ dark, quality, effectsEnabled }) {
     gl.outputColorSpace = THREE.SRGBColorSpace
     gl.setClearColor(dark ? '#0A2A1F' : '#CDEBD2')
   }, [gl, dark, effectsEnabled])
+  const shadowOn = useRef(null)
   useEffect(() => {
-    gl.shadowMap.enabled = quality === 'high'
+    const enabled = quality === 'high'
     gl.shadowMap.type = THREE.PCFSoftShadowMap
-    // Toggling shadow maps at runtime only takes effect once materials
-    // recompile; quality changes are rare, so invalidate them all here.
+    // Only a real shadow on/off flip needs material recompiles;
+    // medium<->low quality changes must not blink the whole scene.
+    if (shadowOn.current === enabled) return
+    const first = shadowOn.current === null
+    shadowOn.current = enabled
+    gl.shadowMap.enabled = enabled
+    if (first) return // set before first frame via Canvas shadows prop
     scene.traverse((object) => {
       const materials = Array.isArray(object.material) ? object.material : [object.material]
       materials.forEach((material) => { if (material) material.needsUpdate = true })
@@ -3852,20 +3874,25 @@ function ZoneHitPlanes({ onZoneClick }) {
   )
 }
 
-/* Cinematic post: HDR Bloom (emissive/plasma/foam highlights only,
- * luminanceThreshold 1.42, multisampling 0 — MSAA in the composer blinked on some Windows/Intel drivers; SMAA pass restores edge AA without MSAA) + ACES ToneMapping + Vignette. The composer
- * switches the renderer to NoToneMapping while mounted, so ACES runs
- * exactly once — here as an effect, in RendererTuning when off. */
+/* Cinematic post, pass order SMAA -> Bloom -> Vignette -> ToneMapping
+ * (ACES last, so SMAA/Vignette never work on LDR-clamped data and
+ * highlight edges stop shimmering). multisampling 0 — MSAA in the
+ * composer blinked on some Windows/Intel drivers; SMAA restores edge
+ * AA. HalfFloat buffer is explicit: HDR values above 1.0 must survive
+ * to the Bloom threshold (an 8-bit buffer would clamp them away).
+ * Renderer stays NoToneMapping while the composer is mounted, so ACES
+ * runs exactly once — here as an effect, in RendererTuning when off. */
 function CinematicEffects({ quality, enabled }) {
   if (!enabled) return null
   return (
-    <EffectComposer multisampling={0} enableNormalPass={false}>
-      <Bloom mipmapBlur intensity={0.5} luminanceThreshold={1.42}
-        luminanceSmoothing={0.2} radius={0.75} />
+    <EffectComposer multisampling={0} enableNormalPass={false}
+      frameBufferType={THREE.HalfFloatType}>
+      <SMAA />
+      <Bloom mipmapBlur intensity={0.5} luminanceThreshold={1.6}
+        luminanceSmoothing={0.45} radius={0.75} />
+      <Vignette offset={0.22} darkness={0.62} eskil={false} />
       {/* mode 6 = ToneMappingMode.ACES_FILMIC (default is AGX) */}
       <ToneMapping mode={6} />
-      <SMAA />
-      <Vignette offset={0.22} darkness={0.62} eskil={false} />
     </EffectComposer>
   )
 }
@@ -3874,18 +3901,18 @@ function CinematicEffects({ quality, enabled }) {
  * no external HDR fetch. Keyed by dark so the bake refreshes on toggle. */
 function StudioEnvironment({ dark }) {
   return (
-    <Environment key={dark ? 'dark' : 'light'} resolution={64} frames={1}
+    <Environment key={dark ? 'dark' : 'light'} resolution={128} frames={1}
       environmentIntensity={dark ? 0.5 : 0.35}>
       <color attach="background" args={[dark ? '#0B241C' : '#DFF2DF']} />
-      <Lightformer form="rect" intensity={dark ? 2.4 : 3.2} color="#FFF3D6"
+      <Lightformer form="rect" intensity={dark ? 1.7 : 2.2} color="#FFF3D6"
         position={[0, 10, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[12, 12, 1]} />
-      <Lightformer form="rect" intensity={dark ? 1.8 : 1.1} color="#D6F35B"
+      <Lightformer form="rect" intensity={dark ? 1.3 : 0.9} color="#D6F35B"
         position={[-11, 4, 0]} rotation={[0, Math.PI / 2, 0]} scale={[9, 4, 1]} />
-      <Lightformer form="rect" intensity={dark ? 1.4 : 1} color="#C9A86A"
+      <Lightformer form="rect" intensity={dark ? 1.05 : 0.8} color="#C9A86A"
         position={[11, 3, -5]} rotation={[0, -Math.PI / 2.4, 0]} scale={[9, 4, 1]} />
-      <Lightformer form="circle" intensity={dark ? 1.2 : 0.8} color="#9FE870"
+      <Lightformer form="circle" intensity={dark ? 0.9 : 0.65} color="#9FE870"
         position={[0, 6, -12]} scale={[6, 6, 1]} />
-      <Lightformer form="rect" intensity={dark ? 0.7 : 1.4} color="#EFFFF2"
+      <Lightformer form="rect" intensity={dark ? 0.55 : 1.0} color="#EFFFF2"
         position={[0, 2, 14]} rotation={[0, Math.PI, 0]} scale={[12, 5, 1]} />
     </Environment>
   )
@@ -3929,7 +3956,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         shadow-camera-near={6}
         shadow-camera-far={95}
         shadow-bias={-0.0002}
-        shadow-normalBias={0.1}
+        shadow-normalBias={0.06}
       />
       {/* Rim/back light from the north-west so silhouettes separate from
        * the fog; no shadows, dropped entirely on low. */}
@@ -3942,7 +3969,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       )}
       {/* Floating particles: fine lime motes + slower gold dust */}
       <Sparkles
-        renderOrder={4}
+        renderOrder={6}
         count={sparkleCount}
         scale={[76, 20, 76]}
         position={[0, 8, 0]}
@@ -3953,7 +3980,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       />
       {goldCount > 0 && (
         <Sparkles
-          renderOrder={4}
+          renderOrder={6}
           count={goldCount}
           scale={[62, 14, 62]}
           position={[0, 5.5, 0]}
@@ -4018,7 +4045,12 @@ export default function World3D({
   }, [earthMode])
   // Postprocessing gate: high always, medium only on fine-pointer /
   // wider screens, low never.
-  const [coarseMobile, setCoarseMobile] = useState(false)
+  // Synchronous first value so effectsEnabled (and therefore the
+  // Canvas antialias/toneMapping creation flags) is right frame 1.
+  const [coarseMobile, setCoarseMobile] = useState(() => (
+    typeof window !== 'undefined'
+    && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 820)
+  ))
   useEffect(() => {
     const check = () => setCoarseMobile(
       window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 820,
@@ -4091,15 +4123,20 @@ export default function World3D({
     <Canvas
       dpr={dpr}
       gl={{
-        antialias: true,
+        // Canvas MSAA only helps when the composer is off (SMAA covers
+        // edges when it is on); both together flickered on some
+        // Windows/Intel drivers. Tone mapping likewise starts in its
+        // final mode — no frame-1 double-tonemap switch.
+        antialias: !effectsEnabled,
         powerPreference: 'high-performance',
-        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMapping: effectsEnabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping,
         outputColorSpace: THREE.SRGBColorSpace,
       }}
       camera={{ position: ZONE_VIEWS.home.pos, fov: 45, near: 0.7, far: 240 }}
       shadows={quality === 'high' ? 'soft' : false}
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping
+        maxAnisotropy = gl.capabilities.getMaxAnisotropy()
+        gl.toneMapping = effectsEnabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping
         gl.toneMappingExposure = dark ? 1.14 : 1.02
         gl.outputColorSpace = THREE.SRGBColorSpace
         gl.setClearColor(dark ? '#0A2A1F' : '#CDEBD2')

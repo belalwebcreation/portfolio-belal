@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Facebook, Github, Globe,
@@ -346,7 +346,7 @@ export default function App() {
     document.documentElement.classList.toggle('dark', dark)
   }, [dark])
 
-  const liveDemos = demos.filter((demo) => demo.liveUrl || demo.live)
+  const liveDemos = useMemo(() => demos.filter((demo) => demo.liveUrl || demo.live), [demos])
   const L = lang
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }))
 

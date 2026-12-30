@@ -493,10 +493,9 @@ export default function EarthHome({
 
   useEffect(() => {
     if (drawerZone) drawerHeadingRef.current?.focus({ preventScroll: true })
-    // Drawer open/close must never leave the WebGL canvas sized/shifted
-    // for a stale layout: nudge R3F's resize observer after the toggle.
-    const raf = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
-    return () => cancelAnimationFrame(raf)
+    // No synthetic resize dispatch: the canvas is inset:0 and does not
+    // resize with the drawer, and the nudge only made R3F/composer
+    // re-run resize hooks (a visible hitch) on every toggle.
   }, [drawerZone])
 
   /* ------------------------------------------------------------- actions */

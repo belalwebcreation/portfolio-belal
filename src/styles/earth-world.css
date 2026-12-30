@@ -1,3 +1,7 @@
+/* Backdrop blur is kept only on large panels (topbar/card/drawer) at
+ * reduced radius, with a more opaque glass tint: 10+ blur layers over
+ * a live 60fps WebGL canvas flickered in the Windows compositor.
+ * Small buttons/pills/dots use the solid translucent tint alone. */
 /* Earth home: pure single 100dvh 3D screen. All selectors are scoped to
  * .earth-* / .earth-mode so nothing leaks into admin or portal screens. */
 
@@ -21,7 +25,7 @@
 }
 
 .earth-root {
-  --earth-glass: rgba(9, 32, 23, 0.72);
+  --earth-glass: rgba(9, 32, 23, 0.84);
   --earth-glass-strong: rgba(8, 28, 20, 0.88);
   --earth-line: rgba(214, 243, 91, 0.22);
   --earth-ink: #eef6ee;
@@ -37,7 +41,7 @@
   font-family: "DM Sans", "Hind Siliguri", system-ui, sans-serif;
 }
 .earth-root.is-light {
-  --earth-glass: rgba(248, 252, 246, 0.78);
+  --earth-glass: rgba(248, 252, 246, 0.88);
   --earth-glass-strong: rgba(248, 252, 246, 0.94);
   --earth-line: rgba(23, 59, 47, 0.2);
   --earth-ink: #14231b;
@@ -87,8 +91,6 @@
   border: 1px solid var(--earth-line);
   background: var(--earth-glass);
   color: var(--earth-ink);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .earth-ghost-button:hover { border-color: var(--earth-lime); }
 
@@ -102,8 +104,6 @@
   background: var(--earth-glass);
   color: var(--earth-ink);
   text-decoration: none;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .earth-icon-button:hover { border-color: var(--earth-lime); }
 
@@ -122,8 +122,8 @@
   border: 1px solid var(--earth-line);
   border-radius: 20px;
   background: var(--earth-glass);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
   box-shadow: 0 18px 50px rgba(2, 18, 11, 0.35);
 }
 
@@ -224,8 +224,8 @@
   border-radius: 16px;
   background: var(--earth-glass-strong);
   color: var(--earth-ink);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 22px 55px rgba(2, 18, 11, 0.4);
 }
 .earth-account__panel strong { font-size: 14px; overflow-wrap: anywhere; }
@@ -263,8 +263,8 @@
   border: 1px solid var(--earth-line);
   border-radius: 22px;
   background: var(--earth-glass);
-  backdrop-filter: blur(18px) saturate(1.25);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(12px) saturate(1.15);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
   box-shadow: 0 24px 65px rgba(2, 18, 11, 0.38);
 }
 .earth-card__minimize {
@@ -346,8 +346,6 @@
   color: var(--earth-muted);
   font-size: 12px;
   font-weight: 700;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .earth-controls__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .earth-quality {
@@ -360,8 +358,6 @@
   border-radius: 999px;
   background: var(--earth-glass);
   color: var(--earth-ink);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .earth-quality select {
   border: 0;
@@ -387,8 +383,6 @@
   border: 1px solid var(--earth-line);
   border-radius: 999px;
   background: var(--earth-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .earth-dots button {
   position: relative;
@@ -484,8 +478,8 @@
   border: 1px solid var(--earth-line);
   border-radius: 22px;
   background: var(--earth-glass-strong);
-  backdrop-filter: blur(20px) saturate(1.25);
-  -webkit-backdrop-filter: blur(20px) saturate(1.25);
+  backdrop-filter: blur(12px) saturate(1.15);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
   box-shadow: 0 28px 75px rgba(2, 18, 11, 0.45);
   animation: earth-drawer-in 0.24s ease-out both;
 }
@@ -783,8 +777,8 @@
   background: var(--earth-glass-strong);
   color: var(--earth-ink);
   text-align: center;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 28px 75px rgba(2, 18, 11, 0.45);
 }
 .earth-loading { pointer-events: none; }
@@ -956,7 +950,7 @@
   transform: translateX(-50%); z-index: 40; display: flex; align-items: center;
   gap: 8px; flex-wrap: wrap; justify-content: center; max-width: min(96vw, 860px);
   background: var(--earth-glass-strong); border: 1px solid var(--earth-line);
-  border-radius: 999px; padding: 8px 12px; backdrop-filter: blur(14px);
+  border-radius: 999px; padding: 8px 12px;
   color: var(--earth-ink); font-size: 13px;
 }
 .live-monitor-bar button, .live-monitor-bar a {
