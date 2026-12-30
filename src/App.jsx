@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, MotionConfig } from 'framer-motion'
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Check, CheckCircle2, Code2, Download,
   ExternalLink, Facebook, Github, Globe, Globe2, Layers3, Linkedin, LogOut, Mail, MapPin, Menu, MessageCircle, Moon, RefreshCw,
-  Send, Users, Server, Sparkles, Sun, UserRound, Workflow, X,
+  Send, Users, Server, Sparkles, Sun, UserRound, Workflow, X, Monitor, Tablet, Smartphone, Maximize, ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import {
   site, ui, highlights, about, services as seedServices, projects as seedProjects,
@@ -14,6 +14,9 @@ import {
 import { apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession } from './lib/api.js'
 import BelalWebAI from './components/BelalWebAI.jsx'
 import ProjectSitePreview from './components/ProjectSitePreview.jsx'
+
+// 3D Hybrid Dual-Mode home: lazy chunk, only loaded on the public home route.
+const GameHome = lazy(() => import('./game/GameHome.jsx'))
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const SIGN_IN_PROMPT_KEY = 'portfolio-google-signin-dismissed'
@@ -144,11 +147,15 @@ function ProjectVisual({ project, lang }) {
   const live = project.liveUrl || project.live
   if (live && slug !== 'sojib-auto-gps') {
     let host = ''
-    try { host = new URL(live).hostname.replace(/^www\./, '') } catch { /* ProjectSitePreview handles invalid URLs. */ }
+    try { host = new URL(live).hostname.replace(/^www\./, '') } catch { /* invalid URL: placeholder still renders */ }
+    // No background iframes: idle cards show a lightweight placeholder/thumbnail.
+    // The single live iframe loads only inside the preview dialog.
     return <div className="project-visual project-visual--live" aria-hidden="true">
       <div className="project-browser">
         <div className="project-browser__bar"><span className="project-browser__dots"><i /><i /><i /></span><span className="project-browser__address">{host || 'Live project'}</span><span className="project-browser__secure" /></div>
-        <ProjectSitePreview className="project-browser__screen" src={live} title={t(project.title, lang)} />
+        {project.thumbnail
+          ? <img className="project-browser__screen project-browser__thumb" src={project.thumbnail} alt="" loading="lazy" />
+          : <div className="project-browser__screen project-browser__placeholder"><strong>{t(project.title, lang)}</strong><span>{host}</span><i /><i /><i /></div>}
       </div>
       <span className="project-visual__badge"><i />{lang === 'bn' ? 'লাইভ প্রিভিউ' : 'Live preview'}</span>
     </div>
@@ -222,7 +229,8 @@ function DemoCard({ demo, index, lang, onPreview }) {
   const live = demo.liveUrl || demo.live
   return <motion.article {...enter((index % 3) * 0.06)} className="demo-card">
     <button type="button" className="demo-card__thumbnail-trigger" onClick={() => onPreview(demo)} aria-label={`${lang === 'bn' ? 'ডেমো দেখুন' : 'Preview demo'}: ${title}`}>
-      <ProjectSitePreview src={live} title={title} className="demo-card__thumbnail" />
+      {demo.thumbnail ? <img src={demo.thumbnail} alt="" loading="lazy" className="demo-card__thumbnail demo-card__thumb-img" />
+        : <span className="demo-card__thumbnail demo-card__placeholder"><strong>{title}</strong><small>{(() => { try { return new URL(live).hostname.replace(/^www\./, '') } catch { return '' } })()}</small></span>}
       <span className="demo-card__badge">{lang === 'bn' ? 'লাইভ ডেমো' : 'Live demo'}</span>
     </button>
     <div className="demo-card__body">
@@ -232,8 +240,10 @@ function DemoCard({ demo, index, lang, onPreview }) {
   </motion.article>
 }
 
-function ProjectPreviewDialog({ project, lang, onClose }) {
+function ProjectPreviewDialog({ project, lang, onClose, onPrev, onNext }) {
   const [reloadKey, setReloadKey] = useState(0)
+  const [viewport, setViewport] = useState('desktop')
+  const windowRef = useRef(null)
   const live = project.liveUrl || project.live
   const title = t(project.title, lang) || 'Project preview'
   let host = ''
@@ -241,30 +251,48 @@ function ProjectPreviewDialog({ project, lang, onClose }) {
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
-    const closeOnEscape = (event) => { if (event.key === 'Escape') onClose() }
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose()
+      if (event.key === 'ArrowLeft') onPrev?.()
+      if (event.key === 'ArrowRight') onNext?.()
+    }
     document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', closeOnEscape)
+    window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', closeOnEscape)
+      window.removeEventListener('keydown', onKey)
     }
-  }, [onClose])
+  }, [onClose, onPrev, onNext])
+
+  const viewports = [
+    ['desktop', Monitor, lang === 'bn' ? 'ডেস্কটপ' : 'Desktop'],
+    ['tablet', Tablet, lang === 'bn' ? 'ট্যাবলেট' : 'Tablet'],
+    ['mobile', Smartphone, lang === 'bn' ? 'মোবাইল' : 'Mobile'],
+  ]
 
   return createPortal(<div className="project-preview-dialog" role="dialog" aria-modal="true" aria-label={lang === 'bn' ? `${title} প্রজেক্ট প্রিভিউ` : `${title} project preview`} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="project-preview-dialog__window">
+    <section className="project-preview-dialog__window" ref={windowRef}>
       <header className="project-preview-dialog__bar">
         <div className="project-preview-dialog__tab">
           <span className="project-preview-dialog__tab-mark">BW</span>
           <span className="project-preview-dialog__tab-copy"><strong>{title}</strong><small>{host || (lang === 'bn' ? 'প্রিভিউ লোড হচ্ছে' : 'Loading preview')}</small></span>
         </div>
+        <div className="project-preview-dialog__viewports" role="group" aria-label={lang === 'bn' ? 'ভিউপোর্ট' : 'Viewport'}>
+          {viewports.map(([key, Icon, label]) => <button type="button" key={key} aria-pressed={viewport === key} className={viewport === key ? 'is-selected' : ''} onClick={() => setViewport(key)}><Icon size={15} />{label}</button>)}
+        </div>
         <div className="project-preview-dialog__actions">
+          {onPrev && <button type="button" onClick={onPrev} aria-label={lang === 'bn' ? 'আগের প্রজেক্ট' : 'Previous project'}><ChevronLeft size={16} /></button>}
+          {onNext && <button type="button" onClick={onNext} aria-label={lang === 'bn' ? 'পরের প্রজেক্ট' : 'Next project'}><ChevronRight size={16} /></button>}
           <button type="button" onClick={() => setReloadKey((value) => value + 1)} aria-label={lang === 'bn' ? 'প্রিভিউ রিফ্রেশ' : 'Refresh preview'}><RefreshCw size={16} />{lang === 'bn' ? 'রিফ্রেশ' : 'Refresh'}</button>
+          <button type="button" onClick={() => windowRef.current?.requestFullscreen?.().catch(() => {})} aria-label={lang === 'bn' ? 'ফুলস্ক্রিন' : 'Fullscreen'}><Maximize size={16} /></button>
           <a href={live} target="_blank" rel="noreferrer" aria-label={lang === 'bn' ? 'নতুন ট্যাবে খুলুন' : 'Open site in a new tab'}><ExternalLink size={16} />{lang === 'bn' ? 'নতুন ট্যাব' : 'Open site'}</a>
           <button type="button" onClick={onClose} aria-label={lang === 'bn' ? 'প্রিভিউ বন্ধ করুন' : 'Close preview'}><X size={17} /></button>
         </div>
       </header>
       <div className="project-preview-dialog__body">
-        <ProjectSitePreview key={`${live}-${reloadKey}`} className="project-preview-dialog__site" src={live} title={title} interactive loading="eager" />
+        <div className={`project-preview-dialog__frame project-preview-dialog__frame--${viewport}`}>
+          <ProjectSitePreview key={`${live}-${reloadKey}`} className="project-preview-dialog__site" src={live} title={title} interactive loading="eager" />
+        </div>
       </div>
       <footer className="project-preview-dialog__note"><p>{lang === 'bn' ? 'ওয়েবসাইটটি যদি embedded preview বন্ধ রাখে, নতুন ট্যাবে খুলে দেখুন।' : 'If this website blocks embedded previews, use “Open site” to view it in a new tab.'}</p><span>{lang === 'bn' ? 'Portfolio preview' : 'Portfolio preview'}</span></footer>
     </section>
@@ -290,9 +318,12 @@ function Section({ id, eyebrow, title, sub, children, lang, tint }) {
 }
 
 function CoworkerAvatar({ coworker, size = 'h-11 w-11 text-sm' }) {
+  const numeric = typeof size === 'number'
+  const style = numeric ? { width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.36)) } : undefined
+  const sizeClass = numeric ? '' : size
   return coworker.avatarUrl
-    ? <img src={coworker.avatarUrl} alt={coworker.name} loading="lazy" className={`${size} shrink-0 rounded-full object-cover ring-2 ring-accent/30`} />
-    : <span className={`${size} grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-secondary to-accent font-display font-extrabold text-white ring-2 ring-accent/30`}>{coworkerInitials(coworker.name)}</span>
+    ? <img src={coworker.avatarUrl} alt={coworker.name} loading="lazy" style={style} className={`${sizeClass} shrink-0 rounded-full object-cover ring-2 ring-accent/30`} />
+    : <span style={style} className={`${sizeClass} grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-secondary to-accent font-display font-extrabold text-white ring-2 ring-accent/30`}>{coworkerInitials(coworker.name)}</span>
 }
 function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
   useEffect(() => {
@@ -562,35 +593,20 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
         </header>
 
         <main id="main-content">
-          <section id="home" className="hero-section">
-            <div className="hero-orbit hero-orbit--one" /><div className="hero-orbit hero-orbit--two" />
-            <div className="page-width hero-layout">
-              <div className="hero-copy">
-                <motion.div {...enter()} className="availability"><span className="availability__dot" />{L === 'bn' ? 'নতুন প্রজেক্ট নিয়ে কথা বলতে উপলভ্য' : 'Available for selected projects'}<span className="availability__divider" /><MapPin size={14} />{t(site.location, L)}</motion.div>
-                <motion.p {...enter(0.06)} className="hero-role">{t(ui.heroRole, L)}<span> · </span>{t(ui.heroFounder, L)}</motion.p>
-                <motion.h1 {...enter(0.12)}>{L === 'bn' ? <>ব্যবসার জন্য ওয়েবসাইট ও <em>ওয়েব অ্যাপ</em> তৈরি করি।</> : <>I build websites and <em>web apps</em> for businesses.</>}</motion.h1>
-                <motion.p {...enter(0.18)} className="hero-intro">{t(ui.heroIntro, L)}</motion.p>
-                <motion.div {...enter(0.24)} className="hero-actions">
-                  <a href="#projects" className="button button--lime">{L === 'bn' ? 'কাজ দেখুন' : 'View my work'}<ArrowRight size={17} /></a>
-                  <a href={siteInfo.whatsappLink} target="_blank" rel="noreferrer" className="button button--dark"><MessageCircle size={17} />WhatsApp</a>
-                  <a href="/Belal-Hossain-CV.pdf" download className="button button--text"><Download size={16} />{t(ui.downloadCv, L)}</a>
-                </motion.div>
-                <motion.div {...enter(0.3)} className="hero-signature"><span className="hero-signature__line" /><span><strong>Belal Hossain</strong><small>{t(ui.heroRole, L)}</small></span></motion.div>
-              </div>
-              <motion.div {...enter(0.18)} className="hero-art-wrap">
-                <div className="hero-art">
-                  <div className="hero-art__top"><span>PORTFOLIO / 2026</span><span>BD — 24.37°N</span></div>
-                  <div className="hero-art__frame"><img src="/profile.jpg" alt="Belal Hossain" width="800" height="1000" /></div>
-                  <div className="hero-art__bottom"><span className="hero-art__monogram">BW</span><span>{L === 'bn' ? 'রাজশাহী, বাংলাদেশ থেকে' : 'Working from Rajshahi, Bangladesh'}</span><ArrowUpRight size={19} /></div>
-                  <span className="hero-art__stamp"><BadgeCheck size={15} />{L === 'bn' ? 'নিবন্ধিত ফ্রিল্যান্সার' : 'Registered freelancer'}</span>
-                </div>
-              </motion.div>
-            </div>
+          <section id="home">
+            <Suspense fallback={<div className="game-home-loading" role="status">{L === 'bn' ? '3D স্টুডিও লোড হচ্ছে…' : 'Loading the 3D studio…'}</div>}>
+              <GameHome lang={L} dark={dark} setDark={setDark} setLang={setLang}
+                projects={projects} demos={liveDemos} services={services} skills={skills}
+                timeline={timeline} coworkers={coworkers} blogPosts={blogPosts}
+                testimonials={testimonials} siteInfo={siteInfo}
+                onPreview={setPreviewProject} onCoworker={setProfile} onBlog={setOpenPost}
+                accountUser={accountUser}
+                onOpenContact={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })} />
+            </Suspense>
             <div className="hero-stack">
               <div className="page-width hero-stack__inner"><span>{L === 'bn' ? 'মূল টেকনোলজি' : 'CORE TECHNOLOGY'}</span>{stack.map((item) => <span className="stack-item" key={item}>{item}</span>)}</div>
             </div>
           </section>
-
           <section id="projects" className="content-section work-section">
             <div className="page-width">
               <SectionHeading lang={L} kicker={L === 'bn' ? 'নির্বাচিত কাজ' : 'Selected work'} title={{ en: 'Good work should speak for itself.', bn: 'কাজের মানই পরিচয় দিক।' }} desc={{ en: 'A closer look at live products and systems in progress.', bn: 'লাইভ প্রোডাক্ট ও চলমান সিস্টেমের কিছু কাজ।' }} />
@@ -659,7 +675,7 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
           <section id="timeline" className="content-section journey-section">
             <div className="page-width">
               <SectionHeading lang={L} kicker={L === 'bn' ? 'যাত্রাপথ' : 'The journey'} title={{ en: 'A steady path into technology.', bn: 'প্রযুক্তির পথে ধারাবাহিক যাত্রা।' }} />
-              <div className="timeline-list">{[timeline[0], timeline[3], timeline[4], timeline[5]].filter(Boolean).map((item, index) => <motion.article {...enter((index % 2) * 0.05)} className="timeline-item" key={item.year + index}><span className="timeline-year">{item.year}</span><span className="timeline-dot" /><div><h3>{t(item.title, L)}</h3>{t(item.desc, L) && <p>{t(item.desc, L)}</p>}</div></motion.article>)}</div>
+              <div className="timeline-list">{timeline.filter(Boolean).map((item, index) => <motion.article {...enter((index % 2) * 0.05)} className="timeline-item" key={item.year + index}><span className="timeline-year">{item.year}</span><span className="timeline-dot" /><div><h3>{t(item.title, L)}</h3>{t(item.desc, L) && <p>{t(item.desc, L)}</p>}</div></motion.article>)}</div>
             </div>
           </section>
 
@@ -743,7 +759,12 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
         <a className="whatsapp-float" href={siteInfo.whatsappLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={20} /><span>WhatsApp</span></a>
         <BelalWebAI lang={L} />
         {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} onSignedIn={completePromptSignIn} />}
-        {profile && <CoworkerProfileModal coworker={profile} projects={projects} lang={L} onClose={() => setProfile(null)} />}{openPost && <BlogPostModal post={openPost} lang={L} onClose={() => setOpenPost(null)} />}{previewProject && <ProjectPreviewDialog project={previewProject} lang={L} onClose={() => setPreviewProject(null)} />}
+        {profile && <CoworkerProfileModal coworker={profile} projects={projects} lang={L} onClose={() => setProfile(null)} />}{openPost && <BlogPostModal post={openPost} lang={L} onClose={() => setOpenPost(null)} />}{previewProject && (() => {
+          const previewList = [...projects, ...liveDemos].filter((item) => (item.liveUrl || item.live) && item.slug !== 'sojib-auto-gps')
+          const idx = previewList.findIndex((item) => item === previewProject || (item.slug && item.slug === previewProject.slug) || ((item.liveUrl || item.live) === (previewProject.liveUrl || previewProject.live)))
+          const step = (dir) => { if (previewList.length > 1 && idx >= 0) setPreviewProject(previewList[(idx + dir + previewList.length) % previewList.length]) }
+          return <ProjectPreviewDialog project={previewProject} lang={L} onClose={() => setPreviewProject(null)} onPrev={() => step(-1)} onNext={() => step(1)} />
+        })()}
       </div>
     </MotionConfig>
   )
