@@ -5,7 +5,7 @@ import {
   CameraControls, ContactShadows, Environment, Float, Lightformer,
   RoundedBox, Sparkles, useGLTF,
 } from '@react-three/drei'
-import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { useGameStore } from './store.js'
 
 /*
@@ -148,6 +148,14 @@ function dampAngle(current, target, lambda, dt) {
 }
 
 const setPointer = (on) => { document.body.style.cursor = on ? 'pointer' : '' }
+// Wheel-zoom hover guard: zooming slides monitors under a stationary
+// cursor (buttons === 0), firing hover over/out — ignore hover for
+// 300ms after any wheel tick.
+const wheelGuard = { at: 0 }
+if (typeof window !== 'undefined') {
+  window.addEventListener('wheel', () => { wheelGuard.at = performance.now() },
+    { passive: true, capture: true })
+}
 
 // Deterministic 0..1 hash so sculpted/scattered geometry is stable per load.
 const hash1 = (n) => {
@@ -278,18 +286,20 @@ const leafBumpTexture = () => cachedTex('leafbump', 256, 256, (ctx, w, h) => {
   ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h)
   for (let i = 0; i < 1400; i += 1) {
     const x = hash1(i * 3 + 7) * w; const y = hash1(i * 5 + 8) * h
-    const r = 3 + hash1(i * 7) * 7; const v = 90 + Math.floor(hash1(i * 11) * 120)
+    const r = 3 + hash1(i * 7) * 7; const v = 108 + Math.floor(hash1(i * 11) * 44)
     ctx.fillStyle = `rgb(${v},${v},${v})`
     ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.55, hash1(i) * 3, 0, 7); ctx.fill()
   }
 }, 2)
 const mossTexture = () => cachedTex('moss', 512, 512, (ctx, w, h) => {
   ctx.fillStyle = '#265c3e'; ctx.fillRect(0, 0, w, h)
-  for (let i = 0; i < 9000; i += 1) {
+  for (let i = 0; i < 3200; i += 1) {
     const x = hash1(i * 3 + 21) * w; const y = hash1(i * 5 + 22) * h
-    const g = 60 + Math.floor(hash1(i * 7 + 23) * 120)
-    ctx.fillStyle = `rgba(${g * 0.38},${g},${g * 0.52},${0.35 + hash1(i) * 0.6})`
-    ctx.fillRect(x, y, 2 + hash1(i * 11) * 5, 1 + hash1(i * 13) * 3)
+    const g = 74 + Math.floor(hash1(i * 7 + 23) * 72)
+    ctx.fillStyle = `rgba(${g * 0.38},${g},${g * 0.52},${0.16 + hash1(i) * 0.3})`
+    ctx.beginPath()
+    ctx.ellipse(x, y, 4 + hash1(i * 11) * 9, 3 + hash1(i * 13) * 6, hash1(i) * 3, 0, 7)
+    ctx.fill()
   }
   for (let i = 0; i < 260; i += 1) { // damp darker patches (tile-safe-ish)
     const x = hash1(i * 17 + 31) * w; const y = hash1(i * 19 + 32) * h
@@ -299,10 +309,13 @@ const mossTexture = () => cachedTex('moss', 512, 512, (ctx, w, h) => {
 }, 16)
 const mossBumpTexture = () => cachedTex('mossbump', 512, 512, (ctx, w, h) => {
   ctx.fillStyle = '#7a7a7a'; ctx.fillRect(0, 0, w, h)
-  for (let i = 0; i < 9000; i += 1) {
-    const v = 70 + Math.floor(hash1(i * 7 + 23) * 130)
-    ctx.fillStyle = `rgb(${v},${v},${v})`
-    ctx.fillRect(hash1(i * 3 + 21) * w, hash1(i * 5 + 22) * h, 3, 2)
+  for (let i = 0; i < 2400; i += 1) {
+    const v = 104 + Math.floor(hash1(i * 7 + 23) * 52)
+    ctx.fillStyle = `rgba(${v},${v},${v},0.55)`
+    ctx.beginPath()
+    ctx.ellipse(hash1(i * 3 + 21) * w, hash1(i * 5 + 22) * h,
+      5 + hash1(i * 11) * 10, 4 + hash1(i * 13) * 7, hash1(i) * 3, 0, 7)
+    ctx.fill()
   }
 }, 16)
 const barkTexture = () => cachedTex('bark', 128, 256, (ctx, w, h) => {
@@ -346,10 +359,13 @@ const rockStrataTexture = () => cachedTex('rockstrata', 512, 512, (ctx, w, h) =>
     for (let x = 0; x <= w; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.02 + band) * 7)
     ctx.lineTo(w, y + 22); ctx.lineTo(0, y + 22); ctx.closePath(); ctx.fill()
   }
-  for (let i = 0; i < 5200; i += 1) {
-    const v = 55 + Math.floor(hash1(i * 11 + 5) * 115)
-    ctx.fillStyle = `rgba(${v * 0.8},${v},${v * 0.75},${0.25 + hash1(i) * 0.5})`
-    ctx.fillRect(hash1(i * 3 + 71) * w, hash1(i * 5 + 72) * h, 2 + hash1(i * 7) * 7, 1 + hash1(i * 13) * 3)
+  for (let i = 0; i < 2000; i += 1) {
+    const v = 72 + Math.floor(hash1(i * 11 + 5) * 72)
+    ctx.fillStyle = `rgba(${v * 0.8},${v},${v * 0.75},${0.12 + hash1(i) * 0.26})`
+    ctx.beginPath()
+    ctx.ellipse(hash1(i * 3 + 71) * w, hash1(i * 5 + 72) * h,
+      5 + hash1(i * 7) * 11, 3 + hash1(i * 13) * 6, hash1(i) * 3, 0, 7)
+    ctx.fill()
   }
   for (let i = 0; i < 130; i += 1) { // moss flecks in the strata
     ctx.fillStyle = 'rgba(52,110,66,0.35)'
@@ -360,14 +376,17 @@ const rockBumpTexture = () => {
   const tex = cachedTex('rockbump', 512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h)
     for (let band = 0; band < 26; band += 1) {
-      const v = 70 + Math.floor(hash1(band * 7 + 3) * 110)
-      ctx.fillStyle = `rgb(${v},${v},${v})`
+      const v = 104 + Math.floor(hash1(band * 7 + 3) * 52)
+      ctx.fillStyle = `rgba(${v},${v},${v},0.6)`
       ctx.fillRect(0, (band / 26) * h, w, 9 + hash1(band) * 12)
     }
-    for (let i = 0; i < 5200; i += 1) {
-      const v = 55 + Math.floor(hash1(i * 11 + 5) * 140)
-      ctx.fillStyle = `rgb(${v},${v},${v})`
-      ctx.fillRect(hash1(i * 3 + 71) * w, hash1(i * 5 + 72) * h, 3, 2)
+    for (let i = 0; i < 2000; i += 1) {
+      const v = 100 + Math.floor(hash1(i * 11 + 5) * 58)
+      ctx.fillStyle = `rgba(${v},${v},${v},0.5)`
+      ctx.beginPath()
+      ctx.ellipse(hash1(i * 3 + 71) * w, hash1(i * 5 + 72) * h,
+        5 + hash1(i * 7) * 10, 3 + hash1(i * 13) * 6, hash1(i) * 3, 0, 7)
+      ctx.fill()
     }
   }, 6)
   tex.colorSpace = THREE.NoColorSpace
@@ -385,7 +404,7 @@ const rockRoughTexture = () => {
   tex.colorSpace = THREE.NoColorSpace
   return tex
 }
-const stoneTexture = () => cachedTex('stone', 384, 384, (ctx, w, h) => {
+const stoneTexture = () => cachedTex('stone', 512, 512, (ctx, w, h) => {
   ctx.fillStyle = '#9DB3A2'; ctx.fillRect(0, 0, w, h)
   const rows = 6
   for (let r = 0; r < rows; r += 1) {
@@ -399,21 +418,24 @@ const stoneTexture = () => cachedTex('stone', 384, 384, (ctx, w, h) => {
       ctx.fillStyle = 'rgba(8,30,20,0.28)'; ctx.fillRect(x + 3, y + bh - 9, 122, 6)
     }
   }
-  for (let i = 0; i < 2600; i += 1) {
-    const v = 80 + Math.floor(hash1(i * 11 + 101) * 110)
-    ctx.fillStyle = `rgba(${v * 0.8},${v},${v * 0.85},0.4)`
-    ctx.fillRect(hash1(i * 3 + 102) * w, hash1(i * 5 + 103) * h, 2, 2)
+  for (let i = 0; i < 1100; i += 1) {
+    const v = 100 + Math.floor(hash1(i * 11 + 101) * 62)
+    ctx.fillStyle = `rgba(${v * 0.8},${v},${v * 0.85},0.18)`
+    ctx.beginPath()
+    ctx.ellipse(hash1(i * 3 + 102) * w, hash1(i * 5 + 103) * h,
+      4 + hash1(i * 7) * 8, 3 + hash1(i * 13) * 5, hash1(i) * 3, 0, 7)
+    ctx.fill()
   }
 }, 2)
 const stoneBumpTexture = () => {
-  const tex = cachedTex('stonebump', 384, 384, (ctx, w, h) => {
+  const tex = cachedTex('stonebump', 512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#6E6E6E'; ctx.fillRect(0, 0, w, h)
     const rows = 6
     for (let r = 0; r < rows; r += 1) {
       const y = (r / rows) * h; const bh = h / rows
       const offset = r % 2 ? -64 : 0
       for (let x = offset; x < w; x += 128) {
-        const v = 128 + Math.floor(hash1(r * 31 + x) * 60)
+        const v = 122 + Math.floor(hash1(r * 31 + x) * 34)
         ctx.fillStyle = `rgb(${v},${v},${v})`
         ctx.fillRect(x + 3, y + 3, 122, bh - 6)
       }
@@ -424,19 +446,20 @@ const stoneBumpTexture = () => {
 }
 const brushedGoldTexture = () => cachedTex('goldbrush', 256, 256, (ctx, w, h) => {
   ctx.fillStyle = '#C9A86A'; ctx.fillRect(0, 0, w, h)
-  for (let i = 0; i < 900; i += 1) {
+  for (let i = 0; i < 380; i += 1) {
     const y = hash1(i * 3 + 111) * h
-    ctx.strokeStyle = hash1(i) > 0.5 ? 'rgba(255,232,178,0.35)' : 'rgba(120,88,38,0.32)'
-    ctx.lineWidth = 1
+    ctx.strokeStyle = hash1(i) > 0.5 ? 'rgba(255,232,178,0.18)' : 'rgba(120,88,38,0.16)'
+    ctx.lineWidth = 2.4
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y + (hash1(i * 7) - 0.5) * 4); ctx.stroke()
   }
 }, 2)
 const goldRoughTexture = () => {
   const tex = cachedTex('goldrough', 256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#7A7A7A'; ctx.fillRect(0, 0, w, h)
-    for (let i = 0; i < 700; i += 1) {
-      const v = 80 + Math.floor(hash1(i * 7 + 121) * 90)
-      ctx.strokeStyle = `rgb(${v},${v},${v})`
+    for (let i = 0; i < 240; i += 1) {
+      const v = 98 + Math.floor(hash1(i * 7 + 121) * 48)
+      ctx.strokeStyle = `rgba(${v},${v},${v},0.55)`
+      ctx.lineWidth = 2.6
       const y = hash1(i * 3 + 122) * h
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke()
     }
@@ -485,7 +508,7 @@ const fernTexture = () => cachedTex('fern', 192, 192, (ctx, w, h) => {
 function StoneMat({ color = EMERALD, roughness = 0.82, metalness = 0.08 }) {
   return (
     <meshStandardMaterial map={stoneTexture()} bumpMap={stoneBumpTexture()}
-      bumpScale={0.55} color={color} roughness={roughness} metalness={metalness} />
+      bumpScale={0.08} color={color} roughness={roughness} metalness={metalness} />
   )
 }
 function GoldMat({ color = GOLD, roughness = 0.42, emissiveIntensity = 0 }) {
@@ -999,7 +1022,7 @@ function PathStrip({ from, to, dark }) {
       {[-1.08, 1.08].map((x) => (
         <mesh key={x} position={[x, 0.17, 0]}>
           <boxGeometry args={[0.09, 0.05, length]} />
-          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 0.85 : 0.25} />
+          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 0.8 : 0.25} />
         </mesh>
       ))}
     </group>
@@ -1348,7 +1371,7 @@ function Nature({ dark, quality }) {
       <InstancedMeshes items={forest.canopies} castShadow={high}>
         <primitive object={geo.canopy} attach="geometry" />
         <meshStandardMaterial map={leafTexture()} bumpMap={leafBumpTexture()}
-          bumpScale={0.6} roughness={0.95} />
+          bumpScale={0.06} roughness={0.95} />
       </InstancedMeshes>
       <InstancedMeshes items={forest.leafCards} castShadow={high}>
         <primitive object={geo.leafCard} attach="geometry" />
@@ -1401,7 +1424,7 @@ function Nature({ dark, quality }) {
       <InstancedMeshes items={undergrowth.bushes} castShadow={high}>
         <primitive object={geo.bush} attach="geometry" />
         <meshStandardMaterial map={leafTexture()} bumpMap={leafBumpTexture()}
-          bumpScale={0.5} roughness={0.95} />
+          bumpScale={0.05} roughness={0.95} />
       </InstancedMeshes>
       <InstancedMeshes items={undergrowth.ferns}>
         <primitive object={geo.fernCard} attach="geometry" />
@@ -1446,7 +1469,7 @@ function Nature({ dark, quality }) {
             <mesh position={[0, -2.4, 0]} rotation={[Math.PI, 0.4 * i, 0]}>
               <coneGeometry args={[3, 4.8, 14, 3]} />
               <meshStandardMaterial map={rockStrataTexture()} bumpMap={rockBumpTexture()}
-                bumpScale={0.8} color="#7E937F" roughness={1} />
+                bumpScale={0.1} color="#7E937F" roughness={1} />
             </mesh>
             <mesh position={[0.6, 1.1, 0]}>
               <primitive object={geo.pineTrunk} attach="geometry" />
@@ -1476,7 +1499,7 @@ function Nature({ dark, quality }) {
 
 /* Pulsing glow nodes at path junctions — one useFrame for all of them. */
 const PATH_NODES = [
-  [0, 19], [0, 9], [0, -2], [-13, 10], [13, 10],
+  [0, 19], [0, 9], [0, -2], [-8.5, 18.8], [13, 10],
   [-13, -13], [13, -12], [-10, -25], [10, -25], [0, -25],
 ]
 function PathNodes({ dark, quality }) {
@@ -1735,7 +1758,7 @@ function Stream({ dark }) {
 
 function Island({ dark, quality }) {
   const paths = [
-    [[0, 19], [0, -2]], [[0, 9], [-13, 10]], [[0, 9], [13, 10]],
+    [[0, 19], [0, -2]], [[0, 9], [-8.5, 18.8]], [[0, 9], [13, 10]],
     [[0, -2], [-13, -13]], [[0, -2], [13, -12]], [[-13, -15], [-10, -23]],
     [[13, -14], [10, -23]], [[-10, -25], [10, -25]],
   ]
@@ -1792,7 +1815,7 @@ function Island({ dark, quality }) {
           sea disc, gold rim, paths, pads, nature and waterfalls stay. */}
       <GlbSlot name="island-base">
         <mesh geometry={geo.top} position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <meshStandardMaterial map={mossTexture()} bumpMap={mossBumpTexture()} bumpScale={0.5}
+          <meshStandardMaterial map={mossTexture()} bumpMap={mossBumpTexture()} bumpScale={0.05}
             color={dark ? '#7FA88C' : '#C4E4C0'} roughness={1} vertexColors />
         </mesh>
         <mesh geometry={geo.rim} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -1802,12 +1825,12 @@ function Island({ dark, quality }) {
         </mesh>
         <mesh geometry={geo.soil} position={[0, -1.25, 0]}>
           <meshStandardMaterial map={rockStrataTexture()} bumpMap={rockBumpTexture()}
-            bumpScale={0.9} roughnessMap={rockRoughTexture()}
+            bumpScale={0.12} roughnessMap={rockRoughTexture()}
             color={dark ? '#8FA38C' : '#B9C8B0'} roughness={1} vertexColors />
         </mesh>
         <mesh geometry={geo.underside} position={[0, -9.5, 0]} rotation={[Math.PI, 0, 0]}>
           <meshStandardMaterial map={rockStrataTexture()} bumpMap={rockBumpTexture()}
-            bumpScale={1.1} roughnessMap={rockRoughTexture()}
+            bumpScale={0.12} roughnessMap={rockRoughTexture()}
             color={dark ? '#7E937F' : '#A9BCA2'} roughness={1} vertexColors />
         </mesh>
       </GlbSlot>
@@ -2087,16 +2110,19 @@ function projectItems(projects, demos) {
 const PLAZA_FOCAL = [-15, 22.8]
 const PLAZA_ROWS = [
   { y: 0, radius: 9.2, tilt: -0.1, angles: [-0.815, -0.272, 0.272, 0.815] },
-  { y: 2, radius: 12, tilt: -0.04, angles: [-0.833, -0.417, 0, 0.417] },
-  { y: 4, radius: 14.6, tilt: 0.05, angles: [-0.514, -0.171, 0.171, 0.514] },
+  // Terrace radii leave a clean 0.2 gap between tiers (13.4 -> 13.6):
+  // the old radius +/-1.6 tiers overlapped by 0.6 and z-fought.
+  { y: 2, radius: 12, tilt: -0.04, terrace: [10.4, 13.4], angles: [-0.625, -0.208, 0.208, 0.625] },
+  { y: 4, radius: 14.6, tilt: 0.05, terrace: [13.6, 16.8], angles: [-0.514, -0.171, 0.171, 0.514] },
 ]
 function plazaRow(row) {
   if (PLAZA_ROWS[row]) return PLAZA_ROWS[row]
   const extra = row - 2
-  const radius = 14.6 + extra * 2.6
+  const radius = 14.6 + extra * 3.4
   const step = 5 / radius
   return {
     y: 4 + extra * 2, radius, tilt: 0.05,
+    terrace: [13.6 + extra * 3.4, 16.8 + extra * 3.4],
     angles: [-1.5, -0.5, 0.5, 1.5].map((k) => k * step),
   }
 }
@@ -2125,23 +2151,35 @@ function monitorLayout(count) {
 function terraceGeometry(rInner, rOuter, height, a0, a1, segments = 28) {
   const pt = (r, a, y) => [PLAZA_FOCAL[0] + Math.sin(a) * r, y, PLAZA_FOCAL[1] - Math.cos(a) * r]
   const tris = []
-  const quad = (p1, p2, p3, p4) => { tris.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4) }
+  const uvs = []
+  // Per-face UVs: top face maps (x, z); vertical walls map
+  // (arcLength, y). The old (x, z)-only UV gave risers dy=0 — zero-area
+  // stretched triangles whose degenerate bump derivatives shimmered.
+  const quad = (p1, p2, p3, p4, u1, u2, u3, u4) => {
+    tris.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4)
+    uvs.push(...u1, ...u2, ...u3, ...u1, ...u3, ...u4)
+  }
+  const topUv = (p) => [p[0] * 0.22, p[2] * 0.22]
+  const wallUv = (r, a, y) => [a * r * 0.22, y * 0.22]
   for (let i = 0; i < segments; i += 1) {
     const a = a0 + ((a1 - a0) * i) / segments
     const b = a0 + ((a1 - a0) * (i + 1)) / segments
-    quad(pt(rInner, a, height), pt(rInner, b, height), pt(rOuter, b, height), pt(rOuter, a, height)) // top
-    quad(pt(rInner, b, 0), pt(rInner, b, height), pt(rInner, a, height), pt(rInner, a, 0)) // front riser
-    quad(pt(rOuter, a, 0), pt(rOuter, a, height), pt(rOuter, b, height), pt(rOuter, b, 0)) // back
+    const t1 = pt(rInner, a, height); const t2 = pt(rInner, b, height)
+    const t3 = pt(rOuter, b, height); const t4 = pt(rOuter, a, height)
+    quad(t1, t2, t3, t4, topUv(t1), topUv(t2), topUv(t3), topUv(t4)) // top
+    quad(pt(rInner, b, 0), pt(rInner, b, height), pt(rInner, a, height), pt(rInner, a, 0),
+      wallUv(rInner, b, 0), wallUv(rInner, b, height), wallUv(rInner, a, height), wallUv(rInner, a, 0)) // front riser
+    quad(pt(rOuter, a, 0), pt(rOuter, a, height), pt(rOuter, b, height), pt(rOuter, b, 0),
+      wallUv(rOuter, a, 0), wallUv(rOuter, a, height), wallUv(rOuter, b, height), wallUv(rOuter, b, 0)) // back
   }
-  quad(pt(rInner, a0, 0), pt(rInner, a0, height), pt(rOuter, a0, height), pt(rOuter, a0, 0))
-  quad(pt(rOuter, a1, 0), pt(rOuter, a1, height), pt(rInner, a1, height), pt(rInner, a1, 0))
+  // Side walls: u runs radially (r), v is height.
+  quad(pt(rInner, a0, 0), pt(rInner, a0, height), pt(rOuter, a0, height), pt(rOuter, a0, 0),
+    [rInner * 0.22, 0], [rInner * 0.22, height * 0.22], [rOuter * 0.22, height * 0.22], [rOuter * 0.22, 0])
+  quad(pt(rOuter, a1, 0), pt(rOuter, a1, height), pt(rInner, a1, height), pt(rInner, a1, 0),
+    [rOuter * 0.22, 0], [rOuter * 0.22, height * 0.22], [rInner * 0.22, height * 0.22], [rInner * 0.22, 0])
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3))
-  const uv = new Float32Array((tris.length / 3) * 2)
-  for (let i = 0; i < tris.length / 3; i += 1) {
-    uv[i * 2] = tris[i * 3] * 0.22; uv[i * 2 + 1] = tris[i * 3 + 2] * 0.22
-  }
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geo.computeVertexNormals()
   return geo
 }
@@ -2174,10 +2212,12 @@ function PlazaLantern({ position, dark, quality }) {
 // side stone stairs down to the tier below.
 function PlazaTerrace({ row, dark, quality }) {
   const spec = plazaRow(row)
+  const [rInner, rOuter] = spec.terrace
+  const baseY = plazaRow(row - 1).y // tier below: row 2 stairs land on row 1
   const geo = useMemo(
-    () => terraceGeometry(spec.radius - 1.6, spec.radius + 1.6, spec.y,
+    () => terraceGeometry(rInner, rOuter, spec.y,
       Math.min(...spec.angles) - 0.2, Math.max(...spec.angles) + 0.2),
-    [spec],
+    [rInner, rOuter, spec],
   )
   useEffect(() => () => geo.dispose(), [geo])
   const edgePoints = useMemo(() => {
@@ -2185,35 +2225,40 @@ function PlazaTerrace({ row, dark, quality }) {
     const a1 = Math.max(...spec.angles) + 0.2
     return Array.from({ length: 25 }, (_, i) => {
       const a = a0 + ((a1 - a0) * i) / 24
-      const r = spec.radius - 1.55
+      const r = rInner + 0.05
       return new THREE.Vector3(
         PLAZA_FOCAL[0] + Math.sin(a) * r, spec.y + 0.03, PLAZA_FOCAL[1] - Math.cos(a) * r,
       )
     })
-  }, [spec])
+  }, [rInner, spec])
   const edgeGeo = useMemo(
-    () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePoints), 32, 0.045, 6),
+    () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePoints), 32, 0.09, 8),
     [edgePoints],
   )
   useEffect(() => () => edgeGeo.dispose(), [edgeGeo])
   const corner = (angle) => [
-    PLAZA_FOCAL[0] + Math.sin(angle) * (spec.radius - 1.15),
+    PLAZA_FOCAL[0] + Math.sin(angle) * (rInner + 0.45),
     spec.y,
-    PLAZA_FOCAL[1] - Math.cos(angle) * (spec.radius - 1.15),
+    PLAZA_FOCAL[1] - Math.cos(angle) * (rInner + 0.45),
   ]
   const a0 = Math.min(...spec.angles) - 0.14
   const a1 = Math.max(...spec.angles) + 0.14
-  const stairs = (angle, flip) => Array.from({ length: 4 }, (_, i) => {
-    const r = spec.radius - 1.9 - i * 0.42
+  // Stairs descend tangentially along the front riser toward each end,
+  // from this tier's top down to the tier below (row 2: y 4 -> 2, never
+  // through terrace 1). Steps hug the riser so they clear every monitor.
+  const stepH = (spec.y - baseY) / 4
+  const stairs = (sign) => Array.from({ length: 4 }, (_, i) => {
+    const angle = sign * (Math.max(...spec.angles.map(Math.abs)) - 0.125 + i * 0.12)
+    const r = rInner - 0.25 + i * 0.1
     return (
-      <mesh key={`${angle}-${i}`}
+      <mesh key={`${sign}-${i}`}
         position={[
           PLAZA_FOCAL[0] + Math.sin(angle) * r,
-          spec.y - (i + 0.5) * (spec.y / 4),
+          spec.y - (i + 0.5) * stepH,
           PLAZA_FOCAL[1] - Math.cos(angle) * r,
         ]}
-        rotation={[0, -angle + flip, 0]} castShadow={quality === 'high'} receiveShadow>
-        <boxGeometry args={[1.15, spec.y / 4, 0.46]} />
+        rotation={[0, -angle, 0]} castShadow={quality === 'high'} receiveShadow>
+        <boxGeometry args={[1.3, stepH, 0.72]} />
         <StoneMat color="#4E7A5E" />
       </mesh>
     )
@@ -2225,12 +2270,12 @@ function PlazaTerrace({ row, dark, quality }) {
       </mesh>
       <mesh geometry={edgeGeo}>
         <meshStandardMaterial color={GOLD} emissive={GOLD}
-          emissiveIntensity={dark ? 1.1 : 0.35} roughness={0.4} metalness={0.5} />
+          emissiveIntensity={dark ? 0.9 : 0.35} roughness={0.4} metalness={0.5} />
       </mesh>
       <PlazaLantern position={corner(a0)} dark={dark} quality={quality} />
       <PlazaLantern position={corner(a1)} dark={dark} quality={quality} />
-      {stairs(a0, 0)}
-      {stairs(a1, 0)}
+      {stairs(-1)}
+      {stairs(1)}
     </group>
   )
 }
@@ -2386,7 +2431,8 @@ function screenHomography(corners, width, height) {
 
 function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, tilt = 0, plaque, onSelect, onZoneClick }) {
   const texture = useMonitorTexture(item, lang)
-  const [hovered, setHovered] = useState(false)
+  // Mutable ref, not React state: hover/zoom must never re-render.
+  const hoveredRef = useRef(false)
   const ring = useRef(null)
   const groupRef = useRef(null)
   const headRef = useRef(null)
@@ -2458,7 +2504,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     // Hover grow/glow damped in-frame: React state jumps blinked when
     // the cursor crossed monitors mid-drag.
     const dt = Math.min(delta, 0.05)
-    const hoverTarget = hovered && !isLive ? 1 : 0
+    const hoverTarget = hoveredRef.current && !isLive ? 1 : 0
     if (headRef.current) {
       const target = isLive ? 1 : 1 + hoverTarget * 0.06
       const next = THREE.MathUtils.damp(headRef.current.scale.x, target, 10, dt)
@@ -2545,9 +2591,9 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
         </mesh>
       </GlbSlot>
       {plaqueTexture && (
-        <mesh position={[0, 0.55, 0.47]} rotation={[-0.08, 0, 0]}>
+        <mesh position={[0, 0.55, 0.49]}>
           <planeGeometry args={[0.66, 0.36]} />
-          <meshBasicMaterial map={plaqueTexture} toneMapped={false} />
+          <meshBasicMaterial map={plaqueTexture} />
         </mesh>
       )}
       <group
@@ -2565,12 +2611,14 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
           activate()
         }}
         onPointerOver={(e) => {
-          // Drag guard: crossing monitors with the button held must not
+          // Drag + wheel guard: crossing monitors with the button held,
+          // or sliding under the cursor while wheel-zooming, must not
           // fire hover grow/glow (that read as blink while orbiting).
           if (e.buttons !== 0) return
-          e.stopPropagation(); setHovered(true); setPointer(true)
+          if (performance.now() - wheelGuard.at < 300) return
+          e.stopPropagation(); hoveredRef.current = true; setPointer(true)
         }}
-        onPointerOut={() => { setHovered(false); setPointer(false) }}
+        onPointerOut={() => { hoveredRef.current = false; setPointer(false) }}
       >
         <RoundedBox args={[3.3, 2.65, 0.16]} radius={0.07} castShadow>
           <GlassMat quality={quality} matRef={bezelMat}
@@ -2591,8 +2639,8 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
             blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh position={[0, -1.48, 0.02]}>
-          <boxGeometry args={[1.1, 0.09, 0.09]} />
-          <meshStandardMaterial color={item.kind === 'demo' ? GOLD : LIME} emissive={item.kind === 'demo' ? GOLD : LIME} emissiveIntensity={dark ? 1.5 : 0.5} />
+          <boxGeometry args={[1.1, 0.13, 0.13]} />
+          <meshStandardMaterial color={item.kind === 'demo' ? GOLD : LIME} emissive={item.kind === 'demo' ? GOLD : LIME} emissiveIntensity={dark ? 0.95 : 0.5} />
         </mesh>
         {quality === 'high' && (
           <GlowSprite position={[0, -1.48, 0.35]} color={item.kind === 'demo' ? GOLD : LIME}
@@ -2644,7 +2692,7 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
       {/* Ground-level warm bounce wash instead of the giant mid-air
           glow sprite that sorted against the monitor screens. */}
       <WarmBounce position={[-15, 0, 12.5]} dark={dark} quality={quality} scale={9} />
-      <ZoneSign zone="projects" lang={lang} position={[-22.5, 0, 17.8]} />
+      <ZoneSign zone="projects" lang={lang} position={[-25.5, 0, 19.2]} />
     </group>
   )
 }
@@ -3805,17 +3853,18 @@ function ZoneHitPlanes({ onZoneClick }) {
 }
 
 /* Cinematic post: HDR Bloom (emissive/plasma/foam highlights only,
- * luminanceThreshold 1.28, multisampling 0 — MSAA in the composer blinked on some Windows/Intel drivers) + ACES ToneMapping + Vignette. The composer
+ * luminanceThreshold 1.42, multisampling 0 — MSAA in the composer blinked on some Windows/Intel drivers; SMAA pass restores edge AA without MSAA) + ACES ToneMapping + Vignette. The composer
  * switches the renderer to NoToneMapping while mounted, so ACES runs
  * exactly once — here as an effect, in RendererTuning when off. */
 function CinematicEffects({ quality, enabled }) {
   if (!enabled) return null
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      <Bloom mipmapBlur intensity={0.5} luminanceThreshold={1.28}
+      <Bloom mipmapBlur intensity={0.5} luminanceThreshold={1.42}
         luminanceSmoothing={0.2} radius={0.75} />
       {/* mode 6 = ToneMappingMode.ACES_FILMIC (default is AGX) */}
       <ToneMapping mode={6} />
+      <SMAA />
       <Vignette offset={0.22} darkness={0.62} eskil={false} />
     </EffectComposer>
   )
@@ -3936,7 +3985,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       {/* Medium has no shadow map, so a cheap 256px contact-shadow pass
        * grounds the rover/buildings; high uses real shadows, low neither. */}
       {quality === 'medium' && (
-        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.26, 0]} scale={78} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
+        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.025, 0]} scale={78} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
       )}
     </>
   )
