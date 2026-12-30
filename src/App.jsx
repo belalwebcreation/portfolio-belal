@@ -193,25 +193,27 @@ function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
     [coworker.facebookUrl, Facebook, 'Facebook'], [coworker.websiteUrl, Globe, 'Website']].filter(([url]) => url)
   const own = projects.filter((x) => x.coworker && (x.coworker.id === coworker.id || x.coworker.slug === coworker.slug))
   return (
-    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={coworker.name} onClick={onClose}>
-      <div className="mx-auto my-8 max-w-2xl overflow-hidden rounded-[1.8rem] bg-white shadow-2xl dark:bg-nightcard" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-label={coworker.name} onClick={onClose}>
+      <div className="mx-auto my-4 max-w-2xl overflow-hidden rounded-[1.8rem] bg-white shadow-2xl dark:bg-nightcard sm:my-8" onClick={(e) => e.stopPropagation()}>
         <div className={`relative h-36 bg-gradient-to-br from-[#173B2F] via-[#2E6B52] to-[#0F2A21] ${coworker.coverUrl ? '' : ''}`}>
           {coworker.coverUrl && <img src={coworker.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
           <div className="hero-grid absolute inset-0" />
-          <button onClick={onClose} aria-label="Close" className="glass absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full text-white"><X size={18} /></button>
-          <span className="glass absolute left-5 top-5 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold text-white">
+          <button onClick={onClose} aria-label="Close" className="glass absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full text-white"><X size={18} /></button>
+          <span className="glass absolute left-5 top-5 z-10 inline-flex max-w-[calc(100%-5.5rem)] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold leading-snug text-white">
             <Users size={13} />{lang === 'bn' ? 'সহযোগী টিম মেম্বার' : 'Coworker · Team Member'}</span>
         </div>
-        <div className="px-6 pb-7 sm:px-8">
-          <div className="-mt-12 flex items-end gap-4">
-            <CoworkerAvatar coworker={coworker} size="h-24 w-24 text-2xl" />
-            <div className="pb-1">
-              <h3 className="font-display text-2xl font-extrabold text-primary dark:text-white">{coworker.name}</h3>
-              <p className="font-semibold text-secondary dark:text-accent">{t(coworker.role, lang) || t(coworker.specialty, lang)}</p>
+        <div className="relative px-5 pb-7 sm:px-8">
+          <div className="relative z-10 -mt-12 flex items-start gap-4">
+            <div className="shrink-0 rounded-full bg-white p-1 shadow-lg dark:bg-nightcard">
+              <CoworkerAvatar coworker={coworker} size="h-20 w-20 text-xl sm:h-24 sm:w-24 sm:text-2xl" />
+            </div>
+            <div className="min-w-0 pt-14">
+              <h3 className="break-words font-display text-xl font-extrabold leading-tight text-primary dark:text-white sm:text-2xl">{coworker.name}</h3>
+              <p className="break-words font-semibold leading-snug text-secondary dark:text-accent">{t(coworker.role, lang) || t(coworker.specialty, lang)}</p>
               {coworker.location && <p className="mt-0.5 flex items-center gap-1 text-sm text-muted dark:text-slate-400"><MapPin size={14} />{coworker.location}</p>}
             </div>
           </div>
-          {t(coworker.bio, lang) && <p className="mt-5 leading-relaxed text-muted dark:text-slate-300">{t(coworker.bio, lang)}</p>}
+          {t(coworker.bio, lang) && <p className="mt-5 break-words leading-relaxed text-muted dark:text-slate-300">{t(coworker.bio, lang)}</p>}
           {coworker.skills?.length > 0 && <div className="mt-5 flex flex-wrap gap-1.5">
             {coworker.skills.map((x) => <span key={x} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-nightelev dark:text-slate-300">{x}</span>)}
           </div>}
@@ -228,7 +230,7 @@ function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
             : <div className="mt-4 grid gap-3 sm:grid-cols-2">{own.map((x) => (
                 <div key={x.slug} className="rounded-2xl border border-line p-4 dark:border-white/10">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-secondary dark:text-accent">{t(x.category, lang)}</p>
-                  <p className="mt-1 font-bold leading-snug text-primary dark:text-white">{t(x.title, lang)}</p>
+                  <p className="mt-1 break-words font-bold leading-snug text-primary dark:text-white">{t(x.title, lang)}</p>
                   {t(x.coworkerRole, lang) && <p className="mt-1 text-sm text-muted dark:text-slate-400">{t(x.coworkerRole, lang)}</p>}
                   {x.live && <a href={x.live} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-secondary dark:text-accent">
                     {lang === 'bn' ? 'লাইভ দেখুন' : 'View live'}<ExternalLink size={14} /></a>}
