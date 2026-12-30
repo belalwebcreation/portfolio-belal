@@ -7,6 +7,7 @@ import { OAuth2Client } from 'google-auth-library'
 import { Role, User, UserSession } from '../models/index.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { authenticate } from '../middlewares/auth.js'
+import { isRefreshHashAccepted, rotatedSessionFields } from '../utils/refreshGrace.js'
 
 const r = Router()
 const googleClient = new OAuth2Client()
@@ -194,12 +195,14 @@ r.post('/refresh', refreshLimiter, asyncHandler(async (req, res) => {
   if (!token) return res.status(401).json({ error: 'No refresh token' })
   let payload
   try { payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET) } catch { return res.status(401).json({ error: 'Refresh token expired' }) }
-  const matched = await UserSession.findOne({ user: payload.sub, refreshTokenHash: hashToken(token), expiresAt: { $gt: new Date() } })
+  const presentedHash = hashToken(token)
+  const candidates = await UserSession.find({ user: payload.sub, expiresAt: { $gt: new Date() } })
+  const matched = candidates.find((session) => isRefreshHashAccepted(session, presentedHash))
   if (!matched) return res.status(401).json({ error: 'Session revoked' })
   const user = await User.findById(payload.sub).populate('role')
   if (!user || !user.isActive) return res.status(401).json({ error: 'Account inactive' })
   const refreshToken = jwt.sign({ sub: user.id, jti: randomUUID() }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' })
-  matched.refreshTokenHash = hashToken(refreshToken)
+  Object.assign(matched, rotatedSessionFields(matched.refreshTokenHash, hashToken(refreshToken)))
   matched.expiresAt = new Date(Date.now() + 7 * 864e5)
   await matched.save()
   res.cookie('refreshToken', refreshToken, cookieOptions(7 * 864e5))
@@ -211,7 +214,7 @@ r.post('/logout', asyncHandler(async (req, res) => {
   if (token) {
     try {
       const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET)
-      await UserSession.deleteOne({ user: payload.sub, refreshTokenHash: hashToken(token) })
+      await UserSession.deleteOne({ user: payload.sub, $or: [{ refreshTokenHash: hashToken(token) }, { previousRefreshTokenHash: hashToken(token) }] })
     } catch {}
   }
   res.clearCookie('refreshToken', cookieOptions())

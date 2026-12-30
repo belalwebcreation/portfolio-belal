@@ -3,7 +3,7 @@ import {
   ArrowLeft, ArrowRight, BadgeCheck, Briefcase, CheckCircle2, Clock3,
   Facebook, FileText, Globe, LogOut, Moon, Send, ShieldCheck, Sun, Upload, UserRound,
 } from 'lucide-react'
-import {apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession, API_URL} from '../lib/api.js'
+import {apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession, verifySession, API_URL} from '../lib/api.js'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const FACEBOOK_APP_ID = import.meta.env.VITE_FACEBOOK_APP_ID || ''
@@ -95,7 +95,11 @@ function LoginPage() {
     try {
       const data = await apiFetch('/api/v1/auth/oauth/' + provider, { method: 'POST', body: { ...body, csrfToken } })
       setSession(data.accessToken, data.user)
-      const destination = data.user?.accountType === 'admin' ? '/admin' : data.user?.accountType === 'coworker' ? '/coworker' : safeNext
+      // Verify before navigating so a broken session surfaces a real error
+      // here instead of silently looping back to the login page.
+      const verifiedUser = await verifySession()
+      if (!verifiedUser) throw new Error('Sign-in succeeded but the session could not be verified. Please try again.')
+      const destination = verifiedUser.accountType === 'admin' ? '/admin' : verifiedUser.accountType === 'coworker' ? '/coworker' : safeNext
       location.assign(destination)
     } catch (requestError) {
       setError(requestError.message || 'Sign-in could not be completed.')

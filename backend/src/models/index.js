@@ -18,7 +18,7 @@ const userSchema=new Schema({
 },opts)
 userSchema.index({'providerAccounts.key':1},{unique:true,sparse:true})
 export const User=mongoose.model('User',userSchema)
-const userSessionSchema=new Schema({user:{type:Schema.Types.ObjectId,ref:'User',index:true},refreshTokenHash:String,expiresAt:{type:Date,required:true}},opts)
+const userSessionSchema=new Schema({user:{type:Schema.Types.ObjectId,ref:'User',index:true},refreshTokenHash:String,previousRefreshTokenHash:String,previousValidUntil:Date,expiresAt:{type:Date,required:true}},opts)
 userSessionSchema.index({expiresAt:1},{expireAfterSeconds:0})
 export const UserSession=mongoose.model('UserSession',userSessionSchema)
 // Public showcase profile for a coworker/team member. Admin-managed; a

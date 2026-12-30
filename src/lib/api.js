@@ -12,27 +12,76 @@ const TOKEN_KEY = 'adminAccessToken'
 const USER_KEY = 'adminUser'
 let accessToken = null
 let restorePromise = null
-export const getToken = () => accessToken || (!hasApi ? localStorage.getItem(TOKEN_KEY) : null)
+// The access token lives in sessionStorage (tab-scoped, cleared when the tab
+// closes) so the full-page navigation from /login to /admin does not lose it.
+// The long-lived credential stays the httpOnly refresh cookie; the access
+// token is short-lived (15m) and never written to localStorage in production.
+const readStoredToken = () => {
+  try { return sessionStorage.getItem(TOKEN_KEY) || (!hasApi ? localStorage.getItem(TOKEN_KEY) : null) } catch { return null }
+}
+export const getToken = () => accessToken || readStoredToken()
 export const getUser = () => { try { return JSON.parse(localStorage.getItem(USER_KEY)) } catch { return null } }
 export const setSession = (token, user) => {
   accessToken = token || null
+  try {
+    if (token) sessionStorage.setItem(TOKEN_KEY, token)
+    else sessionStorage.removeItem(TOKEN_KEY)
+  } catch { /* storage unavailable: in-memory token still works for this page */ }
   if (hasApi) localStorage.removeItem(TOKEN_KEY)
   else if (token) localStorage.setItem(TOKEN_KEY, token)
   localStorage.setItem(USER_KEY, JSON.stringify(user))
 }
-export const clearSession = () => { accessToken = null; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY) }
+export const clearSession = () => {
+  accessToken = null
+  try { sessionStorage.removeItem(TOKEN_KEY) } catch { /* ignore */ }
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(USER_KEY)
+}
+
+// Verify the stored access token directly (no refresh attempt, so no
+// rotation side effects). Returns the user or null.
+export async function verifySession() {
+  const token = getToken()
+  if (!hasApi || !token) return null
+  const response = await fetch(`${API_URL}/api/v1/auth/me`, {
+    credentials: 'include',
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => null)
+  if (!response?.ok) return null
+  const data = await response.json().catch(() => null)
+  if (!data?.user) return null
+  setSession(token, data.user)
+  return data.user
+}
+
+async function refreshOnce() {
+  const response = await fetch(`${API_URL}/api/v1/auth/refresh`, { method: 'POST', credentials: 'include' }).catch(() => null)
+  if (response?.ok) {
+    const data = await response.json().catch(() => null)
+    if (data?.accessToken && data?.user) {
+      setSession(data.accessToken, data.user)
+      return data
+    }
+  }
+  // Refresh failed (cookie blocked/rotated/expired). Do NOT clear the
+  // session or log out here: a still-valid access token may exist, and
+  // deleting the server session on a transient failure caused the
+  // sign-in loop back to /login. Verify the token instead.
+  const user = await verifySession()
+  if (user) return { accessToken: getToken(), user }
+  clearSession()
+  return null
+}
 
 export function restoreSession() {
   if (!hasApi) return Promise.resolve(null)
   if (restorePromise) return restorePromise
-  restorePromise = (async () => {
-    const response = await fetch(`${API_URL}/api/v1/auth/refresh`, { method: 'POST', credentials: 'include' }).catch(() => null)
-    if (!response?.ok) { clearSession(); return null }
-    const data = await response.json().catch(() => null)
-    if (!data?.accessToken || !data?.user) { clearSession(); return null }
-    setSession(data.accessToken, data.user)
-    return data
-  })().finally(() => { restorePromise = null })
+  // Serialize refresh across tabs where supported: concurrent /refresh
+  // calls rotate the refresh-token hash and can invalidate each other.
+  const run = () => (typeof navigator !== 'undefined' && navigator.locks?.request
+    ? navigator.locks.request('portfolio-auth-refresh', refreshOnce)
+    : refreshOnce())
+  restorePromise = run().finally(() => { restorePromise = null })
   return restorePromise
 }
 

@@ -438,7 +438,9 @@ export default function AdminApp() {
     restoreSession().then((data) => {
       if (!active) return
       if (data?.user?.accountType === 'admin') setUser(data.user)
-      else { clearSession(); setUser(null); apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {}) }
+      // Never call /auth/logout on a failed restore: it deletes the server
+      // session and turned a transient refresh failure into a sign-in loop.
+      else { clearSession(); setUser(null) }
     }).catch(() => { if (active) { clearSession(); setUser(null) } }).finally(() => { if (active) setSessionReady(true) })
     return () => { active = false }
   }, [])
