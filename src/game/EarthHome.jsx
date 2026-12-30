@@ -3,9 +3,10 @@ import {
 } from 'react'
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Briefcase, CheckCircle2, ChevronDown,
-  ChevronUp, CodeXml, Download, Eye, Gauge, House, LogOut, Mail, MapPin,
-  MessageCircle, Moon, Move, Newspaper, RotateCcw, Route, Send, Sun,
-  UserRound, Users, Volume2, VolumeX, Wrench, X, ZoomIn,
+  ChevronUp, CodeXml, Download, ExternalLink, Eye, Gauge, House, LogOut, Mail,
+  MapPin, Maximize, MessageCircle, Monitor, Moon, Move, Newspaper, RefreshCw,
+  RotateCcw, Route, Send, Smartphone, Sun, Tablet, UserRound, Users, Volume2,
+  VolumeX, Wrench, X, ZoomIn,
 } from 'lucide-react'
 import { useGameStore } from './store.js'
 import '../styles/earth-world.css'
@@ -185,6 +186,137 @@ const initialsOf = (user) => String(user?.name || user?.email || 'Client')
 const coworkerInitials = (name) => String(name || 'C').trim().split(/\s+/)
   .slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'C'
 
+
+/* Single live iframe projected into the active monitor's bezel. World3D
+ * writes the matrix3d homography onto #live-monitor-panel every frame;
+ * the iframe mounts only after the camera settles (phase 'live'), and
+ * unmounts on close / canvas drag / wheel / Esc. Toolbar stays flat. */
+function LiveMonitorPanel({ lang, onFullscreen }) {
+  const liveMonitor = useGameStore((state) => state.liveMonitor)
+  const clearLiveMonitor = useGameStore((state) => state.clearLiveMonitor)
+  const requestFly = useGameStore((state) => state.requestFly)
+  const [viewport, setViewport] = useState('desktop')
+  const [reloadKey, setReloadKey] = useState(0)
+  const [blocked, setBlocked] = useState(false)
+  const bn = lang === 'bn'
+  const close = useCallback((flyBack = true) => {
+    clearLiveMonitor()
+    if (flyBack) requestFly?.('projects')
+  }, [clearLiveMonitor, requestFly])
+
+  useEffect(() => { setBlocked(false); setViewport('desktop') }, [liveMonitor?.key])
+  useEffect(() => {
+    if (!liveMonitor) return undefined
+    const onKey = (event) => { if (event.key === 'Escape') close() }
+    window.addEventListener('keydown', onKey)
+    // Dragging / zooming the 3D canvas away removes the iframe at once.
+    const canvas = document.querySelector('.earth-canvas canvas')
+    const onCanvasInput = () => close(false)
+    canvas?.addEventListener('pointerdown', onCanvasInput)
+    canvas?.addEventListener('wheel', onCanvasInput, { passive: true })
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      canvas?.removeEventListener('pointerdown', onCanvasInput)
+      canvas?.removeEventListener('wheel', onCanvasInput)
+    }
+  }, [liveMonitor, close])
+  // Safety: if the flight-end signal is ever missed, go live anyway.
+  useEffect(() => {
+    if (liveMonitor?.phase !== 'flying') return undefined
+    const timer = setTimeout(() => {
+      const store = useGameStore.getState()
+      if (store.liveMonitor?.phase === 'flying') {
+        store.setLiveMonitor({ ...store.liveMonitor, phase: 'live' })
+      }
+    }, 3200)
+    return () => clearTimeout(timer)
+  }, [liveMonitor])
+
+  if (!liveMonitor) return null
+  const { url, title, item, phase } = liveMonitor
+  const widths = { desktop: 1280, tablet: 820, mobile: 390 }
+  const frameW = widths[viewport]
+  const frameH = Math.round(768 * frameW / 960)
+  const sandbox = (() => {
+    try {
+      return new URL(url).origin !== window.location.origin
+        ? 'allow-forms allow-scripts allow-same-origin' : 'allow-forms allow-scripts'
+    } catch { return 'allow-forms allow-scripts' }
+  })()
+  return (
+    <>
+      <div id="live-monitor-panel" className="live-monitor-panel"
+        style={{ visibility: phase === 'live' ? 'visible' : 'hidden' }}>
+        {phase === 'live' && !blocked && (
+          <iframe
+            key={`${url}-${reloadKey}`}
+            title={`${title} live website`}
+            src={url}
+            sandbox={sandbox}
+            referrerPolicy="strict-origin-when-cross-origin"
+            style={{
+              width: frameW, height: frameH, border: 0,
+              transform: `scale(${960 / frameW})`, transformOrigin: '0 0',
+            }}
+            onLoad={(event) => {
+              try {
+                const href = event.currentTarget.contentWindow?.location?.href
+                if (href === 'about:blank') setBlocked(true)
+              } catch { /* cross-origin loaded fine */ }
+            }}
+            onError={() => setBlocked(true)}
+          />
+        )}
+        {phase === 'live' && blocked && (
+          <div className="live-monitor-panel__blocked">
+            <strong>{title}</strong>
+            <p>{bn ? 'এই ওয়েবসাইটটি monitor-এর ভিতরে embedded preview বন্ধ রেখেছে।'
+              : 'This website blocks embedded previews inside the monitor.'}</p>
+            <a href={url} target="_blank" rel="noreferrer">
+              <ExternalLink size={16} />{bn ? 'লাইভ সাইট খুলুন' : 'Open live site'}
+            </a>
+          </div>
+        )}
+      </div>
+      <div className="live-monitor-bar" role="toolbar"
+        aria-label={bn ? 'লাইভ monitor নিয়ন্ত্রণ' : 'Live monitor controls'}>
+        <span className="live-monitor-bar__title">
+          <span className="live-monitor-bar__dot" aria-hidden="true" />
+          {phase === 'flying'
+            ? (bn ? 'Monitor-এর দিকে যাচ্ছে…' : 'Flying to the monitor…')
+            : `${title} · ${bn ? 'লাইভ' : 'Live'}`}
+        </span>
+        <div className="live-monitor-bar__viewports" role="group"
+          aria-label={bn ? 'ভিউপোর্ট' : 'Viewport'}>
+          {[['desktop', Monitor, bn ? 'ডেস্কটপ' : 'Desktop'],
+            ['tablet', Tablet, bn ? 'ট্যাবলেট' : 'Tablet'],
+            ['mobile', Smartphone, bn ? 'মোবাইল' : 'Mobile']].map(([key, Icon, label]) => (
+            <button type="button" key={key} aria-pressed={viewport === key}
+              className={viewport === key ? 'is-selected' : ''}
+              onClick={() => setViewport(key)}>
+              <Icon size={15} />{label}
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => { setBlocked(false); setReloadKey((v) => v + 1) }}
+          aria-label={bn ? 'রিফ্রেশ' : 'Refresh'}><RefreshCw size={15} /></button>
+        <button type="button" aria-label={bn ? 'ফুলস্ক্রিন প্রিভিউ' : 'Fullscreen preview'}
+          onClick={() => { const it = item; clearLiveMonitor(); onFullscreen?.(it) }}>
+          <Maximize size={15} />
+        </button>
+        <a href={url} target="_blank" rel="noreferrer"
+          aria-label={bn ? 'নতুন ট্যাবে খুলুন' : 'Open in new tab'}>
+          <ExternalLink size={15} />{bn ? 'লাইভ সাইট' : 'Open site'}
+        </a>
+        <button type="button" onClick={() => close()}
+          aria-label={bn ? 'বন্ধ করুন' : 'Close live monitor'}>
+          <X size={16} />{bn ? 'বন্ধ' : 'Close'}
+        </button>
+      </div>
+    </>
+  )
+}
+
 export default function EarthHome({
   lang = 'bn',
   dark = true,
@@ -223,6 +355,15 @@ export default function EarthHome({
   // Added by the sibling store/World3D work; guarded so this HUD also runs
   // against the previous store shape.
   const requestFly = useGameStore((state) => state.requestFly)
+  const requestLiveMonitor = useGameStore((state) => state.requestLiveMonitor)
+  const handlePreview = useCallback((item) => {
+    const live = item?.liveUrl || item?.live
+    const protectedItem = item?.slug === 'sojib-auto-gps'
+      || /sojib/i.test(`${item?.slug || ''} ${item?.title?.en || ''} ${live || ''}`)
+    if (!live || protectedItem) { onPreview?.(item); return }
+    setDrawerZone(null)
+    requestLiveMonitor(item.slug || item._id || item.id || item.title?.en)
+  }, [onPreview, requestLiveMonitor])
   const exploringStore = useGameStore((state) => state.exploring)
   const setExploringStore = useGameStore((state) => state.setExploring)
 
@@ -514,7 +655,7 @@ export default function EarthHome({
                     {s('requestWalkthrough', lang)}<ArrowUpRight size={15} />
                   </a>
                 ) : live ? (
-                  <button type="button" onClick={() => onPreview?.(project)}>
+                  <button type="button" onClick={() => handlePreview(project)}>
                     <Eye size={15} />{s('viewProject', lang)}
                   </button>
                 ) : null}
@@ -538,7 +679,7 @@ export default function EarthHome({
                 <h3>{t(demo.title, lang)}</h3>
                 {t(demo.desc, lang) && <p>{t(demo.desc, lang)}</p>}
                 <div className="earth-item__actions">
-                  <button type="button" onClick={() => onPreview?.(demo)}>
+                  <button type="button" onClick={() => handlePreview(demo)}>
                     <Eye size={15} />{s('preview', lang)}
                   </button>
                 </div>
@@ -800,6 +941,8 @@ export default function EarthHome({
           </CanvasBoundary>
         )}
       </div>
+
+      <LiveMonitorPanel lang={lang} onFullscreen={onPreview} />
 
       {showLoading && (
         <div className="earth-loading" role="status" aria-live="polite">

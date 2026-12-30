@@ -35,7 +35,7 @@ export const useGameStore = create((set) => ({
   // instead of the zone's preset view; nonce makes repeat requests to
   // the same zone (e.g. Reset -> requestFly('home')) re-trigger.
   flyRequest: null,
-  requestFly: (zone, point) => set((state) => {
+  requestFly: (zone, point, view) => set((state) => {
     const targetZone = zone || state.zone
     return {
       zone: targetZone,
@@ -43,10 +43,22 @@ export const useGameStore = create((set) => ({
       flyRequest: {
         zone: targetZone,
         point: Array.isArray(point) ? [point[0], point[1], point[2]] : null,
+        view: view && Array.isArray(view.pos) && Array.isArray(view.target) ? view : null,
         nonce: (state.flyRequest?.nonce || 0) + 1,
       },
     }
   }),
+
+  // Live monitor: ONE active in-bezel iframe. phase 'flying' while the
+  // camera arcs to the monitor (no iframe yet), 'live' once settled.
+  // liveRequest asks a Monitor (by key) to activate from the drawer.
+  liveMonitor: null,
+  setLiveMonitor: (liveMonitor) => set({ liveMonitor }),
+  clearLiveMonitor: () => set({ liveMonitor: null }),
+  liveRequest: null,
+  requestLiveMonitor: (key) => set((state) => ({
+    liveRequest: { key, nonce: (state.liveRequest?.nonce || 0) + 1 },
+  })),
 }))
 
 export default useGameStore

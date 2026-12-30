@@ -205,6 +205,156 @@ function scanlineTexture() {
   return scanlineTextureCache
 }
 
+
+/* ---- Procedural nature textures (painted CanvasTextures, no downloads) ---- */
+const texCache = {}
+function cachedTex(key, w, h, draw, repeat) {
+  if (texCache[key]) return texCache[key]
+  const made = makeCanvas(w, h)
+  draw(made.ctx, w, h)
+  if (repeat) {
+    made.texture.wrapS = THREE.RepeatWrapping
+    made.texture.wrapT = THREE.RepeatWrapping
+    made.texture.repeat.set(repeat, repeat)
+  }
+  made.texture.anisotropy = 8
+  made.texture.needsUpdate = true
+  texCache[key] = made.texture
+  return made.texture
+}
+// Deterministic value-noise FBM for geometry displacement.
+function fbm3(x, y, z, seed = 0) {
+  let v = 0; let amp = 0.55; let f = 1
+  for (let o = 0; o < 4; o += 1) {
+    v += amp * Math.sin(x * f * 2.1 + seed + o * 1.7) * Math.cos(y * f * 1.9 - seed)
+      * Math.sin(z * f * 2.3 + o * 2.9)
+    amp *= 0.5; f *= 2.15
+  }
+  return v
+}
+function displaced(geo, amp, freq, seed) {
+  const pos = geo.attributes.position
+  const v = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i += 1) {
+    v.fromBufferAttribute(pos, i)
+    const n = fbm3(v.x * freq, v.y * freq, v.z * freq, seed)
+    v.multiplyScalar(1 + n * amp)
+    pos.setXYZ(i, v.x, v.y, v.z)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+const pineNeedleTexture = () => cachedTex('pine', 256, 256, (ctx, w, h) => {
+  ctx.clearRect(0, 0, w, h)
+  for (let i = 0; i < 900; i += 1) {
+    const x = hash1(i * 3 + 1) * w; const y = hash1(i * 5 + 2) * h
+    const len = 14 + hash1(i * 7) * 26; const droop = 0.5 + hash1(i * 11) * 0.8
+    const g = 70 + Math.floor(hash1(i * 13) * 90)
+    ctx.strokeStyle = `rgba(${g * 0.35},${g},${g * 0.55},0.95)`
+    ctx.lineWidth = 1.6
+    ctx.beginPath(); ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(x + len * 0.5, y + len * droop * 0.4, x + len, y + len * droop)
+    ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(x - len * 0.5, y + len * droop * 0.4, x - len, y + len * droop)
+    ctx.stroke()
+  }
+}, 3)
+const leafTexture = () => cachedTex('leaf', 256, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#1d5236'; ctx.fillRect(0, 0, w, h)
+  for (let i = 0; i < 1400; i += 1) {
+    const x = hash1(i * 3 + 7) * w; const y = hash1(i * 5 + 8) * h
+    const r = 3 + hash1(i * 7) * 7; const g = 80 + Math.floor(hash1(i * 11) * 110)
+    ctx.fillStyle = `rgba(${g * 0.4},${g},${g * 0.55},0.9)`
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.55, hash1(i) * 3, 0, 7); ctx.fill()
+  }
+}, 2)
+const leafBumpTexture = () => cachedTex('leafbump', 256, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h)
+  for (let i = 0; i < 1400; i += 1) {
+    const x = hash1(i * 3 + 7) * w; const y = hash1(i * 5 + 8) * h
+    const r = 3 + hash1(i * 7) * 7; const v = 90 + Math.floor(hash1(i * 11) * 120)
+    ctx.fillStyle = `rgb(${v},${v},${v})`
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.55, hash1(i) * 3, 0, 7); ctx.fill()
+  }
+}, 2)
+const mossTexture = () => cachedTex('moss', 512, 512, (ctx, w, h) => {
+  ctx.fillStyle = '#265c3e'; ctx.fillRect(0, 0, w, h)
+  for (let i = 0; i < 9000; i += 1) {
+    const x = hash1(i * 3 + 21) * w; const y = hash1(i * 5 + 22) * h
+    const g = 60 + Math.floor(hash1(i * 7 + 23) * 120)
+    ctx.fillStyle = `rgba(${g * 0.38},${g},${g * 0.52},${0.35 + hash1(i) * 0.6})`
+    ctx.fillRect(x, y, 2 + hash1(i * 11) * 5, 1 + hash1(i * 13) * 3)
+  }
+  for (let i = 0; i < 260; i += 1) { // damp darker patches (tile-safe-ish)
+    const x = hash1(i * 17 + 31) * w; const y = hash1(i * 19 + 32) * h
+    ctx.fillStyle = 'rgba(10,38,24,0.20)'
+    ctx.beginPath(); ctx.arc(x, y, 8 + hash1(i) * 26, 0, 7); ctx.fill()
+  }
+}, 16)
+const mossBumpTexture = () => cachedTex('mossbump', 512, 512, (ctx, w, h) => {
+  ctx.fillStyle = '#7a7a7a'; ctx.fillRect(0, 0, w, h)
+  for (let i = 0; i < 9000; i += 1) {
+    const v = 70 + Math.floor(hash1(i * 7 + 23) * 130)
+    ctx.fillStyle = `rgb(${v},${v},${v})`
+    ctx.fillRect(hash1(i * 3 + 21) * w, hash1(i * 5 + 22) * h, 3, 2)
+  }
+}, 16)
+const barkTexture = () => cachedTex('bark', 128, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#4c3a28'; ctx.fillRect(0, 0, w, h)
+  for (let i = 0; i < 220; i += 1) {
+    const x = hash1(i * 3 + 41) * w
+    ctx.strokeStyle = hash1(i) > 0.5 ? 'rgba(30,20,12,0.8)' : 'rgba(122,95,61,0.7)'
+    ctx.lineWidth = 1 + hash1(i * 7) * 3
+    ctx.beginPath(); ctx.moveTo(x, -6)
+    ctx.bezierCurveTo(x + 6, h * 0.33, x - 6, h * 0.66, x + 3, h + 6); ctx.stroke()
+  }
+}, 2)
+const grassBladeTexture = () => cachedTex('grass', 128, 128, (ctx, w, h) => {
+  ctx.clearRect(0, 0, w, h)
+  for (let i = 0; i < 46; i += 1) {
+    const x = 8 + hash1(i * 3 + 51) * (w - 16)
+    const bend = (hash1(i * 5) - 0.5) * 46; const top = 6 + hash1(i * 7) * 44
+    const g = 95 + Math.floor(hash1(i * 11) * 105)
+    ctx.strokeStyle = `rgba(${g * 0.42},${g},${g * 0.5},0.98)`
+    ctx.lineWidth = 2.6
+    ctx.beginPath(); ctx.moveTo(x, h)
+    ctx.quadraticCurveTo(x + bend * 0.3, h * 0.55, x + bend, top); ctx.stroke()
+  }
+})
+const aoTexture = () => cachedTex('ao', 128, 128, (ctx, w, h) => {
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62)
+  grad.addColorStop(0, 'rgba(2,14,8,0.85)')
+  grad.addColorStop(0.6, 'rgba(2,14,8,0.42)')
+  grad.addColorStop(1, 'rgba(2,14,8,0)')
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h)
+})
+// Crossed alpha cards (X shape) for grass tufts, origin at ground.
+function crossedCardGeometry(w = 0.85, h = 0.62) {
+  const planes = [0, Math.PI / 2].map((a) => {
+    const g = new THREE.PlaneGeometry(w, h)
+    g.translate(0, h / 2, 0); g.rotateY(a)
+    return g
+  })
+  const pos = []; const norm = []; const uv = []; const idx = []
+  planes.forEach((g, pi) => {
+    const p = g.attributes.position; const n = g.attributes.normal; const u = g.attributes.uv
+    for (let i = 0; i < p.count; i += 1) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i))
+      norm.push(n.getX(i), n.getY(i), n.getZ(i))
+      uv.push(u.getX(i), u.getY(i))
+    }
+    const ix = g.index.array
+    for (let i = 0; i < ix.length; i += 1) idx.push(ix[i] + pi * p.count)
+  })
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.setIndex(idx)
+  return geo
+}
+
 function PulsingGlow({ position, color, scale, opacity, phase }) {
   const ref = useRef(null)
   useFrame(({ clock }) => {
@@ -215,7 +365,7 @@ function PulsingGlow({ position, color, scale, opacity, phase }) {
     ref.current.material.opacity = opacity * (0.85 + wave * 0.15)
   })
   return (
-    <sprite ref={ref} position={position} scale={[scale, scale, 1]} raycast={() => null}>
+    <sprite ref={ref} position={position} scale={[scale, scale, 1]} raycast={() => null} renderOrder={3}>
       <spriteMaterial map={glowTexture()} color={color} transparent opacity={opacity}
         blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
     </sprite>
@@ -227,7 +377,7 @@ function GlowSprite({ position = [0, 0, 0], color = LIME, scale = 2, opacity = 0
   const effective = opacity * (dark ? 1 : 0.3) // additive washes out in daylight
   if (pulse) return <PulsingGlow position={position} color={color} scale={scale} opacity={effective} phase={pulse} />
   return (
-    <sprite position={position} scale={[scale, scale, 1]} raycast={() => null}>
+    <sprite position={position} scale={[scale, scale, 1]} raycast={() => null} renderOrder={3}>
       <spriteMaterial map={glowTexture()} color={color} transparent opacity={effective}
         blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
     </sprite>
@@ -236,7 +386,7 @@ function GlowSprite({ position = [0, 0, 0], color = LIME, scale = 2, opacity = 0
 
 /* One draw call for a whole scatter (trees, rocks, lanterns, tufts).
  * items: [{ position, rotation?, scale (number|[x,y,z]), color? }] */
-function InstancedMeshes({ items, castShadow = false, receiveShadow = false, children }) {
+function InstancedMeshes({ items, castShadow = false, receiveShadow = false, renderOrder, children }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const mesh = ref.current
@@ -264,7 +414,7 @@ function InstancedMeshes({ items, castShadow = false, receiveShadow = false, chi
   if (!items.length) return null
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, items.length]}
-      castShadow={castShadow} receiveShadow={receiveShadow} frustumCulled={false}>
+      castShadow={castShadow} receiveShadow={receiveShadow} frustumCulled={false} renderOrder={renderOrder}>
       {children}
     </instancedMesh>
   )
@@ -571,7 +721,7 @@ function useLabelTexture({ title, sub, lines, accent, w = 640, h = 320 }) {
 function LabelPlane({ title, sub, lines, accent, width = 4, height = 2, position, rotation, opacity = 1 }) {
   const texture = useLabelTexture({ title, sub, lines, accent, w: 640, h: Math.round(640 * height / width) })
   return (
-    <mesh position={position} rotation={rotation}>
+    <mesh position={position} rotation={rotation} renderOrder={5}>
       <planeGeometry args={[width, height]} />
       <meshBasicMaterial map={texture} transparent opacity={opacity} toneMapped={false} />
     </mesh>
@@ -621,7 +771,7 @@ function ZoneSign({ zone, lang, position, rotationY = 0 }) {
         <cylinderGeometry args={[0.06, 0.08, height - 0.5, 8]} />
         <meshStandardMaterial color={GOLD} roughness={0.45} metalness={0.55} />
       </mesh>
-      <mesh ref={boardRef} position={[0, height, 0]}>
+      <mesh ref={boardRef} position={[0, height, 0]} renderOrder={5}>
         <planeGeometry args={[2.55, 0.79]} />
         <meshBasicMaterial ref={materialRef} map={texture} transparent
           opacity={0.6} toneMapped={false} depthWrite={false} />
@@ -641,12 +791,13 @@ function PathStrip({ from, to, dark }) {
   const angle = Math.atan2(dx, dz)
   return (
     <group position={[(from[0] + to[0]) / 2, 0, (from[1] + to[1]) / 2]} rotation={[0, angle, 0]}>
-      <mesh position={[0, 0.045, 0]} receiveShadow>
+      <mesh position={[0, 0.075, 0]} receiveShadow>
         <boxGeometry args={[2.3, 0.09, length]} />
-        <meshStandardMaterial color={dark ? '#123528' : '#8FAE94'} roughness={0.95} />
+        <meshStandardMaterial color={dark ? '#123528' : '#8FAE94'} roughness={0.95}
+          polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
       </mesh>
       {[-1.08, 1.08].map((x) => (
-        <mesh key={x} position={[x, 0.1, 0]}>
+        <mesh key={x} position={[x, 0.16, 0]}>
           <boxGeometry args={[0.09, 0.05, length]} />
           <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 0.85 : 0.25} />
         </mesh>
@@ -658,13 +809,15 @@ function PathStrip({ from, to, dark }) {
 function ZonePad({ center, radius, scaleX = 1, dark, accent = LIME }) {
   return (
     <group position={[center[0], 0, center[1]]} scale={[scaleX, 1, 1]}>
-      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[radius, 40]} />
-        <meshStandardMaterial color={dark ? '#1C4A38' : '#A9CFA9'} roughness={1} />
+        <meshStandardMaterial color={dark ? '#1C4A38' : '#A9CFA9'} roughness={1}
+          polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
       </mesh>
-      <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.26, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[radius - 0.16, radius, 48]} />
-        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={dark ? 0.7 : 0.2} transparent opacity={0.9} />
+        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={dark ? 0.7 : 0.2} transparent opacity={0.9}
+          polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
       </mesh>
     </group>
   )
@@ -680,89 +833,211 @@ const LAMPS = [
   [-2.2, 15], [2.2, 10], [-8, 12.5], [8, 12.5], [-2.2, 4], [2.2, -7],
   [-8, -8], [8, -8], [-5, -20], [5, -20], [-13, 17], [13, 17],
 ]
+const grassTime = { value: 0 }
 const TREE_GREENS = ['#1E5B40', '#27734F', '#174A34', '#2E7D52', '#35875A']
 const ROCK_TONES = ['#5F7263', '#4C5D52', '#6E7F68', '#3E4A42', '#7A8A72']
 
 /* Layered trees (trunk + 3 foliage tiers, varied lean/scale/colour) and
  * lanterns, all instanced: ~10 draw calls instead of ~90. Positions are
  * unchanged, so zone layout, click targets and rover movement are untouched. */
-function Nature({ dark, quality }) {
-  const high = quality === 'high'
-  // pine-tree.glb (when dropped in) replaces the instanced procedural
-  // trees with one clone per TREES entry; absent = instanced as before.
-  const pineProbe = useGlbProbe('pine-tree')
-  const treeParts = useMemo(() => {
-    const trunks = []
-    const tierLow = []
-    const tierMid = []
-    const tierTop = []
-    TREES.forEach(([x, z, s], i) => {
-      const rot = hash1(i * 3 + 1) * Math.PI * 2
-      const lean = (hash1(i * 3 + 2) - 0.5) * 0.09
-      const broad = i % 3 === 1 // every third tree reads as broadleaf
-      const wobble = 0.9 + hash1(i * 5 + 3) * 0.25
-      trunks.push({
-        position: [x, 0.75 * s, z], rotation: [0, rot, lean],
-        scale: [s, s * (0.95 + hash1(i + 40) * 0.35), s], color: i % 2 ? '#5A4632' : '#4A3A2A',
-      })
-      tierLow.push({
-        position: [x, (broad ? 1.95 : 2.15) * s, z], rotation: [0, rot, lean],
-        scale: [s * wobble * (broad ? 1.22 : 1), s * (broad ? 0.8 : 1.1), s * wobble * (broad ? 1.22 : 1)],
-        color: TREE_GREENS[i % TREE_GREENS.length],
-      })
-      tierMid.push({
-        position: [x + (hash1(i + 60) - 0.5) * 0.8 * s, 2.9 * s, z + (hash1(i + 70) - 0.5) * 0.8 * s],
-        rotation: [hash1(i + 80) * 0.6, rot * 1.7, 0],
-        scale: [1.02 * s * wobble, 0.82 * s, 1.02 * s * wobble],
-        color: TREE_GREENS[(i + 2) % TREE_GREENS.length],
-      })
-      tierTop.push({
-        position: [x, (broad ? 3.55 : 3.85) * s, z], rotation: [0, rot * 0.6, lean * 1.6],
-        scale: [s * (broad ? 0.72 : 0.6), s * (broad ? 0.7 : 1), s * (broad ? 0.72 : 0.6)],
-        color: TREE_GREENS[(i + 1) % TREE_GREENS.length],
+/* Instanced GLB trees: one InstancedMesh per sub-mesh of pine-tree.glb
+ * (2-3 draw calls for every tree), randomized scale/rotation per tree.
+ * Falls back to the procedural forest while loading or on error. */
+function GlbInstancedTrees({ draco, fallback }) {
+  const { scene } = useGLTF('/models/pine-tree.glb', draco ? '/draco/' : false, true)
+  const parts = useMemo(() => {
+    scene.updateMatrixWorld(true)
+    const list = []
+    scene.traverse((object) => {
+      if (object.isMesh) list.push({ geometry: object.geometry, material: object.material, matrix: object.matrixWorld.clone() })
+    })
+    return list
+  }, [scene])
+  const refs = useRef([])
+  useLayoutEffect(() => {
+    const treeM = new THREE.Matrix4(); const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion(); const e = new THREE.Euler()
+    TREES.forEach(([x, z, sc], i) => {
+      const s = sc * (0.88 + hash1(i * 7 + 3) * 0.34)
+      e.set((hash1(i * 3 + 2) - 0.5) * 0.05, hash1(i * 3 + 1) * Math.PI * 2, (hash1(i * 5 + 4) - 0.5) * 0.05)
+      q.setFromEuler(e)
+      treeM.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s * (0.92 + hash1(i + 9) * 0.3), s))
+      parts.forEach((part, pi) => {
+        const mesh = refs.current[pi]
+        if (!mesh) return
+        m.multiplyMatrices(treeM, part.matrix)
+        mesh.setMatrixAt(i, m)
+        mesh.instanceMatrix.needsUpdate = true
       })
     })
-    return { trunks, tierLow, tierMid, tierTop }
+  }, [parts])
+  if (!parts.length) return fallback
+  return (
+    <group>
+      {parts.map((part, pi) => (
+        <instancedMesh key={pi} ref={(el) => { refs.current[pi] = el }}
+          args={[part.geometry, part.material, TREES.length]}
+          castShadow receiveShadow frustumCulled={false} />
+      ))}
+    </group>
+  )
+}
+
+/* Realistic procedural forest (Option B): pines = tapered bark trunk +
+ * 6 drooping alphaTest needle-bough layers; broadleaf = curved TubeGeometry
+ * trunk + angled branch tubes + FBM-displaced leaf-textured canopy blobs.
+ * Moss ground, crossed grass cards with wind sway, mossy displaced rocks,
+ * AO decals — everything instanced, a handful of draw calls. */
+function Nature({ dark, quality }) {
+  const high = quality === 'high'
+  const pineProbe = useGlbProbe('pine-tree')
+  const geo = useMemo(() => {
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.09, 0.7, 0.03),
+      new THREE.Vector3(-0.05, 1.45, -0.04), new THREE.Vector3(0.12, 2.1, 0.05),
+    ])
+    const branchCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.45, 0.35, 0.05),
+      new THREE.Vector3(0.95, 0.85, 0.1),
+    ])
+    const canopy = displaced(new THREE.IcosahedronGeometry(1.15, 2), 0.16, 1.15, 4)
+    const rock = displaced(new THREE.IcosahedronGeometry(1, 2), 0.22, 1.5, 9)
+    { // moss blending: upward faces green, sides wet stone (vertex colours)
+      rock.computeVertexNormals()
+      const pos = rock.attributes.position; const nor = rock.attributes.normal
+      const colors = new Float32Array(pos.count * 3)
+      const moss = new THREE.Color('#3F7A4C'); const stone = new THREE.Color('#8A968C')
+      const c = new THREE.Color()
+      for (let i = 0; i < pos.count; i += 1) {
+        const up = clamp((nor.getY(i) - 0.25) / 0.6, 0, 1)
+        c.copy(stone).lerp(moss, up * (0.55 + hash1(i) * 0.45))
+        colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
+      }
+      rock.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    }
+    const bough = new THREE.ConeGeometry(1.45, 0.85, 12, 1, true)
+    bough.translate(0, -0.18, 0) // drooping skirt
+    return {
+      pineTrunk: new THREE.CylinderGeometry(0.11, 0.3, 2.4, 9),
+      bough,
+      broadTrunk: new THREE.TubeGeometry(trunkCurve, 10, 0.17, 7),
+      branch: new THREE.TubeGeometry(branchCurve, 7, 0.07, 6),
+      canopy,
+      rock,
+      grassCard: crossedCardGeometry(),
+      aoDisc: new THREE.CircleGeometry(1, 20),
+    }
   }, [])
+  useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
 
-  const lampParts = useMemo(() => ({
-    posts: LAMPS.map(([x, z]) => ({ position: [x, 1.3, z], scale: 1, color: DEEP })),
-    cores: LAMPS.map(([x, z], i) => ({
-      position: [x, 2.75, z], scale: 1, color: i % 2 ? '#E8C98A' : '#E4FF8A',
-    })),
-    caps: LAMPS.map(([x, z]) => ({ position: [x, 3.04, z], scale: 1, color: EMERALD })),
-  }), [])
-
-  // Grass tufts + flower dots clustered at tree bases (never on paths/pads).
-  const groundCover = useMemo(() => {
-    if (quality === 'low') return { tufts: [], flowers: [] }
-    const perTree = quality === 'high' ? 6 : 3
-    const tufts = []
-    const flowers = []
+  const forest = useMemo(() => {
+    const pineTrunks = []; const boughLayers = [[], [], [], [], [], []]
+    const broadTrunks = []; const branches = []; const canopies = []; const ao = []
     TREES.forEach(([x, z, s], i) => {
-      for (let j = 0; j < perTree; j += 1) {
-        const a = hash1(i * 17 + j * 7) * Math.PI * 2
-        const r = (1.25 + hash1(i * 19 + j * 11) * 1.15) * s
-        tufts.push({
-          position: [x + Math.cos(a) * r, 0.24, z + Math.sin(a) * r],
-          rotation: [(hash1(i + j) - 0.5) * 0.35, a, (hash1(i * 2 + j) - 0.5) * 0.35],
-          scale: [1, 0.75 + hash1(i * 23 + j) * 0.9, 1],
-          color: TREE_GREENS[(i + j) % TREE_GREENS.length],
-        })
-        if (quality === 'high' && j % 2 === 0) {
-          flowers.push({
-            position: [x + Math.cos(a + 0.7) * r * 0.92, 0.3, z + Math.sin(a + 0.7) * r * 0.92],
-            scale: 0.75 + hash1(i * 29 + j) * 0.7,
-            color: [GOLD, CREAM, LIME][(i + j) % 3],
+      const rot = hash1(i * 3 + 1) * Math.PI * 2
+      const lean = (hash1(i * 3 + 2) - 0.5) * 0.07
+      ao.push({ position: [x, 0.13, z], rotation: [-Math.PI / 2, 0, 0], scale: [2.1 * s, 2.1 * s, 1] })
+      if (i % 3 === 1) { // broadleaf
+        broadTrunks.push({ position: [x, 0, z], rotation: [0, rot, lean], scale: s })
+        for (let b = 0; b < 4; b += 1) {
+          branches.push({
+            position: [x, (1.35 + b * 0.22) * s, z],
+            rotation: [0, rot + b * 1.65 + hash1(i + b) * 0.5, 0],
+            scale: s * (0.85 + hash1(i * 7 + b) * 0.4),
+          })
+        }
+        for (let c = 0; c < 3; c += 1) {
+          canopies.push({
+            position: [
+              x + (hash1(i * 11 + c) - 0.5) * 1.5 * s,
+              (2.75 + c * 0.55) * s,
+              z + (hash1(i * 13 + c) - 0.5) * 1.5 * s,
+            ],
+            rotation: [hash1(i + c) * 3, rot + c, hash1(i * 3 + c) * 3],
+            scale: [s * (1.05 - c * 0.18), s * (0.82 - c * 0.1), s * (1.05 - c * 0.18)],
+            color: TREE_GREENS[(i + c) % TREE_GREENS.length],
+          })
+        }
+      } else { // pine
+        pineTrunks.push({ position: [x, 1.2 * s, z], rotation: [0, rot, lean], scale: s })
+        for (let layer = 0; layer < 6; layer += 1) {
+          const k = layer / 5
+          boughLayers[layer].push({
+            position: [x, (1.55 + layer * 0.52) * s, z],
+            rotation: [0, rot + layer * 0.7, lean],
+            scale: [s * (1.18 - k * 0.78), s * (1 - k * 0.25), s * (1.18 - k * 0.78)],
+            color: TREE_GREENS[(i + layer) % TREE_GREENS.length],
           })
         }
       }
     })
-    return { tufts, flowers }
+    return { pineTrunks, boughLayers, broadTrunks, branches, canopies, ao }
+  }, [])
+
+  const lampParts = useMemo(() => ({
+    posts: LAMPS.map(([x, z]) => ({ position: [x, 1.3, z], scale: 1, color: DEEP })),
+    cores: LAMPS.map(([x, z]) => ({ position: [x, 2.75, z], scale: 1, color: '#FFBA52' })),
+    caps: LAMPS.map(([x, z]) => ({ position: [x, 3.04, z], scale: 1, color: EMERALD })),
+  }), [])
+
+  // Crossed grass-blade cards scattered over the island (off pads/paths),
+  // wind sway in the vertex shader; count is quality-gated.
+  const grass = useMemo(() => {
+    const count = quality === 'high' ? 750 : quality === 'medium' ? 380 : 130
+    const centers = Object.entries(ZONE_CENTERS)
+    const list = []
+    for (let i = 0; list.length < count && i < count * 4; i += 1) {
+      const a = hash1(i * 3 + 61) * Math.PI * 2
+      const r = 4 + Math.sqrt(hash1(i * 5 + 62)) * 30
+      const x = Math.cos(a) * r; const z = Math.sin(a) * r
+      if (centers.some(([, [cx, cz]]) => Math.hypot(x - cx, z - cz) < 7.2)) continue
+      if (Math.abs(x) < 1.8 && z > -4 && z < 21) continue // main path
+      list.push({
+        position: [x, 0.1, z], rotation: [0, hash1(i * 7) * Math.PI, 0],
+        scale: 0.7 + hash1(i * 11) * 0.9,
+        color: TREE_GREENS[i % TREE_GREENS.length],
+      })
+    }
+    return list
+  }, [quality])
+  const grassMaterial = useMemo(() => {
+    const material = new THREE.MeshStandardMaterial({
+      map: grassBladeTexture(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1,
+    })
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = grassTime
+      shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         #ifdef USE_INSTANCING
+           float swayPhase = instanceMatrix[3][0] * 0.35 + instanceMatrix[3][2] * 0.28;
+           transformed.x += sin(uTime * 1.7 + swayPhase) * uv.y * 0.09;
+           transformed.z += cos(uTime * 1.3 + swayPhase) * uv.y * 0.05;
+         #endif`,
+      )
+    }
+    return material
+  }, [])
+  useEffect(() => () => grassMaterial.dispose(), [grassMaterial])
+  useFrame(({ clock }) => { grassTime.value = clock.elapsedTime })
+
+  const flowers = useMemo(() => {
+    if (quality !== 'high') return []
+    const list = []
+    TREES.forEach(([x, z, s], i) => {
+      for (let j = 0; j < 3; j += 1) {
+        const a = hash1(i * 17 + j * 7) * Math.PI * 2
+        const r = (1.5 + hash1(i * 19 + j * 11)) * s
+        list.push({
+          position: [x + Math.cos(a) * r, 0.32, z + Math.sin(a) * r],
+          scale: 0.75 + hash1(i * 29 + j) * 0.7,
+          color: [GOLD, CREAM, LIME][(i + j) % 3],
+        })
+      }
+    })
+    return list
   }, [quality])
 
-  // Scattered rocks: a rocky rim ring plus a few inland boulders kept clear
-  // of every zone centre so pads and the rover route stay clean.
   const rocks = useMemo(() => {
     const list = []
     const rimCount = quality === 'low' ? 20 : quality === 'medium' ? 30 : 40
@@ -774,7 +1049,6 @@ function Nature({ dark, quality }) {
         position: [Math.cos(a) * r, sc * 0.32, Math.sin(a) * r],
         rotation: [hash1(i + 90) * 3, hash1(i + 91) * 3, hash1(i + 92) * 3],
         scale: [sc, sc * (0.55 + hash1(i + 93) * 0.5), sc * (0.8 + hash1(i + 94) * 0.5)],
-        color: ROCK_TONES[i % ROCK_TONES.length],
       })
     }
     if (quality !== 'low') {
@@ -782,65 +1056,99 @@ function Nature({ dark, quality }) {
       for (let i = 0; i < 26 && list.length < rimCount + 14; i += 1) {
         const a = hash1(i * 31 + 15) * Math.PI * 2
         const r = 23 + hash1(i * 37 + 16) * 8.5
-        const x = Math.cos(a) * r
-        const z = Math.sin(a) * r
+        const x = Math.cos(a) * r; const z = Math.sin(a) * r
         if (centers.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 9.5)) continue
         const sc = 0.4 + hash1(i * 41 + 17) * 0.75
         list.push({
           position: [x, sc * 0.3, z],
           rotation: [hash1(i + 120) * 3, hash1(i + 121) * 3, 0],
           scale: [sc, sc * 0.62, sc * 0.9],
-          color: ROCK_TONES[(i + 2) % ROCK_TONES.length],
         })
       }
     }
     return list
   }, [quality])
+  const rockAo = useMemo(() => rocks.map((rock) => ({
+    position: [rock.position[0], 0.12, rock.position[2]],
+    rotation: [-Math.PI / 2, 0, 0],
+    scale: [rock.scale[0] * 1.7, rock.scale[0] * 1.7, 1],
+  })), [rocks])
+
+  const proceduralForest = (
+    <>
+      <InstancedMeshes items={forest.pineTrunks} castShadow={high}>
+        <primitive object={geo.pineTrunk} attach="geometry" />
+        <meshStandardMaterial map={barkTexture()} roughness={1} />
+      </InstancedMeshes>
+      {forest.boughLayers.map((layer, li) => (
+        <InstancedMeshes key={`bough-${li}`} items={layer} castShadow={high}>
+          <primitive object={geo.bough} attach="geometry" />
+          <meshStandardMaterial map={pineNeedleTexture()} alphaTest={0.45}
+            side={THREE.DoubleSide} roughness={0.95} />
+        </InstancedMeshes>
+      ))}
+      <InstancedMeshes items={forest.broadTrunks} castShadow={high}>
+        <primitive object={geo.broadTrunk} attach="geometry" />
+        <meshStandardMaterial map={barkTexture()} roughness={1} />
+      </InstancedMeshes>
+      <InstancedMeshes items={forest.branches} castShadow={high}>
+        <primitive object={geo.branch} attach="geometry" />
+        <meshStandardMaterial map={barkTexture()} roughness={1} />
+      </InstancedMeshes>
+      <InstancedMeshes items={forest.canopies} castShadow={high}>
+        <primitive object={geo.canopy} attach="geometry" />
+        <meshStandardMaterial map={leafTexture()} bumpMap={leafBumpTexture()}
+          bumpScale={0.6} roughness={0.95} />
+      </InstancedMeshes>
+    </>
+  )
 
   return (
     <group>
-      {pineProbe ? TREES.map(([x, z, scale], i) => (
-        <GlbSlot key={`pine-${i}`} name="pine-tree"
-          position={[x, 0, z]} rotation={[0, hash1(i * 3 + 1) * Math.PI * 2, 0]}
-          scale={scale}>
-          {null}
-        </GlbSlot>
-      )) : (
-        <>
-          <InstancedMeshes items={treeParts.trunks} castShadow={high}>
-            <cylinderGeometry args={[0.16, 0.26, 1.5, 7]} />
-            <meshStandardMaterial roughness={1} />
-          </InstancedMeshes>
-          <InstancedMeshes items={treeParts.tierLow} castShadow={high}>
-            <coneGeometry args={[1.3, 2.3, 9]} />
-            <meshStandardMaterial roughness={0.92} flatShading />
-          </InstancedMeshes>
-          <InstancedMeshes items={treeParts.tierMid} castShadow={high}>
-            <icosahedronGeometry args={[1.08, 0]} />
-            <meshStandardMaterial roughness={0.92} flatShading />
-          </InstancedMeshes>
-          <InstancedMeshes items={treeParts.tierTop} castShadow={high}>
-            <coneGeometry args={[0.95, 1.9, 8]} />
-            <meshStandardMaterial roughness={0.92} flatShading />
-          </InstancedMeshes>
-        </>
-      )}
+      {pineProbe ? (
+        <GlbErrorBoundary fallback={proceduralForest}>
+          <Suspense fallback={proceduralForest}>
+            <GlbInstancedTrees draco={pineProbe.draco} fallback={proceduralForest} />
+          </Suspense>
+        </GlbErrorBoundary>
+      ) : proceduralForest}
       <InstancedMeshes items={rocks} castShadow={high} receiveShadow={high}>
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial roughness={1} flatShading />
+        <primitive object={geo.rock} attach="geometry" />
+        <meshStandardMaterial vertexColors roughness={0.92} />
       </InstancedMeshes>
-      <InstancedMeshes items={groundCover.tufts}>
-        <coneGeometry args={[0.17, 0.55, 5]} />
-        <meshStandardMaterial roughness={1} flatShading />
+      {/* AO grounding decals under trees + rocks */}
+      <InstancedMeshes items={[...forest.ao, ...rockAo]} renderOrder={1}>
+        <primitive object={geo.aoDisc} attach="geometry" />
+        <meshBasicMaterial map={aoTexture()} transparent depthWrite={false}
+          polygonOffset polygonOffsetFactor={-4} polygonOffsetUnits={-8} />
       </InstancedMeshes>
-      <InstancedMeshes items={groundCover.flowers}>
+      <instancedMesh args={[undefined, undefined, Math.max(grass.length, 1)]}
+        ref={(mesh) => {
+          if (!mesh || mesh.userData.filled === grass) return
+          mesh.userData.filled = grass
+          const m = new THREE.Matrix4(); const q = new THREE.Quaternion()
+          const e = new THREE.Euler(); const c = new THREE.Color()
+          grass.forEach((item, i) => {
+            e.set(0, item.rotation[1], 0); q.setFromEuler(e)
+            m.compose(new THREE.Vector3(...item.position), q,
+              new THREE.Vector3(item.scale, item.scale, item.scale))
+            mesh.setMatrixAt(i, m)
+            mesh.setColorAt(i, c.set(item.color))
+          })
+          mesh.count = grass.length
+          mesh.instanceMatrix.needsUpdate = true
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+        }}
+        frustumCulled={false}>
+        <primitive object={geo.grassCard} attach="geometry" />
+        <primitive object={grassMaterial} attach="material" />
+      </instancedMesh>
+      <InstancedMeshes items={flowers}>
         <sphereGeometry args={[0.1, 8, 8]} />
         <meshStandardMaterial roughness={0.7} emissive="#FFFFFF" emissiveIntensity={dark ? 0.14 : 0.03} />
       </InstancedMeshes>
 
-      {/* Lanterns: instanced post/core/cap + fake-bloom glow sprite each.
-       * Only ONE real point light for the whole lantern field (high only);
-       * the rest of the scene budget is reactor + home + beacon = 4 total. */}
+      {/* Lanterns: warm amber #FFBA52 against cool emerald shadow. */}
       <InstancedMeshes items={lampParts.posts}>
         <cylinderGeometry args={[0.06, 0.09, 2.6, 6]} />
         <meshStandardMaterial roughness={0.55} metalness={0.45} />
@@ -855,11 +1163,11 @@ function Nature({ dark, quality }) {
       </InstancedMeshes>
       {quality !== 'low' && LAMPS.map(([x, z], i) => (
         <GlowSprite key={`lamp-glow-${i}`} position={[x, 2.75, z]}
-          color={i % 2 ? GOLD : LIME} scale={dark ? 2.5 : 1.7}
+          color="#FFBA52" scale={dark ? 2.5 : 1.7}
           opacity={dark ? 0.55 : 0.4} dark={dark} />
       ))}
       {high && (
-        <pointLight position={[0, 3.4, 7]} intensity={dark ? 34 : 7} distance={19} decay={2} color="#E9F7A8" />
+        <pointLight position={[0, 3.4, 7]} intensity={dark ? 34 : 7} distance={19} decay={2} color="#FFBA52" />
       )}
 
       {/* Floating satellite islets */}
@@ -868,30 +1176,30 @@ function Nature({ dark, quality }) {
           <group position={[x, y, z]} scale={s}>
             <mesh rotation={[-Math.PI / 2, 0, 0]}>
               <circleGeometry args={[3.4, 24]} />
-              <meshStandardMaterial color={dark ? '#1C4A38' : '#A9CFA9'} roughness={1} />
+              <meshStandardMaterial map={mossTexture()} roughness={1} />
             </mesh>
             <mesh position={[0, -2.4, 0]} rotation={[Math.PI, 0.4 * i, 0]}>
               <coneGeometry args={[3, 4.8, 14, 3]} />
               <meshStandardMaterial color="#3E4A42" roughness={1} flatShading />
             </mesh>
-            <mesh position={[0.6, 0.7, 0]}>
-              <cylinderGeometry args={[0.14, 0.2, 1.4, 7]} />
-              <meshStandardMaterial color="#5A4632" roughness={1} />
+            <mesh position={[0.6, 1.1, 0]}>
+              <primitive object={geo.pineTrunk} attach="geometry" />
+              <meshStandardMaterial map={barkTexture()} roughness={1} />
             </mesh>
-            <mesh position={[0.6, 2, 0]}>
-              <coneGeometry args={[1.15, 2.5, 9]} />
-              <meshStandardMaterial color={TREE_GREENS[i % TREE_GREENS.length]} roughness={0.92} flatShading />
-            </mesh>
-            <mesh position={[0.6, 3.15, 0]}>
-              <icosahedronGeometry args={[0.72, 0]} />
-              <meshStandardMaterial color={TREE_GREENS[(i + 2) % TREE_GREENS.length]} roughness={0.92} flatShading />
-            </mesh>
+            {[0, 1, 2, 3].map((layer) => (
+              <mesh key={layer} position={[0.6, 1.9 + layer * 0.52, 0]}
+                scale={[1.05 - layer * 0.22, 0.95, 1.05 - layer * 0.22]}>
+                <primitive object={geo.bough} attach="geometry" />
+                <meshStandardMaterial map={pineNeedleTexture()} alphaTest={0.45}
+                  side={THREE.DoubleSide} color={TREE_GREENS[(i + layer) % TREE_GREENS.length]} roughness={0.95} />
+              </mesh>
+            ))}
             <mesh position={[-1.2, 0.45, 0.6]}>
               <sphereGeometry args={[0.3, 12, 12]} />
-              <meshBasicMaterial color={LIME} toneMapped={false} />
+              <meshBasicMaterial color="#FFBA52" toneMapped={false} />
             </mesh>
             {quality !== 'low' && (
-              <GlowSprite position={[-1.2, 0.45, 0.6]} color={LIME} scale={2.2} opacity={0.5} dark={dark} />
+              <GlowSprite position={[-1.2, 0.45, 0.6]} color="#FFBA52" scale={2.2} opacity={0.5} dark={dark} />
             )}
           </group>
         </Float>
@@ -927,7 +1235,7 @@ function PathNodes({ dark, quality }) {
               emissiveIntensity={dark ? 2 : 0.65} roughness={0.35} />
           </mesh>
           {quality !== 'low' && (
-            <sprite ref={(el) => { sprites.current[i] = el }} scale={[2.1, 2.1, 1]} raycast={() => null}>
+            <sprite ref={(el) => { sprites.current[i] = el }} scale={[2.1, 2.1, 1]} raycast={() => null} renderOrder={3}>
               <spriteMaterial map={glowTexture()} color={i % 2 ? GOLD : LIME} transparent
                 opacity={dark ? 0.5 : 0.16} blending={THREE.AdditiveBlending}
                 depthWrite={false} toneMapped={false} />
@@ -947,6 +1255,7 @@ const WATERFALL_ANGLES = [-0.92, 1.12, -2.35]
 function Waterfalls({ dark, quality }) {
   const foam = useRef([])
   const mistSprites = useRef([])
+  const rising = useRef([])
   const materials = useMemo(() => ({
     body: makeWaterfallMaterial({ opacity: 0.85, additive: false }),
     core: makeWaterfallMaterial({ opacity: 0.55, additive: true }),
@@ -984,6 +1293,19 @@ function Waterfalls({ dark, quality }) {
       ring.scale.set(size, size, 1)
       ring.material.opacity = 0.16 + wave * 0.22
     })
+    rising.current.forEach((sprite, i) => {
+      if (!sprite) return
+      const a = falls[i % falls.length]
+      const cycle = (t * 0.09 + i * 0.37) % 1 // slow rise from the foam
+      sprite.position.set(
+        Math.sin(a) * 36.4 + Math.sin(t * 0.4 + i) * 0.7,
+        -8.4 + cycle * 6.5,
+        Math.cos(a) * 36.4 + Math.cos(t * 0.33 + i) * 0.7,
+      )
+      const size = 2.2 + cycle * 4.6
+      sprite.scale.set(size, size * 0.55, 1)
+      sprite.material.opacity = (dark ? 0.16 : 0.2) * Math.sin(cycle * Math.PI)
+    })
     mistSprites.current.forEach((sprite, i) => {
       const item = mist[i]
       if (!sprite || !item) return
@@ -997,10 +1319,10 @@ function Waterfalls({ dark, quality }) {
     <group>
       {falls.map((a, i) => (
         <group key={`fall-${i}`} position={[Math.sin(a) * 35.1, 0, Math.cos(a) * 35.1]} rotation={[0, a, 0]}>
-          <mesh position={[0, -4.75, 0]} material={materials.body}>
+          <mesh position={[0, -4.75, 0]} material={materials.body} renderOrder={1}>
             <planeGeometry args={[2.5, 9.6]} />
           </mesh>
-          <mesh position={[0, -4.75, 0.22]} material={materials.core}>
+          <mesh position={[0, -4.75, 0.22]} material={materials.core} renderOrder={1}>
             <planeGeometry args={[1.25, 9.6]} />
           </mesh>
           {/* Foam lip where the water leaves the rim */}
@@ -1009,7 +1331,7 @@ function Waterfalls({ dark, quality }) {
             <meshStandardMaterial color="#DFF5E4" emissive="#BFE8CF"
               emissiveIntensity={dark ? 0.35 : 0.08} roughness={0.6} transparent opacity={0.92} />
           </mesh>
-          <mesh ref={(el) => { foam.current[i] = el }}
+          <mesh ref={(el) => { foam.current[i] = el }} renderOrder={1}
             position={[0, -8.82, 1.3]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[1.25, 2.45, 32]} />
             <meshBasicMaterial color="#DFF5E4" transparent opacity={0.3}
@@ -1017,8 +1339,15 @@ function Waterfalls({ dark, quality }) {
           </mesh>
         </group>
       ))}
+      {quality !== 'low' && falls.flatMap((a, fi) => [0, 1].map((k) => (
+        <sprite key={`rising-${fi}-${k}`} ref={(el) => { rising.current[fi * 2 + k] = el }}
+          renderOrder={2} raycast={() => null}>
+          <spriteMaterial map={glowTexture()} color={dark ? '#BFE8CF' : '#FFFFFF'}
+            transparent opacity={0.12} depthWrite={false} toneMapped={false} />
+        </sprite>
+      )))}
       {mist.map((item, i) => (
-        <sprite key={`mist-${i}`} ref={(el) => { mistSprites.current[i] = el }}
+        <sprite key={`mist-${i}`} ref={(el) => { mistSprites.current[i] = el }} renderOrder={2}
           position={item.base} scale={[item.scale, item.scale * 0.42, 1]} raycast={() => null}>
           <spriteMaterial map={glowTexture()} color={dark ? '#BFE8CF' : '#FFFFFF'}
             transparent opacity={dark ? 0.1 : 0.15} depthWrite={false} toneMapped={false} />
@@ -1058,6 +1387,52 @@ function sculpt(geometry, { amp = 0, freq = 8, seed = 1, shade }) {
   pos.needsUpdate = true
   geometry.computeVertexNormals()
   return geometry
+}
+
+
+/* Glowing emerald stream: pond under the north bridge, channel running
+ * to the north-west waterfall lip so the fall has a visible source.
+ * Scrolling-stripe shader, one draw call per strip. */
+function Stream({ dark }) {
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uDark: { value: dark ? 1 : 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime; uniform float uDark;
+      void main(){
+        float flow = sin((vUv.x * 26.0) - uTime * 2.6 + sin(vUv.y * 9.0) * 1.4) * 0.5 + 0.5;
+        float edge = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
+        vec3 deep = mix(vec3(0.36,0.72,0.58), vec3(0.03,0.30,0.22), uDark);
+        vec3 lite = mix(vec3(0.85,1.0,0.92), vec3(0.45,0.95,0.72), uDark);
+        vec3 col = mix(deep, lite, flow * 0.55);
+        gl_FragColor = vec4(col * (0.85 + flow * 0.5), edge * 0.88);
+      }`,
+  }), [])
+  useEffect(() => { material.uniforms.uDark.value = dark ? 1 : 0 }, [material, dark])
+  useEffect(() => () => material.dispose(), [material])
+  useFrame(({ clock }) => { material.uniforms.uTime.value = clock.elapsedTime })
+  // Channel from pond (-6,-25) to the -2.35rad fall lip (-24.6,-24.7).
+  const channelAngle = Math.atan2(-24.7 - -25, -24.6 - -6)
+  return (
+    <group>
+      <mesh position={[0, 0.12, -25]} rotation={[-Math.PI / 2, 0, 0]}
+        material={material} renderOrder={1}>
+        <planeGeometry args={[19, 3.1]} />
+      </mesh>
+      <mesh position={[-15.3, 0.12, -24.85]} rotation={[-Math.PI / 2, 0, -channelAngle]}
+        material={material} renderOrder={1}>
+        <planeGeometry args={[19, 2.2]} />
+      </mesh>
+      <mesh position={[0, 0.11, -25]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+        <circleGeometry args={[4.6, 28]} />
+        <meshStandardMaterial color={dark ? '#0E4A38' : '#7FC8A8'} roughness={0.25}
+          metalness={0.1} emissive={dark ? '#0A3D2C' : '#000000'} emissiveIntensity={0.7}
+          transparent opacity={0.92}
+          polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
+      </mesh>
+    </group>
+  )
 }
 
 function Island({ dark, quality }) {
@@ -1119,10 +1494,13 @@ function Island({ dark, quality }) {
           sea disc, gold rim, paths, pads, nature and waterfalls stay. */}
       <GlbSlot name="island-base">
         <mesh geometry={geo.top} position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <meshStandardMaterial color={dark ? '#1E5238' : '#8FC48F'} roughness={1} vertexColors />
+          <meshStandardMaterial map={mossTexture()} bumpMap={mossBumpTexture()} bumpScale={0.5}
+            color={dark ? '#7FA88C' : '#C4E4C0'} roughness={1} vertexColors />
         </mesh>
-        <mesh geometry={geo.rim} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <meshStandardMaterial color={dark ? '#1E5238' : '#86BC86'} roughness={1} vertexColors flatShading />
+        <mesh geometry={geo.rim} position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <meshStandardMaterial map={mossTexture()} color={dark ? '#6E9A7C' : '#B4D8B0'}
+            roughness={1} vertexColors
+            polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
         </mesh>
         <mesh geometry={geo.soil} position={[0, -1.25, 0]}>
           <meshStandardMaterial color={dark ? '#41503F' : '#6E7F68'} roughness={1} vertexColors flatShading />
@@ -1152,6 +1530,7 @@ function Island({ dark, quality }) {
       <ZonePad center={ZONE_CENTERS.team} radius={9} scaleX={1.1} dark={dark} />
       <ZonePad center={ZONE_CENTERS.blog} radius={6.2} dark={dark} accent={GOLD} />
       <ZonePad center={ZONE_CENTERS.contact} radius={6.2} dark={dark} />
+      <Stream dark={dark} />
       <Nature dark={dark} quality={quality} />
       <Waterfalls dark={dark} quality={quality} />
     </group>
@@ -1426,26 +1805,131 @@ function useMonitorTexture(item, lang) {
   return made.texture
 }
 
+const monitorKeyOf = (item) => item.slug || item._id || item.id || t(item.title, 'en')
+const isProtectedMonitor = (item) => item.slug === 'sojib-auto-gps'
+  || /sojib/i.test(`${item.slug || ''} ${t(item.title, 'en')} ${item.liveUrl || item.live || ''}`)
+
+// Project the 4 screen corners to a CSS matrix3d homography so the single
+// live iframe panel (EarthHome) sits exactly inside this monitor's bezel,
+// perspective included. Returns null when behind / facing away.
+function screenHomography(corners, width, height) {
+  const [tl, tr, br, bl] = corners
+  // Solve H (3x3, h33=1) mapping (0,0)(w,0)(w,h)(0,h) -> corners.
+  const src = [[0, 0], [width, 0], [width, height], [0, height]]
+  const dst = [tl, tr, br, bl]
+  const A = []; const b = []
+  for (let i = 0; i < 4; i += 1) {
+    const [x, y] = src[i]; const [u, v] = dst[i]
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u)
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v)
+  }
+  for (let col = 0; col < 8; col += 1) { // Gaussian elimination
+    let piv = col
+    for (let r = col + 1; r < 8; r += 1) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r
+    if (Math.abs(A[piv][col]) < 1e-9) return null
+    ;[A[col], A[piv]] = [A[piv], A[col]]; [b[col], b[piv]] = [b[piv], b[col]]
+    for (let r = 0; r < 8; r += 1) {
+      if (r === col) continue
+      const f = A[r][col] / A[col][col]
+      for (let c = col; c < 8; c += 1) A[r][c] -= f * A[col][c]
+      b[r] -= f * b[col]
+    }
+  }
+  const h = b.map((v, i) => v / A[i][i])
+  return `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,1)`
+}
+
+let lastScanlineWrite = -1
 function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, onSelect, onZoneClick }) {
   const texture = useMonitorTexture(item, lang)
   const [hovered, setHovered] = useState(false)
   const ring = useRef(null)
-  useFrame(({ clock }) => {
-    // Shared scanline texture: every monitor writing the same offset is a
-    // no-op after the first, and the screens read as live displays.
-    scanlineTexture().offset.y = -((clock.elapsedTime * 0.22) % 1)
-    if (ring.current) {
-      const s = 1 + Math.sin(clock.elapsedTime * 2.6) * 0.06
-      ring.current.scale.set(s, s, 1)
+  const groupRef = useRef(null)
+  const scanMat = useRef(null)
+  const key = monitorKeyOf(item)
+  const live = item.liveUrl || item.live
+  const isLive = useGameStore((state) => state.liveMonitor?.key === key)
+  const scratch = useMemo(() => ({
+    v: new THREE.Vector3(), normal: new THREE.Vector3(), toCam: new THREE.Vector3(),
+  }), [])
+
+  const activate = useCallback(() => {
+    // Sojib (protected) and link-less monitors keep the modal/WhatsApp path.
+    if (!live || isProtectedMonitor(item)) { onSelect?.(item); return }
+    const store = useGameStore.getState()
+    const aspect = window.innerWidth / Math.max(window.innerHeight, 1)
+    const dist = aspect < 0.8 ? 11.5 : aspect < 1.25 ? 9 : 7.4
+    const nx = Math.sin(rotationY); const nz = Math.cos(rotationY)
+    const center = [position[0] + nx * 0.21, 2.75, position[2] + nz * 0.21]
+    store.setLiveMonitor({
+      key, url: live, item, phase: 'flying',
+      title: t(item.title, lang) || t(item.title, 'en'),
+    })
+    store.requestFly('projects', null, {
+      pos: [center[0] + nx * dist, center[1] + 0.35, center[2] + nz * dist],
+      target: center,
+    })
+  }, [item, key, live, lang, onSelect, position, rotationY])
+
+  // Drawer "Preview" requests this monitor by key.
+  const liveRequest = useGameStore((state) => state.liveRequest)
+  const handledNonce = useRef(0)
+  useEffect(() => {
+    if (liveRequest && liveRequest.key === key && liveRequest.nonce !== handledNonce.current) {
+      handledNonce.current = liveRequest.nonce
+      activate()
     }
+  }, [liveRequest, key, activate])
+
+  useFrame(({ clock, camera, gl }) => {
+    // One shared scanline offset write per frame across all monitors.
+    if (clock.elapsedTime !== lastScanlineWrite) {
+      lastScanlineWrite = clock.elapsedTime
+      scanlineTexture().offset.y = -((clock.elapsedTime * 0.22) % 1)
+    }
+    if (ring.current) {
+      const sc = 1 + Math.sin(clock.elapsedTime * 2.6) * 0.06
+      ring.current.scale.set(sc, sc, 1)
+    }
+    const group = groupRef.current
+    if (!group) return
+    group.getWorldPosition(scratch.v)
+    const dist = camera.position.distanceTo(scratch.v)
+    if (scanMat.current) { // moire guard: fade scanlines out past ~22 units
+      const fade = clamp((30 - dist) / 8, 0, 1)
+      scanMat.current.opacity = (dark ? 0.07 : 0.04) * fade * (isLive ? 0 : 1)
+    }
+    if (!isLive) return
+    const panel = document.getElementById('live-monitor-panel')
+    if (!panel) return
+    scratch.normal.set(Math.sin(rotationY), 0, Math.cos(rotationY))
+    scratch.toCam.copy(camera.position).sub(scratch.v).normalize()
+    const facing = scratch.normal.dot(scratch.toCam)
+    if (facing < 0.18 || dist > 30) { panel.style.visibility = 'hidden'; return }
+    const rect = gl.domElement.getBoundingClientRect()
+    const corners = [[-1.525, 3.97], [1.525, 3.97], [1.525, 1.53], [-1.525, 1.53]]
+      .map(([lx, ly]) => {
+        scratch.v.set(lx, ly, 0.21).applyMatrix4(group.matrixWorld).project(camera)
+        return [
+          rect.left + ((scratch.v.x + 1) / 2) * rect.width,
+          rect.top + ((1 - scratch.v.y) / 2) * rect.height,
+          scratch.v.z,
+        ]
+      })
+    if (corners.some((c) => c[2] > 1 || c[2] < -1)) { panel.style.visibility = 'hidden'; return }
+    const transform = screenHomography(corners, 960, 768)
+    if (!transform) { panel.style.visibility = 'hidden'; return }
+    panel.style.visibility = 'visible'
+    panel.style.transform = transform
   })
   const scale = hovered ? 1.06 : 1
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group ref={groupRef} position={position} rotation={[0, rotationY, 0]}>
       {matched && (
-        <mesh ref={ring} position={[0, 0.09, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh ref={ring} position={[0, 0.32, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[1.75, 2.02, 40]} />
-          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.9 : 0.7} transparent opacity={0.95} />
+          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.9 : 0.7} transparent opacity={0.95}
+            polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
         </mesh>
       )}
       {/* monitor-pedestal.glb replaces pedestal + neck; screen stays. */}
@@ -1463,16 +1947,13 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
         scale={scale}
         userData={{ interactive: true }}
         onClick={(e) => {
-          // In earth mode a drag that ends on a monitor is a camera
-          // move, not a selection (e.delta = px travelled since down).
           if (useGameStore.getState().earthMode && e.delta > 6) return
-          e.stopPropagation(); onSelect?.(item)
+          e.stopPropagation(); activate()
         }}
         onDoubleClick={(e) => {
           if (!useGameStore.getState().earthMode) return
           e.stopPropagation()
-          useGameStore.getState().requestFly('projects', e.point.toArray())
-          onZoneClick?.('projects')
+          activate()
         }}
         onPointerOver={(e) => { e.stopPropagation(); setHovered(true); setPointer(true) }}
         onPointerOut={() => { setHovered(false); setPointer(false) }}
@@ -1486,13 +1967,16 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
             metalness={0.3}
           />
         </RoundedBox>
-        <mesh position={[0, 0, 0.1]}>
+        {/* Screen / scanline gaps widened (bezel front z=0.08) vs z-fight */}
+        <mesh position={[0, 0, 0.14]}>
           <planeGeometry args={[3.05, 2.44]} />
-          <meshBasicMaterial map={texture} toneMapped={false} transparent opacity={dimmed ? 0.42 : 1} />
+          <meshBasicMaterial map={texture} toneMapped={false} transparent
+            opacity={isLive ? 0 : dimmed ? 0.42 : 1} />
         </mesh>
-        <mesh position={[0, 0, 0.115]}>
+        <mesh position={[0, 0, 0.2]} renderOrder={4}>
           <planeGeometry args={[3.05, 2.44]} />
-          <meshBasicMaterial map={scanlineTexture()} transparent opacity={dark ? 0.16 : 0.08}
+          <meshBasicMaterial ref={scanMat} map={scanlineTexture()} transparent
+            opacity={dark ? 0.07 : 0.04}
             blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh position={[0, -1.48, 0.02]}>
@@ -1600,7 +2084,7 @@ function ServiceBay({ group, lang, dark, quality, position }) {
         accent={group.accent}
         width={3.8} height={3.5} position={[0, 3.05, -0.48]}
       />
-      <mesh position={[0, 0.09, 0.9]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.32, 0.9]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[1.7, 1.92, 36]} />
         <meshStandardMaterial color={group.accent} emissive={group.accent} emissiveIntensity={dark ? 1.2 : 0.35} transparent opacity={0.9} />
       </mesh>
@@ -2311,7 +2795,7 @@ function SkyDome({ dark }) {
   }, [dark])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
-    <mesh geometry={geometry} frustumCulled={false} renderOrder={-1}>
+    <mesh geometry={geometry} frustumCulled={false} renderOrder={-10}>
       <meshBasicMaterial vertexColors side={THREE.BackSide} fog={false}
         depthWrite={false} toneMapped={false} />
     </mesh>
@@ -2398,6 +2882,8 @@ function EarthCamera({ onUserInteract }) {
   const cancelFlight = useCallback((notify = true) => {
     if (!flight.current) return
     flight.current = null
+    const store = useGameStore.getState()
+    if (store.liveMonitor?.phase === 'flying') store.clearLiveMonitor()
     const controls = controlsRef.current
     if (controls) controls.enabled = true
     if (notify) notifyInteract()
@@ -2418,6 +2904,11 @@ function EarthCamera({ onUserInteract }) {
     controls.maxDistance = 90
     controls.minPolarAngle = 0.15
     controls.maxPolarAngle = 1.42 // ~81deg: never under the island
+    // Library boundary clamp (no per-frame setLookAt fighting damping).
+    controls.setBoundary(new THREE.Box3(
+      new THREE.Vector3(-TARGET_BOX.x, TARGET_BOX.yMin, -TARGET_BOX.z),
+      new THREE.Vector3(TARGET_BOX.x, TARGET_BOX.yMax, TARGET_BOX.z),
+    ))
     controls.dollyToCursor = true
     controls.infinityDolly = false
     controls.truckSpeed = 2.2
@@ -2473,7 +2964,7 @@ function EarthCamera({ onUserInteract }) {
       const controls = controlsRef.current
       if (!controls || !request || request.nonce === lastNonce.current) return
       lastNonce.current = request.nonce
-      const view = ZONE_VIEWS[request.zone] || ZONE_VIEWS.home
+      const view = request.view || ZONE_VIEWS[request.zone] || ZONE_VIEWS.home
       const toTarget = new THREE.Vector3(...view.target)
       const toPos = new THREE.Vector3(...view.pos)
       if (request.point) {
@@ -2542,24 +3033,16 @@ function EarthCamera({ onUserInteract }) {
       if (active.t >= 1) {
         flight.current = null
         controls.enabled = true
+        // Camera settled on a monitor: now (and only now) mount its iframe.
+        const store = useGameStore.getState()
+        if (store.liveMonitor?.phase === 'flying') {
+          store.setLiveMonitor({ ...store.liveMonitor, phase: 'live' })
+        }
       }
       return
     }
-    // Clamp the pan target to the island, shifting camera + target
-    // together so the viewing offset (distance/tilt) is preserved.
-    controls.getTarget(scratch.target)
-    const cx = clamp(scratch.target.x, -TARGET_BOX.x, TARGET_BOX.x)
-    const cy = clamp(scratch.target.y, TARGET_BOX.yMin, TARGET_BOX.yMax)
-    const cz = clamp(scratch.target.z, -TARGET_BOX.z, TARGET_BOX.z)
-    if (cx !== scratch.target.x || cy !== scratch.target.y || cz !== scratch.target.z) {
-      controls.getPosition(scratch.pos)
-      controls.setLookAt(
-        scratch.pos.x + (cx - scratch.target.x),
-        scratch.pos.y + (cy - scratch.target.y),
-        scratch.pos.z + (cz - scratch.target.z),
-        cx, cy, cz, false,
-      )
-    }
+    // Target clamping is the controls' own setBoundary (configured above);
+    // no per-frame setLookAt here — that fought damping and jittered.
   })
 
   // domElement pinned to the canvas: HUD pills/drawer (siblings of the
@@ -2623,14 +3106,14 @@ function ZoneHitPlanes({ onZoneClick }) {
 }
 
 /* Cinematic post: HDR Bloom (emissive/plasma/foam highlights only,
- * luminanceThreshold 1) + ACES ToneMapping + Vignette. The composer
+ * luminanceThreshold 1.28, multisampling 0 — MSAA in the composer blinked on some Windows/Intel drivers) + ACES ToneMapping + Vignette. The composer
  * switches the renderer to NoToneMapping while mounted, so ACES runs
  * exactly once — here as an effect, in RendererTuning when off. */
 function CinematicEffects({ quality, enabled }) {
   if (!enabled) return null
   return (
-    <EffectComposer multisampling={quality === 'high' ? 4 : 0} enableNormalPass={false}>
-      <Bloom mipmapBlur intensity={0.65} luminanceThreshold={1}
+    <EffectComposer multisampling={0} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={0.5} luminanceThreshold={1.28}
         luminanceSmoothing={0.2} radius={0.75} />
       {/* mode 6 = ToneMappingMode.ACES_FILMIC (default is AGX) */}
       <ToneMapping mode={6} />
@@ -2680,7 +3163,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       <RendererTuning dark={dark} quality={quality} effectsEnabled={effectsEnabled} />
       <StudioEnvironment dark={dark} />
       <FpsGovernor onFps={onFps} />
-      <hemisphereLight args={[dark ? '#9FD8B4' : '#EFFFF2', dark ? '#0B241C' : '#7FAE86', dark ? 0.6 : 0.95]} />
+      <hemisphereLight args={[dark ? '#9FD8B4' : '#EFFFF2', dark ? '#0D2C20' : '#7FAE86', dark ? 0.6 : 0.95]} />
       <ambientLight intensity={dark ? 0.16 : 0.34} />
       {/* Key light — the only shadow caster, high quality only, small map,
        * tight frustum; casters are the big forms (trees instanced, towers,
@@ -2690,15 +3173,15 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         intensity={dark ? 1.65 : 2.6}
         color={dark ? '#FFE9BE' : '#FFF6E0'}
         castShadow={quality === 'high'}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-40}
-        shadow-camera-right={40}
-        shadow-camera-top={40}
-        shadow-camera-bottom={-40}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-36}
+        shadow-camera-right={36}
+        shadow-camera-top={36}
+        shadow-camera-bottom={-36}
         shadow-camera-near={6}
         shadow-camera-far={95}
-        shadow-bias={-0.00035}
-        shadow-normalBias={0.55}
+        shadow-bias={-0.0002}
+        shadow-normalBias={0.1}
       />
       {/* Rim/back light from the north-west so silhouettes separate from
        * the fog; no shadows, dropped entirely on low. */}
@@ -2711,6 +3194,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       )}
       {/* Floating particles: fine lime motes + slower gold dust */}
       <Sparkles
+        renderOrder={4}
         count={sparkleCount}
         scale={[76, 20, 76]}
         position={[0, 8, 0]}
@@ -2721,6 +3205,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       />
       {goldCount > 0 && (
         <Sparkles
+          renderOrder={4}
           count={goldCount}
           scale={[62, 14, 62]}
           position={[0, 5.5, 0]}
@@ -2752,7 +3237,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       {/* Medium has no shadow map, so a cheap 256px contact-shadow pass
        * grounds the rover/buildings; high uses real shadows, low neither. */}
       {quality === 'medium' && (
-        <ContactShadows position={[0, 0.06, 0]} scale={78} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
+        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.2, 0]} scale={78} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
       )}
     </>
   )
@@ -2806,9 +3291,39 @@ export default function World3D({
   }, [dprCap])
   // Adaptive DPR: step down 0.25 after two slow 2s windows, step back up
   // only after three fast ones, never above the quality cap or below 1.
+  const lastInteract = useRef(0)
+  const wrapRef = useRef(null)
+  useEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap) return undefined
+    let dragging = false
+    const mark = () => { lastInteract.current = performance.now() }
+    const down = () => { dragging = true; mark() }
+    const move = () => { if (dragging) mark() }
+    const up = () => { dragging = false; mark() }
+    wrap.addEventListener('pointerdown', down)
+    wrap.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    wrap.addEventListener('wheel', mark, { passive: true })
+    const unsub = useGameStore.subscribe((state, prev) => {
+      if (state.flyRequest && state.flyRequest !== prev.flyRequest) {
+        lastInteract.current = performance.now() + 2600 // whole flight + settle
+      }
+    })
+    return () => {
+      wrap.removeEventListener('pointerdown', down)
+      wrap.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      wrap.removeEventListener('wheel', mark)
+      unsub()
+    }
+  }, [])
   const handleFps = useCallback((fps) => {
     const state = fpsState.current
     const now = performance.now()
+    // Never resize the WebGL buffer mid-drag/flight (visible blink):
+    // DPR steps only after 2.5s of camera idle.
+    if (now - lastInteract.current < 2500) return
     if (now - state.lastChange < 4000) return
     if (fps < 45) { state.low += 1; state.high = 0 } else if (fps > 58) { state.high += 1; state.low = 0 } else { state.low = 0; state.high = 0 }
     if (state.low >= 2 && dprRef.current > 1) {
@@ -2824,6 +3339,7 @@ export default function World3D({
     }
   }, [dprCap])
   return (
+    <div ref={wrapRef} style={{ width: '100%', height: '100%' }}>
     <Canvas
       dpr={dpr}
       gl={{
@@ -2832,7 +3348,7 @@ export default function World3D({
         toneMapping: THREE.ACESFilmicToneMapping,
         outputColorSpace: THREE.SRGBColorSpace,
       }}
-      camera={{ position: ZONE_VIEWS.home.pos, fov: 45, near: 0.1, far: 260 }}
+      camera={{ position: ZONE_VIEWS.home.pos, fov: 45, near: 0.7, far: 240 }}
       shadows={quality === 'high' ? 'soft' : false}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping
@@ -2864,5 +3380,6 @@ export default function World3D({
         />
       </Suspense>
     </Canvas>
+    </div>
   )
 }
