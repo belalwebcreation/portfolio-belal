@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight, ArrowUpRight, Box, Briefcase, ChevronDown, ChevronUp, CodeXml,
+  ArrowRight, ArrowUpRight, Briefcase, CodeXml,
   Download, Eye, Gamepad2, Gauge, House, Keyboard, Layers, Mail, MapPin,
-  MessageCircle, Moon, Newspaper, Quote, Route, Sun, Users, Volume2, VolumeX,
+  MessageCircle, Newspaper, Quote, Route, Users, Volume2, VolumeX,
   Wrench, X,
 } from 'lucide-react'
-import World3D from './World3D'
+// Real 3D world loads only when Play Mode is clicked (keeps three.js out of
+// the initial home bundle; the default hero is the 2.5D diorama).
+const PlayWorld = lazy(() => import('./PlayWorld'))
 import { useGameStore } from './store'
 import '../styles/game-world.css'
 
@@ -73,24 +75,6 @@ const isMobileLike = () => {
   const coarse = typeof window.matchMedia === 'function'
     && window.matchMedia('(pointer: coarse)').matches
   return window.innerWidth < 760 || (coarse && window.innerWidth < 1024)
-}
-
-// Returns '' when 3D is fine, otherwise the reason lite mode should start on.
-function detectLiteReason() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return ''
-  try {
-    const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
-    if (!gl) return 'webgl'
-    const lose = gl.getExtension('WEBGL_lose_context')
-    if (lose) lose.loseContext()
-  } catch {
-    return 'webgl'
-  }
-  if (typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'motion'
-  if (isLowEndDevice()) return 'low'
-  return ''
 }
 
 const initials = (name) => String(name || 'C').trim().split(/\s+/)
@@ -174,8 +158,6 @@ function Joystick({ lang }) {
 export default function GameHome({
   lang = 'bn',
   dark = false,
-  setDark,
-  setLang,
   projects = [],
   demos = [],
   services = [],
@@ -205,13 +187,11 @@ export default function GameHome({
 
   const [ownerFilter, setOwnerFilter] = useState('all') // all | belal | coworker
   const [categoryFilter, setCategoryFilter] = useState('all') // category en key
-  const [panelOpen, setPanelOpen] = useState(true)
-  const [liteReason] = useState(detectLiteReason)
+  const [panelOpen, setPanelOpen] = useState(false) // drawer closed on first load
   const [manualLite, setManualLite] = useState(false)
-  const [force3D, setForce3D] = useState(false)
 
   const bn = lang === 'bn'
-  const lite = manualLite || (Boolean(liteReason) && !force3D)
+  const lite = manualLite // 2.5D hero is the default for everyone; lite only calms animation
   const activeZone = ZONES.some((item) => item.id === zone) ? zone : 'home'
 
   const whatsappLink = siteInfo?.whatsappLink
@@ -261,6 +241,29 @@ export default function GameHome({
     () => (demos || []).filter((demo) => demo?.liveUrl || demo?.live),
     [demos],
   )
+
+  // 2.5D monitor hotspots from real data: Royal Bangla (news portal),
+  // Rajshahi Bazar and Swad Ghor demos; fall back to first live items.
+  const hotspots = useMemo(() => {
+    const all = [...(projects || []), ...(demos || [])]
+    const find = (needle) => all.find((item) => {
+      const hay = `${item?.slug || ''} ${t(item?.title, 'en')} ${item?.liveUrl || item?.live || ''}`.toLowerCase()
+      return hay.includes(needle)
+    })
+    const picked = [find('royal'), find('rajshahi'), find('swad')].filter(Boolean)
+    const rest = all.filter((item) => (item?.liveUrl || item?.live) && !picked.includes(item) && item?.slug !== 'sojib-auto-gps')
+    return [...picked, ...rest].slice(0, 3)
+  }, [projects, demos])
+
+  const heroRef = useRef(null)
+  const onHeroPointer = (event) => {
+    if (lite || !heroRef.current) return
+    const rect = heroRef.current.getBoundingClientRect()
+    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2
+    const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2
+    heroRef.current.style.setProperty('--gw-px', x.toFixed(3))
+    heroRef.current.style.setProperty('--gw-py', y.toFixed(3))
+  }
 
   const serviceGroups = useMemo(() => {
     const groups = [
@@ -872,100 +875,39 @@ export default function GameHome({
 
   /* --------------------------------------------------------------- controls */
 
-  const renderControls = () => (
-    <div className="gw-controls">
-      <div className="gw-segmented" role="group" aria-label={bn ? 'ভাষা' : 'Language'}>
-        <button
-          type="button"
-          className={lang === 'en' ? 'gw-segmented-active' : ''}
-          aria-pressed={lang === 'en'}
-          aria-label="English"
-          onClick={() => { beep(sound, 740); if (setLang) setLang('en') }}
-        >
-          EN
-        </button>
-        <button
-          type="button"
-          className={lang === 'bn' ? 'gw-segmented-active' : ''}
-          aria-pressed={lang === 'bn'}
-          aria-label="বাংলা"
-          onClick={() => { beep(sound, 740); if (setLang) setLang('bn') }}
-        >
-          বাংলা
-        </button>
-      </div>
+  // Small bottom-left settings chip (sound / quality / lite). Language and
+  // theme live only in the single top navbar (App.jsx) — never duplicated.
+  const renderSettings = () => (
+    <div className="gw-settings" role="group" aria-label={bn ? 'হিরো সেটিংস' : 'Hero settings'}>
       <button
         type="button"
-        className="gw-icon-button"
-        aria-pressed={dark}
-        aria-label={dark
-          ? (bn ? 'দিনের মোড' : 'Switch to day mode')
-          : (bn ? 'রাতের মোড' : 'Switch to night mode')}
-        title={dark ? (bn ? 'দিন' : 'Day') : (bn ? 'রাত' : 'Night')}
-        onClick={() => { beep(sound, 740); if (setDark) setDark(!dark) }}
+        className="gw-icon-button gw-icon-button--small"
+        aria-pressed={sound}
+        aria-label={sound ? (bn ? 'শব্দ বন্ধ করুন' : 'Turn sound off') : (bn ? 'শব্দ চালু করুন' : 'Turn sound on')}
+        title={bn ? 'শব্দ' : 'Sound'}
+        onClick={() => { const next = !sound; setSound(next); beep(next, 880) }}
       >
-        {dark ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+        {sound ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
       </button>
-      {!lite && (
-        <>
-          <button
-            type="button"
-            className="gw-icon-button"
-            aria-pressed={sound}
-            aria-label={sound
-              ? (bn ? 'শব্দ বন্ধ করুন' : 'Turn sound off')
-              : (bn ? 'শব্দ চালু করুন' : 'Turn sound on')}
-            title={bn ? 'শব্দ' : 'Sound'}
-            onClick={() => {
-              const next = !sound
-              setSound(next)
-              beep(next, 880)
-            }}
-          >
-            {sound
-              ? <Volume2 size={17} aria-hidden="true" />
-              : <VolumeX size={17} aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className="gw-pill-button"
-            aria-label={bn
-              ? `গ্রাফিক্স কোয়ালিটি: ${quality === 'low' ? 'লো' : quality === 'medium' ? 'মিডিয়াম' : 'হাই'} — বদলাতে চাপুন`
-              : `Graphics quality: ${quality === 'low' ? 'Low' : quality === 'medium' ? 'Medium' : 'High'} — tap to switch`}
-            title={bn ? 'কোয়ালিটি' : 'Quality'}
-            onClick={() => {
-              beep(sound, 740)
-              setQuality(quality === 'high' ? 'medium' : quality === 'medium' ? 'low' : 'high')
-            }}
-          >
-            <Gauge size={15} aria-hidden="true" />
-            {quality === 'low'
-              ? (bn ? 'লো' : 'Low')
-              : quality === 'medium'
-                ? (bn ? 'মিডিয়াম' : 'Med')
-                : (bn ? 'হাই' : 'High')}
-          </button>
-        </>
-      )}
-      {lite ? (
-        <button
-          type="button"
-          className="gw-pill-button"
-          aria-label={bn ? '3D মোড চালু করুন' : 'Switch to 3D mode'}
-          onClick={() => { setManualLite(false); setForce3D(true) }}
-        >
-          <Box size={15} aria-hidden="true" />3D
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="gw-pill-button"
-          aria-label={bn ? 'লাইট মোড চালু করুন' : 'Switch to lite mode'}
-          onClick={() => { beep(sound, 440); setManualLite(true); setForce3D(false) }}
-        >
-          <Layers size={15} aria-hidden="true" />{bn ? 'লাইট' : 'Lite'}
-        </button>
-      )}
+      <button
+        type="button"
+        className="gw-pill-button"
+        aria-label={bn ? `গ্রাফিক্স কোয়ালিটি: ${quality} — বদলাতে চাপুন` : `Graphics quality: ${quality} — tap to switch`}
+        title={bn ? 'Play Mode কোয়ালিটি' : 'Play Mode quality'}
+        onClick={() => { beep(sound, 740); setQuality(quality === 'high' ? 'medium' : quality === 'medium' ? 'low' : 'high') }}
+      >
+        <Gauge size={14} aria-hidden="true" />
+        {quality === 'low' ? (bn ? 'লো' : 'Low') : quality === 'medium' ? (bn ? 'মিডিয়াম' : 'Med') : (bn ? 'হাই' : 'High')}
+      </button>
+      <button
+        type="button"
+        className="gw-pill-button"
+        aria-pressed={lite}
+        aria-label={lite ? (bn ? 'অ্যানিমেশন চালু করুন' : 'Turn animation on') : (bn ? 'লাইট মোড চালু করুন' : 'Switch to lite mode')}
+        onClick={() => { beep(sound, 440); setManualLite(!lite) }}
+      >
+        <Layers size={14} aria-hidden="true" />{bn ? 'লাইট' : 'Lite'}
+      </button>
     </div>
   )
 
@@ -987,112 +929,84 @@ export default function GameHome({
     </div>
   )
 
-  /* -------------------------------------------------------------- lite mode */
+  /* ------------------------------------------------- 2.5D hero + Play 3D */
 
-  if (lite) {
-    const reasonNote = liteReason === 'webgl'
-      ? (bn
-        ? 'এই ব্রাউজারে WebGL পাওয়া যায়নি, তাই লাইট মোড দেখানো হচ্ছে।'
-        : 'WebGL is not available in this browser, so lite mode is showing.')
-      : liteReason === 'motion'
-        ? (bn
-          ? 'আপনার ডিভাইসে reduced motion চালু আছে, তাই শান্ত লাইট মোড দেখানো হচ্ছে।'
-          : 'Reduced motion is on for this device, so a calmer lite mode is showing.')
-        : liteReason === 'low'
-          ? (bn
-            ? 'দ্রুত লোডের জন্য এই ডিভাইসে লাইট মোড দেখানো হচ্ছে।'
-            : 'Lite mode is showing for a faster load on this device.')
-          : (bn ? 'লাইট মোড চালু আছে।' : 'Lite mode is on.')
-    return (
-      <section
-        className={`gw-root gw-root--lite${dark ? ' gw-root--dark' : ''}`}
-        aria-label={bn ? 'BelalWebCreation পরিচিতি' : 'BelalWebCreation introduction'}
-      >
-        {renderControls()}
-        <div className="gw-lite-card">
-          <p className="gw-eyebrow">
-            <span aria-hidden="true" />
-            {bn ? 'Belal Hossain · BelalWebCreation-এর প্রতিষ্ঠাতা' : 'Belal Hossain · Founder, BelalWebCreation'}
-          </p>
-          <h1 className="gw-headline">{bn ? HEADLINE.bn : HEADLINE.en}</h1>
-          <p className="gw-brand-sub">
-            {bn
-              ? 'ওয়েবসাইট, ড্যাশবোর্ড এবং সেগুলোর পেছনের সিস্টেম — আপনার ব্যবসা ও গ্রাহকের কাজের ধরন ধরে তৈরি।'
-              : 'Websites, dashboards and the systems behind them — shaped around how your business and customers work.'}
-          </p>
-          {brandButtons(
-            <a className="gw-button gw-button--lime" href="#projects">
-              {bn ? 'কাজ দেখুন' : 'View work'}<ArrowRight size={16} aria-hidden="true" />
-            </a>,
-          )}
-          <nav className="gw-lite-zones" aria-label={bn ? 'বিভাগে যান' : 'Jump to a section'}>
-            {ZONES.map((item) => (
-              <a key={item.id} className="gw-chip gw-chip--link" href={item.anchor}>
-                <item.icon size={14} aria-hidden="true" />
-                {bn ? item.bn : item.en}
-              </a>
-            ))}
-          </nav>
-          <div className="gw-lite-foot">
-            <p>{reasonNote}</p>
-            <button
-              type="button"
-              className="gw-button gw-button--ghost"
-              onClick={() => { setManualLite(false); setForce3D(true) }}
-            >
-              <Box size={16} aria-hidden="true" />
-              {bn ? 'তবুও 3D দেখুন' : 'Try 3D anyway'}
-            </button>
-          </div>
-        </div>
-      </section>
-    )
-  }
-
-  /* --------------------------------------------------------------- 3D mode */
+  const hotspotPos = [
+    { left: '58%', top: '64%' },
+    { left: '72%', top: '60%' },
+    { left: '84%', top: '56%' },
+  ]
+  const particles = Array.from({ length: 22 }, (_, i) => ({
+    left: `${(i * 37) % 100}%`,
+    top: `${(i * 53) % 100}%`,
+    delay: `${(i % 7) * 0.9}s`,
+    size: 3 + (i % 3),
+  }))
 
   return (
     <section
-      className={`gw-root${dark ? ' gw-root--dark' : ''}${playMode ? ' gw-root--play' : ''}`}
-      aria-label={bn ? 'BelalWebCreation 3D ওয়ার্ল্ড' : 'BelalWebCreation 3D world'}
+      ref={heroRef}
+      className={`gw-root gw-root--2d5${dark ? ' gw-root--dark' : ''}${lite ? ' gw-root--lite' : ''}`}
+      aria-label={bn ? 'BelalWebCreation পরিচিতি' : 'BelalWebCreation introduction'}
+      onPointerMove={onHeroPointer}
     >
-      {/* Decorative 3D canvas; all real content lives in the HUD panels. */}
-      <div className="gw-canvas" aria-hidden="true">
-        <World3D
-          projects={projects}
-          demos={demos}
-          services={services}
-          skills={skills}
-          timeline={timeline}
-          coworkers={coworkers}
-          lang={lang}
-          dark={dark}
-          filter={filterProp}
-          onSelectProject={onPreview}
-          onSelectCoworker={onCoworker}
-        />
+      <div className="gw-art" aria-hidden="true">
+        <img src="/diorama-hero.webp" alt="" width="1600" height="900" fetchPriority="high" />
+        <div className="gw-art-glow" />
+        {!lite && particles.map((particle, i) => (
+          <span
+            key={i}
+            className="gw-firefly"
+            style={{
+              left: particle.left, top: particle.top,
+              width: particle.size, height: particle.size,
+              animationDelay: particle.delay,
+            }}
+          />
+        ))}
       </div>
       <div className="gw-vignette" aria-hidden="true" />
 
-      <nav className="gw-nav" aria-label={bn ? 'ওয়ার্ল্ডের জোন' : 'World zones'}>
-        {ZONES.map((item) => (
+      {/* Interactive monitor hotspots over the diorama artwork */}
+      {!playMode && hotspots.map((item, index) => {
+        const title = t(item?.title, lang)
+        const category = t(item?.category, lang)
+        return (
           <button
             type="button"
-            key={item.id}
-            className={`gw-nav-pill${activeZone === item.id ? ' gw-nav-pill--active' : ''}`}
-            aria-current={activeZone === item.id ? 'true' : undefined}
-            aria-label={bn ? `${item.bn} জোনে যান` : `Go to ${item.en} zone`}
-            onClick={() => goZone(item.id)}
+            key={item?.slug || item?.liveUrl || item?.live || index}
+            className="gw-hotspot"
+            style={hotspotPos[index]}
+            aria-label={bn ? `লাইভ প্রিভিউ দেখুন: ${title}` : `Open live preview: ${title}`}
+            onClick={() => { beep(sound, 880); if (onPreview) onPreview(item) }}
           >
-            <item.icon size={15} aria-hidden="true" />
-            <span>{bn ? item.bn : item.en}</span>
+            <span className="gw-hotspot-num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            <span className="gw-hotspot-label">
+              <strong>{title}</strong>
+              {category && <small>{category}</small>}
+              <small>{bn ? 'লাইভ প্রিভিউ খুলুন' : 'Open live preview'}</small>
+            </span>
           </button>
-        ))}
-      </nav>
+        )
+      })}
+      {!playMode && (
+        <button
+          type="button"
+          className="gw-hotspot gw-hotspot--reactor"
+          style={{ left: '72%', top: '13%' }}
+          aria-label={bn ? 'দক্ষতা দেখুন' : 'See skills'}
+          onClick={() => goZone('skills')}
+        >
+          <span className="gw-hotspot-num" aria-hidden="true"><CodeXml size={15} /></span>
+          <span className="gw-hotspot-label">
+            <strong>{bn ? 'Skills Reactor' : 'Skills Reactor'}</strong>
+            <small>{bn ? 'দক্ষতা দেখুন' : 'See the toolkit'}</small>
+          </span>
+        </button>
+      )}
 
-      {renderControls()}
-
-      {activeZone === 'home' && !playMode ? (
+      {/* Slim glass hero card (left, max 390px) */}
+      {!playMode && (
         <div className="gw-brand">
           <p className="gw-eyebrow">
             <span aria-hidden="true" />
@@ -1105,43 +1019,61 @@ export default function GameHome({
               : 'Websites, dashboards and the systems behind them — shaped around how your business and customers work.'}
           </p>
           {brandButtons(
-            <button
-              type="button"
-              className="gw-button gw-button--lime"
-              onClick={() => goZone('projects')}
-            >
+            <a className="gw-button gw-button--lime" href="#projects" onClick={() => beep(sound, 880)}>
               {bn ? 'কাজ দেখুন' : 'View work'}<ArrowRight size={16} aria-hidden="true" />
-            </button>,
+            </a>,
           )}
+          <div className="gw-stats gw-stats--hero" aria-label={bn ? 'সংক্ষেপে' : 'At a glance'}>
+            <span><strong>{projects.length}</strong>{bn ? 'প্রজেক্ট' : 'Projects'}</span>
+            <span><strong>{liveDemos.length}</strong>{bn ? 'লাইভ ডেমো' : 'Live demos'}</span>
+            <span><strong>2016</strong>{bn ? 'থেকে ফ্রিল্যান্সিং' : 'Freelancing since'}</span>
+            <span><strong>ICT</strong>{bn ? 'রেজিস্টার্ড ফ্রিল্যান্সার' : 'Registered freelancer'}</span>
+          </div>
+          <nav className="gw-zone-links" aria-label={bn ? 'বিভাগ খুলুন' : 'Open a section'}>
+            {ZONES.filter((item) => item.id !== 'home').map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className="gw-chip"
+                aria-pressed={panelOpen && activeZone === item.id}
+                onClick={() => goZone(item.id)}
+              >
+                <item.icon size={14} aria-hidden="true" />
+                {bn ? item.bn : item.en}
+              </button>
+            ))}
+          </nav>
         </div>
-      ) : (
-        <h1 className="gw-sr-only">{bn ? HEADLINE.bn : HEADLINE.en}</h1>
       )}
 
-      <div
-        className={`gw-panel${panelOpen ? '' : ' gw-panel--collapsed'}`}
-        role="region"
-        aria-label={panelTitles[activeZone]}
-      >
-        <div className="gw-panel-head">
-          <h2>{panelTitles[activeZone]}</h2>
-          <button
-            type="button"
-            className="gw-icon-button gw-icon-button--small"
-            aria-expanded={panelOpen}
-            aria-label={panelOpen
-              ? (bn ? 'প্যানেল গুটিয়ে রাখুন' : 'Collapse panel')
-              : (bn ? 'প্যানেল খুলুন' : 'Expand panel')}
-            onClick={() => { beep(sound, 520); setPanelOpen(!panelOpen) }}
-          >
-            {panelOpen
-              ? <ChevronDown size={16} aria-hidden="true" />
-              : <ChevronUp size={16} aria-hidden="true" />}
-          </button>
+      {/* Hologram portrait card near the gate (real photo) */}
+      {!playMode && (
+        <div className="gw-hologram" aria-hidden="true">
+          <img src="/profile.jpg" alt="" width="800" height="1000" loading="lazy" />
+          <span>Belal Hossain</span>
+          <small>{bn ? 'MERN Stack ডেভেলপার' : 'MERN Stack Developer'}</small>
         </div>
-        {panelOpen && <div className="gw-panel-body">{panelBodies[activeZone]}</div>}
-      </div>
+      )}
 
+      {/* Slide-over drawer: closed by default, opens on zone click */}
+      {panelOpen && !playMode && (
+        <div className="gw-panel gw-panel--drawer" role="region" aria-label={panelTitles[activeZone]}>
+          <div className="gw-panel-head">
+            <h2>{panelTitles[activeZone]}</h2>
+            <button
+              type="button"
+              className="gw-icon-button gw-icon-button--small"
+              aria-label={bn ? 'প্যানেল বন্ধ করুন' : 'Close panel'}
+              onClick={() => { beep(sound, 520); setPanelOpen(false) }}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="gw-panel-body">{panelBodies[activeZone]}</div>
+        </div>
+      )}
+
+      {/* Bottom-left: Play Mode + WASD hint + settings chip only */}
       <div className="gw-play-cluster">
         <button
           type="button"
@@ -1161,8 +1093,10 @@ export default function GameHome({
             ? (bn ? 'WASD চালান · E দেখুন · Esc বের হন' : 'WASD drive · E view · Esc exit')
             : (bn ? 'WASD / জয়স্টিকে রোভার চালান' : 'Drive the rover with WASD / joystick')}
         </span>
+        {renderSettings()}
       </div>
 
+      {/* Bottom-right WhatsApp pill (AI companion sits above it via CSS) */}
       <a
         className="gw-whatsapp-pill"
         href={whatsappLink}
@@ -1175,49 +1109,57 @@ export default function GameHome({
         <span>WhatsApp</span>
       </a>
 
-      <div className="gw-rail" role="group" aria-label={bn ? 'জোন নির্দেশক' : 'Zone indicator'}>
-        {ZONES.map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            className={`gw-rail-dot${activeZone === item.id ? ' gw-rail-dot--active' : ''}`}
-            aria-current={activeZone === item.id ? 'true' : undefined}
-            aria-label={bn ? `${item.bn} জোনে যান` : `Go to ${item.en} zone`}
-            title={bn ? item.bn : item.en}
-            onClick={() => goZone(item.id)}
-          >
-            <span aria-hidden="true" />
-          </button>
-        ))}
-      </div>
-
-      {playMode && <Joystick lang={lang} />}
-
-      {playMode && near && (
-        <button
-          type="button"
-          className="gw-near-prompt"
-          onClick={openNear}
-          aria-label={nearIsProtected
-            ? (bn
-              ? `${t(near.title, lang)}-এর walkthrough WhatsApp-এ চান`
-              : `Request a walkthrough of ${t(near.title, lang)} on WhatsApp`)
-            : (bn
-              ? `${t(near.title, lang)} দেখুন`
-              : `View ${t(near.title, lang)}`)}
-        >
-          <span className="gw-near-key" aria-hidden="true">E</span>
-          <span>
-            {nearIsProtected
-              ? (bn
-                ? `E চাপুন / ট্যাপ করুন — ${t(near.title, lang)} walkthrough চান`
-                : `Press E / Tap to request a walkthrough of ${t(near.title, lang)}`)
-              : (bn
-                ? `E চাপুন / ট্যাপ করুন — ${t(near.title, lang)} দেখুন`
-                : `Press E / Tap to view ${t(near.title, lang)}`)}
-          </span>
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
+      {/* Real 3D world, only after Play Mode is clicked */}
+      {playMode && (
+        <div className="gw-play-overlay" role="region" aria-label={bn ? '3D Play Mode' : '3D Play Mode'}>
+          <Suspense fallback={(
+            <div className="gw-play-fallback" role="status">
+              <p>{bn ? '3D ওয়ার্ল্ড লোড হচ্ছে…' : 'Loading the 3D world…'}</p>
+            </div>
+          )}>
+            <PlayWorld
+              projects={projects}
+              demos={demos}
+              services={services}
+              skills={skills}
+              timeline={timeline}
+              coworkers={coworkers}
+              lang={lang}
+              dark={dark}
+              filter={filterProp}
+              onSelectProject={onPreview}
+              onSelectCoworker={onCoworker}
+              onExit={() => setPlayMode(false)}
+            />
+          </Suspense>
+          <Joystick lang={lang} />
+          {near && (
+            <button
+              type="button"
+              className="gw-near-prompt"
+              onClick={openNear}
+              aria-label={nearIsProtected
+                ? (bn
+                  ? `${t(near.title, lang)}-এর walkthrough WhatsApp-এ চান`
+                  : `Request a walkthrough of ${t(near.title, lang)} on WhatsApp`)
+                : (bn
+                  ? `${t(near.title, lang)} দেখুন`
+                  : `View ${t(near.title, lang)}`)}
+            >
+              <span className="gw-near-key" aria-hidden="true">E</span>
+              <span>
+                {nearIsProtected
+                  ? (bn
+                    ? `E চাপুন / ট্যাপ করুন — ${t(near.title, lang)} walkthrough চান`
+                    : `Press E / Tap to request a walkthrough of ${t(near.title, lang)}`)
+                  : (bn
+                    ? `E চাপুন / ট্যাপ করুন — ${t(near.title, lang)} দেখুন`
+                    : `Press E / Tap to view ${t(near.title, lang)}`)}
+              </span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       )}
     </section>
   )

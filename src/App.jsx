@@ -413,7 +413,7 @@ function BlogPostModal({ post, lang, onClose }) {
 
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'bn')
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light') // dark emerald by default
   const [open, setOpen] = useState(false)
   const [accountUser, setAccountUser] = useState(() => hasApi ? getUser() : (getToken() ? getUser() : null))
   const [accountReady, setAccountReady] = useState(() => !hasApi)
@@ -504,12 +504,13 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
     document.documentElement.classList.toggle('dark', dark)
   }, [dark])
 
+  // Single top navbar: 5 pills only (zone drawer lives inside the hero).
   const nav = [
-    ['projects', { en: 'Work', bn: 'কাজ' }],
-    ['about', ui.nav.about], ...(coworkers.length ? [['team', { en: 'Team', bn: 'টিম' }]] : []),
+    ['home', { en: 'Home', bn: 'হোম' }],
+    ['projects', { en: 'Projects', bn: 'প্রজেক্ট' }],
     ['services', ui.nav.services],
-    ['demos', { en: 'Live demos', bn: 'লাইভ ডেমো' }],
     ['skills', ui.nav.skills],
+    ['contact', { en: 'Contact', bn: 'যোগাযোগ' }],
   ]
   const categories = ['all', ...new Set(projects.map((project) => t(project.category, lang)).filter(Boolean))]
   const visibleProjects = projects.filter((project) => (filter === 'all' || t(project.category, lang) === filter) && (owner === 'all' || (owner === 'coworker' ? !!project.coworker : !project.coworker)))
@@ -581,7 +582,7 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
               </div> : <a href="/login" className="nav-account" aria-label={L === 'bn' ? 'ক্লায়েন্ট পোর্টাল' : 'Client portal'}><UserRound size={18} /></a>}
               <button type="button" className="nav-language" onClick={() => setLang(L === 'bn' ? 'en' : 'bn')}>{L === 'bn' ? 'EN' : 'বাংলা'}</button>
               <button type="button" className="nav-theme" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
-              <a href="#contact" className="nav-cta">{L === 'bn' ? 'প্রজেক্ট নিয়ে কথা বলুন' : 'Start a project'}<ArrowUpRight size={16} /></a>
+              <a href="#contact" className="nav-cta">{L === 'bn' ? 'Hire Me' : 'Hire Me'}<ArrowUpRight size={16} /></a>
               <button type="button" className="nav-menu" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} aria-controls="mobile-navigation" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
             </div>
           </div>
@@ -594,7 +595,7 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
 
         <main id="main-content">
           <section id="home">
-            <Suspense fallback={<div className="game-home-loading" role="status">{L === 'bn' ? '3D স্টুডিও লোড হচ্ছে…' : 'Loading the 3D studio…'}</div>}>
+            <Suspense fallback={<div className="game-home-loading" role="status">{L === 'bn' ? 'স্টুডিও লোড হচ্ছে…' : 'Loading the studio…'}</div>}>
               <GameHome lang={L} dark={dark} setDark={setDark} setLang={setLang}
                 projects={projects} demos={liveDemos} services={services} skills={skills}
                 timeline={timeline} coworkers={coworkers} blogPosts={blogPosts}
@@ -756,7 +757,6 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
             <div className="footer-bottom"><span>© {new Date().getFullYear()} Belal Hossain · BelalWebCreation</span><span>{t(site.location, L)}</span><a href="#home">{L === 'bn' ? 'উপরে ফিরুন' : 'Back to top'}↑</a></div>
           </div>
         </footer>
-        <a className="whatsapp-float" href={siteInfo.whatsappLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={20} /><span>WhatsApp</span></a>
         <BelalWebAI lang={L} />
         {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} onSignedIn={completePromptSignIn} />}
         {profile && <CoworkerProfileModal coworker={profile} projects={projects} lang={L} onClose={() => setProfile(null)} />}{openPost && <BlogPostModal post={openPost} lang={L} onClose={() => setOpenPost(null)} />}{previewProject && (() => {

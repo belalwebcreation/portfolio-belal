@@ -537,3 +537,25 @@ textarea.input { min-height: 103px; resize: vertical; }
 .project-preview-dialog__frame--tablet { width: min(820px,100%); box-shadow: 0 0 0 1px #ddded6; }
 .project-preview-dialog__frame--mobile { width: min(390px,100%); box-shadow: 0 0 0 1px #ddded6; }
 @media (max-width: 760px) { .project-preview-dialog__viewports button { padding: 7px 8px; font-size: 0; } .project-preview-dialog__viewports button svg { flex: 0 0 auto; } }
+
+/* ===== Path 2: single navbar, AI above WhatsApp, cohesive dark sections ===== */
+.desktop-nav { gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--surface) 72%, transparent); }
+.desktop-nav a { padding: 8px 14px; border-radius: 999px; }
+.desktop-nav a:hover { background: var(--surface-soft); }
+.nav-cta { background: var(--lime); color: #142019; font-weight: 850; }
+.nav-cta:hover { background: var(--lime-dark); }
+/* BelalWeb AI companion: bottom-right, above the hero WhatsApp pill */
+.belal-ai { left: auto; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom)); }
+.belal-ai__panel { left: auto; right: 0; }
+.belal-ai__launcher:not(.is-open)::after { left: auto; right: calc(100% + 12px); transform: translate(4px,-50%); }
+.belal-ai__launcher:not(.is-open):hover::after,.belal-ai__launcher:not(.is-open):focus-visible::after { transform: translate(0,-50%); }
+@media (max-width: 900px) { .belal-ai { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); } }
+/* Cohesive dark emerald lower sections (no abrupt white in dark mode) */
+.portfolio-theme.is-dark { --page: #0a1f16; --surface: #10271c; --surface-soft: #173527; --line: #274536; }
+.is-dark .content-section, .is-dark .work-section, .is-dark .services-section,
+.is-dark .about-section, .is-dark .journey-section, .is-dark .skills-section,
+.is-dark .editorial-section { background: linear-gradient(180deg, #0a1f16, #0d271b); }
+.is-dark .project-card, .is-dark .service-card, .is-dark .skill-card,
+.is-dark .editorial-card, .is-dark .demo-card, .is-dark .contact-form-card,
+.is-dark .card { background: rgba(23,59,47,.55); border-color: rgba(214,243,91,.16); backdrop-filter: blur(8px); }
+.is-dark .hero-stack { background: #0a1f16; }
