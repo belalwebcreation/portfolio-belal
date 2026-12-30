@@ -217,6 +217,9 @@ function CrudPage({ entity, notify }) {
                 : <span className="ml-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-500 dark:bg-nightelev dark:text-slate-400">My project</span>)}
               {entity.key === 'coworkers' && x.projectCount !== undefined &&
                 <span className="ml-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-500 dark:bg-nightelev dark:text-slate-400">{x.projectCount} project{x.projectCount === 1 ? '' : 's'}</span>}
+              {entity.key === 'coworkers' && (x.user
+                ? <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300"><Users size={12} />Account linked{typeof x.user === 'object' && x.user.email ? `: ${x.user.email}` : ''}</span>
+                : <span className="ml-2 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-400/10 dark:text-amber-300">No account linked</span>)}
             </td>
             <td className="p-4 text-muted">{x.status || (x.published === undefined ? '—' : x.published ? 'Published' : 'Draft')}{x.featured ? ' · Featured' : ''}</td>
             <td className="p-4"><div className="flex justify-end gap-2">
@@ -313,15 +316,29 @@ function CoworkerApplicationsPage({ notify }) {
     if (decision === 'rejected' && reviewNote.length < 8) return setError('Add a short review note before rejecting an application.')
     setBusyId(application.id); setError('')
     try {
-      await apiFetch(`/api/v1/admin/coworkers/applications/${application.id}/review`, { method: 'PATCH', auth: true, body: { decision, reviewNote } })
-      notify(decision === 'approved' ? 'Collaborator approved' : 'Application rejected')
+      const result = await apiFetch(`/api/v1/admin/coworkers/applications/${application.id}/review`, { method: 'PATCH', auth: true, body: { decision, reviewNote } })
+      if (result.profileError) setError(result.profileError)
+      notify(decision === 'approved'
+        ? (result.coworkerProfile ? `Collaborator approved — showcase profile “${result.coworkerProfile.name}” created and linked` : 'Collaborator approved')
+        : 'Application rejected')
+      await load()
+    } catch (requestError) { setError(requestError.message) }
+    finally { setBusyId('') }
+  }
+  // Backfill for accounts approved before auto-profile creation existed.
+  async function linkProfile(application) {
+    if (!application.user?.id) return
+    setBusyId(application.id); setError('')
+    try {
+      const result = await apiFetch(`/api/v1/admin/coworkers/members/${application.user.id}/profile`, { method: 'POST', auth: true })
+      notify(result.created ? `Showcase profile “${result.profile.name}” created and linked to this account` : `Showcase profile “${result.profile.name}” is linked to this account`)
       await load()
     } catch (requestError) { setError(requestError.message) }
     finally { setBusyId('') }
   }
   return <div>
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="text-2xl font-extrabold text-primary dark:text-white">Collaborator applications</h1><p className="mt-1 text-sm text-muted">Review role, experience, CV and work evidence. Approval grants collaborator workspace access.</p></div>
+      <div><h1 className="text-2xl font-extrabold text-primary dark:text-white">Collaborator applications</h1><p className="mt-1 text-sm text-muted">Review role, experience, CV and work evidence. Approval grants collaborator workspace access and automatically creates + links their public showcase profile.</p></div>
       <div className="flex flex-wrap gap-3"><label className="grid gap-1 text-xs font-bold text-muted">Search applicants<input className="input !py-2.5" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, email, skill" /></label><label className="grid gap-1 text-xs font-bold text-muted">Status<select className="input !py-2.5" value={status} onChange={(event) => setStatus(event.target.value)}><option value="pending">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All applications</option></select></label></div>
     </div>
     {!hasApi && <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">Connect the backend to review private applications and documents.</p>}
@@ -344,6 +361,12 @@ function CoworkerApplicationsPage({ notify }) {
           <div className="mt-4 flex flex-wrap gap-3"><button type="button" disabled={busyId === application.id} onClick={() => review(application, 'approved')} className="btn bg-emerald-600 !px-4 text-white hover:bg-emerald-700 disabled:opacity-60"><UserCheck size={16} />Approve coworker</button><button type="button" disabled={busyId === application.id} onClick={() => review(application, 'rejected')} className="btn bg-rose-600 !px-4 text-white hover:bg-rose-700 disabled:opacity-60"><XCircle size={16} />Reject with note</button></div>
         </div>}
         {application.reviewNote && application.status !== 'pending' && <p className="mt-5 rounded-xl bg-slate-50 p-3 text-sm text-muted dark:bg-nightelev">Review note: {application.reviewNote}</p>}
+        {application.status === 'approved' && <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-5 dark:border-white/10">
+          {application.coworkerProfile
+            ? <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300"><Users size={13} />Showcase profile linked: {application.coworkerProfile.name} (/{application.coworkerProfile.slug}){application.coworkerProfile.published ? '' : ' · draft'}</span>
+            : <><span className="text-sm text-muted">No showcase profile linked to this account yet.</span>
+              <button type="button" disabled={busyId === application.id} onClick={() => linkProfile(application)} className="btn bg-primary !px-4 !py-2.5 text-sm text-white disabled:opacity-60 dark:bg-accent dark:text-primary"><UserRoundPlus size={15} />{busyId === application.id ? 'Linking…' : 'Create/link coworker profile'}</button></>}
+        </div>}
         <p className="mt-4 text-xs text-muted">Submitted {application.createdAt ? new Date(application.createdAt).toLocaleString() : ''}</p>
       </article>)}</div>}
   </div>

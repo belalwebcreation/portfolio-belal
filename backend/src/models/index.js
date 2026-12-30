@@ -24,7 +24,7 @@ export const UserSession=mongoose.model('UserSession',userSessionSchema)
 // Public showcase profile for a coworker/team member. Admin-managed; a
 // project can be assigned to one coworker and their profile shows on the
 // public showcase. `user` optionally links the profile to a login account.
-export const CoworkerProfile=mongoose.model('CoworkerProfile',new Schema({
+const coworkerProfileSchema=new Schema({
   slug:{type:String,unique:true,required:true,index:true},
   name:{type:String,required:true,trim:true,maxLength:120},
   role:bi,specialty:bi,bio:bi,
@@ -33,9 +33,14 @@ export const CoworkerProfile=mongoose.model('CoworkerProfile',new Schema({
   skills:{type:[String],default:[]},
   githubUrl:{type:String,default:''},linkedinUrl:{type:String,default:''},
   facebookUrl:{type:String,default:''},websiteUrl:{type:String,default:''},
-  user:{type:Schema.Types.ObjectId,ref:'User',default:null,index:true},
+  user:{type:Schema.Types.ObjectId,ref:'User',default:null},
   published:{type:Boolean,default:true},order:{type:Number,default:0},
-},opts))
+},opts)
+// One showcase profile per login account; manually added profiles with
+// no account (user: null) stay allowed. Explicit index name so it does
+// not clash with the older non-unique user_1 index in production.
+coworkerProfileSchema.index({user:1},{unique:true,name:'coworker_profile_user_unique',partialFilterExpression:{user:{$type:'objectId'}}})
+export const CoworkerProfile=mongoose.model('CoworkerProfile',coworkerProfileSchema)
 export const Project=mongoose.model('Project',new Schema({slug:{type:String,unique:true},title:bi,desc:bi,category:bi,tech:[String],liveUrl:String,githubUrl:String,thumbnail:String,screenshots:[String],featured:Boolean,published:{type:Boolean,default:false},order:Number,deletedAt:Date,
   // Coworker showcase: null = Belal's own project.
   coworker:{type:Schema.Types.ObjectId,ref:'CoworkerProfile',default:null,index:true},

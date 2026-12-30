@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 import {authenticate,authorize} from '../middlewares/auth.js'
 import {Project,Service,Skill,Testimonial,BlogPost,DemoWebsite,GalleryImage,ContactMessage,SiteSetting,AnalyticsEvent,AuditLog,CoworkerProfile,ClientProject,CoworkerApplication,CoworkerDocument,CoworkerTask,Role,User} from '../models/index.js'
 import {sanitizeCoworkerPayload,normalizeProjectCoworker,cleanCoworkerRole} from '../utils/coworker.js'
+import {ensureCoworkerProfile} from '../utils/coworkerProfileLink.js'
 import {asyncHandler} from '../utils/asyncHandler.js'
 import {sendMail} from '../utils/mailer.js'
 const r=Router(); r.use(authenticate)
@@ -43,7 +44,7 @@ r.patch('/projects/:id',authorize('project:update'),asyncHandler(async(req,res)=
 r.delete('/projects/:id',authorize('project:delete'),asyncHandler(async(req,res)=>{await Project.findByIdAndDelete(req.params.id);res.json({ok:true})}))
 r.get('/coworkers',authorize('coworker:read'),asyncHandler(async(req,res)=>{
   const [items,counts]=await Promise.all([
-    CoworkerProfile.find().sort({order:1,name:1}),
+    CoworkerProfile.find().populate('user','name email').sort({order:1,name:1}),
     Project.aggregate([{$match:{coworker:{$ne:null}}},{$group:{_id:'$coworker',count:{$sum:1}}}])])
   const byId=new Map(counts.map(c=>[String(c._id),c.count]))
   res.json(items.map(x=>({...x.toObject(),projectCount:byId.get(String(x._id))||0}))) }))
@@ -125,9 +126,28 @@ r.patch('/client-projects/:id',authorize('project:update'),asyncHandler(async(re
   if(item.user?.email&&shouldNotifyClient) await sendMail({to:item.user.email,subject:`Project update: ${item.reference}`,text:`Hello ${item.user.name||'there'},\n\nYour project “${item.title}” is now ${item.status}.${item.status==='quoted'?`\nQuote: ${item.quoteCurrency} ${item.quoteAmount}\n${item.quoteNote||''}\nPlease sign in to approve or decline the quote.`:''}\n\nSign in to your client portal to see the latest details.`})
   res.json(item)
 }))
+// Linked showcase profile per user account, for admin linked-state UI.
+async function coworkerProfilesByUser(userIds){
+  const ids=[...new Set(userIds.filter(Boolean).map(String))]
+  if(!ids.length) return new Map()
+  const profiles=await CoworkerProfile.find({user:{$in:ids}}).select('slug name published user')
+  return new Map(profiles.map(p=>[String(p.user),{id:p.id,slug:p.slug,name:p.name,published:p.published!==false}]))
+}
 r.get('/coworkers/members',authorize('coworker:review'),asyncHandler(async(req,res)=>{
   const items=await User.find({accountType:'coworker',coworkerStatus:'approved',isActive:true}).select('name email coworkerSpecialty createdAt').sort({name:1}).limit(500)
-  res.json(items)
+  const profiles=await coworkerProfilesByUser(items.map(item=>item.id))
+  res.json(items.map(item=>({...item.toObject(),coworkerProfile:profiles.get(String(item.id))||null})))
+}))
+// Backfill: create/link the showcase profile for an already-approved
+// coworker account (e.g. approved before auto-profile existed).
+// Idempotent — repeat clicks return the same linked profile.
+r.post('/coworkers/members/:id/profile',authorize('coworker:review'),asyncHandler(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({error:'Coworker account not found'})
+  const user=await User.findOne({_id:req.params.id,accountType:'coworker',coworkerStatus:'approved',isActive:true})
+  if(!user) return res.status(404).json({error:'Approved coworker account not found'})
+  const application=await CoworkerApplication.findOne({user:user.id,status:'approved'}).sort({reviewedAt:-1,createdAt:-1})
+  const result=await ensureCoworkerProfile({user,application,actorId:req.user.id,models:{CoworkerProfile,AuditLog}})
+  res.status(result.created?201:200).json(result)
 }))
 r.get('/tasks',authorize('coworker:review'),asyncHandler(async(req,res)=>{
   const status=String(req.query.status||'all')
@@ -182,8 +202,10 @@ r.get('/coworkers/applications',authorize('coworker:review'),asyncHandler(async(
   const filter=status==='all'?{}:{status}
   const items=await CoworkerApplication.find(filter).populate('user','name email').populate('reviewer','name email').sort({createdAt:-1}).limit(200)
   const q=String(req.query.q||'').trim().toLowerCase()
+  const profiles=await coworkerProfilesByUser(items.map(item=>item.user?.id))
   const result=items.map(item=>({
     id:item.id,user:item.user?{id:item.user.id,name:item.user.name,email:item.user.email}:null,
+    coworkerProfile:item.user?profiles.get(String(item.user.id))||null:null,
     specialty:item.specialty,customSpecialty:item.customSpecialty,portfolioUrl:item.portfolioUrl,
     summary:item.summary,availability:item.availability,status:item.status,reviewNote:item.reviewNote,
     reviewer:item.reviewer?{name:item.reviewer.name,email:item.reviewer.email}:null,reviewedAt:item.reviewedAt,
@@ -227,8 +249,18 @@ r.patch('/coworkers/applications/:id/review',authorize('coworker:review'),asyncH
   application.status=decision; application.reviewNote=reviewNote; application.reviewer=req.user.id; application.reviewedAt=new Date()
   await Promise.all([user.save(),application.save(),AuditLog.create({actor:req.user.id,action:`coworker_application_${decision}`,entity:'CoworkerApplication',entityId:application.id})])
   if(decision==='rejected') await CoworkerDocument.deleteMany({application:application.id})
+  // Approving a coworker also creates + links their public showcase
+  // profile. A profile failure must not undo the approval: it is
+  // reported back and can be retried with the backfill button.
+  let coworkerProfile=null,profileError=''
+  if(decision==='approved'){
+    try{
+      const result=await ensureCoworkerProfile({user,application,actorId:req.user.id,models:{CoworkerProfile,AuditLog}})
+      coworkerProfile=result.profile
+    }catch(error){ profileError='Coworker approved, but the showcase profile could not be created automatically. Use “Create/link coworker profile” to retry.'; console.error('coworker profile auto-create failed',error?.message) }
+  }
   await sendMail({to:user.email,subject:`Coworker application ${decision}`,text:`Hello ${user.name||'there'},\n\nYour application to join as ${application.customSpecialty||application.specialty} was ${decision}.${reviewNote?`\n\nAdmin note: ${reviewNote}`:''}\n\n${decision==='approved'?'Sign in to open your collaborator workspace.':'You can update your application and apply again from your account.'}`})
-  res.json({id:application.id,status:application.status,reviewNote:application.reviewNote,reviewedAt:application.reviewedAt})
+  res.json({id:application.id,status:application.status,reviewNote:application.reviewNote,reviewedAt:application.reviewedAt,coworkerProfile,...(profileError?{profileError}:{})})
 }))
 r.get('/analytics',authorize('analytics:read'),asyncHandler(async(req,res)=>{
   const days=Math.min(365,Math.max(1,Number(req.query.days)||30)), since=new Date(Date.now()-days*864e5)
