@@ -2,6 +2,15 @@
 export const slugify = (value = '') => String(value).toLowerCase().trim()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80)
 
+// Names with no Latin letters (e.g. Bangla-only) slugify to ''. Fall back to a
+// deterministic unique-ish slug so profile creation never fails on the name.
+export const fallbackSlug = (name = '') => {
+  let hash = 0
+  for (const ch of String(name)) hash = ((hash * 31) + ch.codePointAt(0)) >>> 0
+  return `coworker-${hash.toString(36)}`
+}
+export const slugForName = (slug, name) => slugify(slug || name) || (String(name || '').trim() ? fallbackSlug(name) : '')
+
 const cleanUrl = (value) => {
   const url = String(value || '').trim().slice(0, 500)
   if (!url) return ''
@@ -20,7 +29,7 @@ export function sanitizeCoworkerPayload(body = {}) {
   const name = String(body.name || '').trim().slice(0, 120)
   return {
     name,
-    slug: slugify(body.slug || name),
+    slug: slugForName(body.slug, name),
     role: cleanBi(body.role),
     specialty: cleanBi(body.specialty),
     bio: cleanBi(body.bio),

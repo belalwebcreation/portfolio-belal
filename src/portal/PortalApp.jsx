@@ -3,7 +3,7 @@ import {
   ArrowLeft, ArrowRight, BadgeCheck, Briefcase, CheckCircle2, Clock3,
   Facebook, FileText, Globe, LogOut, Moon, Send, ShieldCheck, Sun, Upload, UserRound,
 } from 'lucide-react'
-import { apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession } from '../lib/api.js'
+import {apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession, API_URL} from '../lib/api.js'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const FACEBOOK_APP_ID = import.meta.env.VITE_FACEBOOK_APP_ID || ''
@@ -271,7 +271,7 @@ function ClientDashboard({ user, onLogout }) {
     } catch (requestError) { setError(requestError.message) }
     finally { setDecisionId('') }
   }
-  const statusStyle = (status) => ['approved', 'completed'].includes(status) ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300' : status === 'declined' ? 'bg-rose-100 text-rose-800 dark:bg-rose-400/10 dark:text-rose-300' : ['in_progress', 'review'].includes(status) ? 'bg-sky-100 text-sky-800 dark:bg-sky-400/10 dark:text-sky-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300'
+  const statusStyle = (status) => ['approved', 'completed'].includes(status) ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300' : status === 'declined' ? 'bg-rose-100 text-rose-800 dark:bg-rose-400/10 dark:text-rose-300' : ['in_progress', 'review'].includes(status) ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300'
   return <PortalShell user={user} title={`Welcome, ${user.name || 'there'}`} subtitle="Send a project brief and follow its progress from your account." onLogout={onLogout}>
     <div className="grid gap-6 lg:grid-cols-[1.15fr_.85fr]">
       <section className="card !p-6 sm:!p-8">
@@ -369,7 +369,7 @@ async function apiUpload(path, file) {
   if (!hasApi) throw new Error('Backend upload is not configured.')
   if (file.size > 6 * 1024 * 1024) throw new Error('Each document must be smaller than 6 MB.')
   if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || (path.endsWith('/cv') && file.type !== 'application/pdf')) throw new Error('Choose a PDF CV and a PDF/JPG/PNG work sample.')
-  const send = () => fetch(`${import.meta.env.VITE_API_URL.replace(/\/$/, '')}${path}`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name), Authorization: `Bearer ${getToken()}` }, body: file })
+  const send = () => fetch(`${API_URL}${path}`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name), Authorization: `Bearer ${getToken()}` }, body: file })
   let response = await send()
   if (response.status === 401 && await restoreSession()) response = await send()
   const data = await response.json().catch(() => ({}))

@@ -307,7 +307,7 @@ function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
   return (
     <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={coworker.name} onClick={onClose}>
       <div className="mx-auto my-8 max-w-2xl overflow-hidden rounded-[1.8rem] bg-white shadow-2xl dark:bg-nightcard" onClick={(e) => e.stopPropagation()}>
-        <div className={`relative h-36 bg-gradient-to-br from-[#123B7A] via-[#0E5E6F] to-[#0B2A4A] ${coworker.coverUrl ? '' : ''}`}>
+        <div className={`relative h-36 bg-gradient-to-br from-[#173B2F] via-[#2E6B52] to-[#0F2A21] ${coworker.coverUrl ? '' : ''}`}>
           {coworker.coverUrl && <img src={coworker.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
           <div className="hero-grid absolute inset-0" />
           <button onClick={onClose} aria-label="Close" className="glass absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full text-white"><X size={18} /></button>
@@ -568,10 +568,11 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
               <div className="hero-copy">
                 <motion.div {...enter()} className="availability"><span className="availability__dot" />{L === 'bn' ? 'নতুন প্রজেক্ট নিয়ে কথা বলতে উপলভ্য' : 'Available for selected projects'}<span className="availability__divider" /><MapPin size={14} />{t(site.location, L)}</motion.div>
                 <motion.p {...enter(0.06)} className="hero-role">{t(ui.heroRole, L)}<span> · </span>{t(ui.heroFounder, L)}</motion.p>
-                <motion.h1 {...enter(0.12)}>{L === 'bn' ? <>ডিজিটাল পণ্য,<br /><em>মানুষের জন্য।</em></> : <>Web products,<br /><em>built around people.</em></>}</motion.h1>
+                <motion.h1 {...enter(0.12)}>{L === 'bn' ? <>ব্যবসার জন্য ওয়েবসাইট ও <em>ওয়েব অ্যাপ</em> তৈরি করি।</> : <>I build websites and <em>web apps</em> for businesses.</>}</motion.h1>
                 <motion.p {...enter(0.18)} className="hero-intro">{t(ui.heroIntro, L)}</motion.p>
                 <motion.div {...enter(0.24)} className="hero-actions">
-                  <a href="#projects" className="button button--dark">{L === 'bn' ? 'কাজ দেখুন' : 'Explore my work'}<ArrowRight size={17} /></a>
+                  <a href="#projects" className="button button--lime">{L === 'bn' ? 'কাজ দেখুন' : 'View my work'}<ArrowRight size={17} /></a>
+                  <a href={siteInfo.whatsappLink} target="_blank" rel="noreferrer" className="button button--dark"><MessageCircle size={17} />WhatsApp</a>
                   <a href="/Belal-Hossain-CV.pdf" download className="button button--text"><Download size={16} />{t(ui.downloadCv, L)}</a>
                 </motion.div>
                 <motion.div {...enter(0.3)} className="hero-signature"><span className="hero-signature__line" /><span><strong>Belal Hossain</strong><small>{t(ui.heroRole, L)}</small></span></motion.div>
@@ -579,8 +580,7 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
               <motion.div {...enter(0.18)} className="hero-art-wrap">
                 <div className="hero-art">
                   <div className="hero-art__top"><span>PORTFOLIO / 2026</span><span>BD — 24.37°N</span></div>
-                  <div className="hero-art__frame"><img src="/profile.jpg" alt="Belal Hossain working at his desk" width="150" height="150" /></div>
-                  <div className="hero-art__label"><strong>Think.</strong><strong>Build.</strong><strong>Improve.</strong></div>
+                  <div className="hero-art__frame"><img src="/profile.jpg" alt="Belal Hossain" width="800" height="1000" /></div>
                   <div className="hero-art__bottom"><span className="hero-art__monogram">BW</span><span>{L === 'bn' ? 'রাজশাহী, বাংলাদেশ থেকে' : 'Working from Rajshahi, Bangladesh'}</span><ArrowUpRight size={19} /></div>
                   <span className="hero-art__stamp"><BadgeCheck size={15} />{L === 'bn' ? 'নিবন্ধিত ফ্রিল্যান্সার' : 'Registered freelancer'}</span>
                 </div>
@@ -606,9 +606,45 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
             </div>
           </section>
 
-          <section id="about" className="content-section about-section">
+                    <section id="services" className="content-section services-section">
+            <div className="page-width">
+              <SectionHeading lang={L} kicker={L === 'bn' ? 'যে কাজে সহায়তা করি' : 'Ways I can help'} title={{ en: 'From first sketch to a working product.', bn: 'প্রথম ধারণা থেকে কাজের প্রোডাক্ট।' }} desc={{ en: 'Practical web development, shaped around how your business and customers work.', bn: 'আপনার ব্যবসা ও গ্রাহকের কাজের ধরন ধরে ব্যবহারযোগ্য ওয়েব ডেভেলপমেন্ট।' }} />
+              {(() => {
+                const groups = [
+                  { key: 'websites', title: { en: 'Websites that bring customers', bn: 'গ্রাহক আনার ওয়েবসাইট' }, match: /website|e-commerce|news portal|redesign/i },
+                  { key: 'systems', title: { en: 'Dashboards & business systems', bn: 'ড্যাশবোর্ড ও ব্যবসায়িক সিস্টেম' }, match: /dashboard|management|gps|travel/i },
+                  { key: 'apps', title: { en: 'Custom apps & APIs', bn: 'কাস্টম অ্যাপ ও API' }, match: /application|mern|api/i },
+                ]
+                const used = new Set()
+                const grouped = groups.map((group) => ({ ...group, items: services.filter((service) => {
+                  const hit = group.match.test(service.title?.en || '')
+                  if (hit && !used.has(service)) { used.add(service); return true }
+                  return false
+                }) }))
+                const rest = services.filter((service) => !used.has(service))
+                if (rest.length) grouped[2].items.push(...rest)
+                return <div className="service-groups">{grouped.filter((g) => g.items.length).map((group) => (
+                  <div className="service-group" key={group.key}>
+                    <h3 className="service-group__title">{t(group.title, L)}</h3>
+                    <div className="service-grid">{group.items.map((service) => {
+                      const index = services.indexOf(service)
+                      const Icon = icons[index % icons.length]
+                      return <motion.article {...enter((index % 3) * 0.05)} className="service-card" key={service.id || service._id || index}>
+                        <div className="service-card__top"><span className="service-card__icon"><Icon size={19} /></span><span className="service-card__number">{String(index + 1).padStart(2, '0')}</span></div>
+                        <h3>{t(service.title, L)}</h3><p>{t(service.desc, L)}</p>
+                      </motion.article>
+                    })}</div>
+                  </div>
+                ))}</div>
+              })()}
+              <div className="service-cta"><p>{L === 'bn' ? 'আপনার প্রজেক্টের ধরন আলাদা? আপনার লক্ষ্য নিয়ে কথা বলি।' : 'Have a different idea? Let’s talk about what you need.'}</p><a className="text-link" href="#contact">{t(ui.discuss, L)}<ArrowUpRight size={16} /></a></div>
+            </div>
+          </section>
+
+<section id="about" className="content-section about-section">
             <div className="page-width about-layout">
               <div className="about-intro">
+                <img className="about-photo" src="/profile.jpg" alt="Belal Hossain" width="800" height="1000" loading="lazy" />
                 <p className="eyebrow"><span />{L === 'bn' ? 'আমার সম্পর্কে' : 'A little about me'}</p>
                 <h2>{L === 'bn' ? <>শুধু স্ক্রিন নয়,<br /><em>পুরো সিস্টেম</em> তৈরি করি।</> : <>I build the whole product,<br /><em>not just the screen.</em></>}</h2>
               </div>
@@ -617,6 +653,13 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
                 <a href="#services" className="text-link">{L === 'bn' ? 'আমি কীভাবে সাহায্য করি' : 'How I can help'}<ArrowRight size={16} /></a>
                 <div className="fact-grid">{highlights.map((fact, index) => <div className="fact" key={index}><Check size={16} /><span>{t(fact, L)}</span></div>)}</div>
               </div>
+            </div>
+          </section>
+
+          <section id="timeline" className="content-section journey-section">
+            <div className="page-width">
+              <SectionHeading lang={L} kicker={L === 'bn' ? 'যাত্রাপথ' : 'The journey'} title={{ en: 'A steady path into technology.', bn: 'প্রযুক্তির পথে ধারাবাহিক যাত্রা।' }} />
+              <div className="timeline-list">{[timeline[0], timeline[3], timeline[4], timeline[5]].filter(Boolean).map((item, index) => <motion.article {...enter((index % 2) * 0.05)} className="timeline-item" key={item.year + index}><span className="timeline-year">{item.year}</span><span className="timeline-dot" /><div><h3>{t(item.title, L)}</h3>{t(item.desc, L) && <p>{t(item.desc, L)}</p>}</div></motion.article>)}</div>
             </div>
           </section>
 
@@ -649,31 +692,10 @@ get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ 
             </div>
           </Section>
         )}
-          <section id="services" className="content-section services-section">
-            <div className="page-width">
-              <SectionHeading lang={L} kicker={L === 'bn' ? 'যে কাজে সহায়তা করি' : 'Ways I can help'} title={{ en: 'From first sketch to a working product.', bn: 'প্রথম ধারণা থেকে কাজের প্রোডাক্ট।' }} desc={{ en: 'Practical web development, shaped around how your business and customers work.', bn: 'আপনার ব্যবসা ও গ্রাহকের কাজের ধরন ধরে ব্যবহারযোগ্য ওয়েব ডেভেলপমেন্ট।' }} />
-              <div className="service-grid">{services.map((service, index) => {
-                const Icon = icons[index % icons.length]
-                return <motion.article {...enter((index % 3) * 0.05)} className="service-card" key={service.id || service._id || index}>
-                  <div className="service-card__top"><span className="service-card__icon"><Icon size={19} /></span><span className="service-card__number">{String(index + 1).padStart(2, '0')}</span></div>
-                  <h3>{t(service.title, L)}</h3><p>{t(service.desc, L)}</p>
-                </motion.article>
-              })}</div>
-              <div className="service-cta"><p>{L === 'bn' ? 'আপনার প্রজেক্টের ধরন আলাদা? আপনার লক্ষ্য নিয়ে কথা বলি।' : 'Have a different idea? Let’s talk about what you need.'}</p><a className="text-link" href="#contact">{t(ui.discuss, L)}<ArrowUpRight size={16} /></a></div>
-            </div>
-          </section>
-
           <section id="skills" className="content-section skills-section">
             <div className="page-width">
               <SectionHeading lang={L} kicker={L === 'bn' ? 'কারিগরি দক্ষতা' : 'How I work'} title={{ en: 'The tools behind the work.', bn: 'কাজের পেছনের টুলস।' }} desc={{ en: 'A focused toolkit for building and maintaining full-stack web products.', bn: 'ফুল-স্ট্যাক ওয়েব প্রোডাক্ট তৈরি ও রক্ষণাবেক্ষণের জন্য নির্দিষ্ট টুলস।' }} />
               <div className="skill-grid">{skills.map((group, index) => <motion.div {...enter(index * 0.06)} className="skill-card" key={index}><span>{String(index + 1).padStart(2, '0')}</span><h3>{t(group.group, L)}</h3><div>{group.items.map((item) => <span key={item}>{item}</span>)}</div></motion.div>)}</div>
-            </div>
-          </section>
-
-          <section id="timeline" className="content-section journey-section">
-            <div className="page-width">
-              <SectionHeading lang={L} kicker={L === 'bn' ? 'যাত্রাপথ' : 'The journey'} title={{ en: 'A steady path into technology.', bn: 'প্রযুক্তির পথে ধারাবাহিক যাত্রা।' }} />
-              <div className="timeline-list">{timeline.map((item, index) => <motion.article {...enter((index % 2) * 0.05)} className="timeline-item" key={item.year + index}><span className="timeline-year">{item.year}</span><span className="timeline-dot" /><div><h3>{t(item.title, L)}</h3>{t(item.desc, L) && <p>{t(item.desc, L)}</p>}</div></motion.article>)}</div>
             </div>
           </section>
 

@@ -1,8 +1,12 @@
 // API client with honest offline fallback.
 // Fallback (browser localStorage) is used ONLY when VITE_API_URL is not set,
 // so a configured production build never silently bypasses the real backend.
+// Production: same-origin /api via the Cloudflare Pages Function proxy
+// (functions/api/[[path]].js) so auth cookies stay first-party on Safari.
+// VITE_API_URL still overrides (local dev / direct backend); in dev without
+// it, the localStorage preview fallback is used as before.
 export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
-export const hasApi = Boolean(API_URL)
+export const hasApi = Boolean(API_URL) || import.meta.env.PROD
 
 const TOKEN_KEY = 'adminAccessToken'
 const USER_KEY = 'adminUser'

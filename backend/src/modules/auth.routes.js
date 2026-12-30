@@ -19,7 +19,7 @@ const normalizeAvatarUrl = (value) => {
 }
 
 const cookieOptions = (maxAge) => {
-  const defaultSameSite = process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+  const defaultSameSite = 'lax' // first-party via Pages /api proxy; set COOKIE_SAME_SITE=none only for direct cross-site API use
   const requestedSameSite = String(process.env.COOKIE_SAME_SITE || defaultSameSite).toLowerCase()
   const sameSite = ['lax', 'strict', 'none'].includes(requestedSameSite) ? requestedSameSite : 'lax'
   return { httpOnly: true, sameSite, secure: process.env.NODE_ENV === 'production' || sameSite === 'none', path: '/', ...(maxAge ? { maxAge } : {}) }

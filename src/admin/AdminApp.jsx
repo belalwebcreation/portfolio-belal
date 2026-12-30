@@ -3,12 +3,13 @@ import {
   LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone, ClipboardList, Activity, History,
   Images, Inbox, Settings, BarChart3, LogOut, Plus, Pencil, Trash2, X, Search,
   Moon, Sun, ExternalLink, AlertTriangle, CheckCircle2, UsersRound, UserCheck, XCircle, Download,
-  Users, UserRoundPlus,
+  Users, UserRoundPlus, Menu,
 } from 'lucide-react'
 import { apiDownload, apiFetch, hasApi, getToken, getUser, clearSession, localList, localSave, localId, restoreSession } from '../lib/api.js'
 import { projects as seedProjects, services as seedServices, demos as seedDemos, skills as seedSkills, site } from '../data/content.js'
 import { ActivityPage, ClientProjectsPage, CoworkerTasksPage } from './WorkflowPages.jsx'
 import ProjectSitePreview from '../components/ProjectSitePreview.jsx'
+import { toLocalInputValue, fromLocalInputValue } from '../lib/datetime.js'
 
 // Field types: text | textarea | bi (bilingual en/bn) | biArea | check | number | select | csv
 const bi = (name, label) => ({ name, label, type: 'bi' })
@@ -79,7 +80,7 @@ function Field({ f, value, onChange, coworkers = [] }) {
   if (f.type === 'coworkerSelect') {
     const selectedId = value && typeof value === 'object' ? (value._id || value.id || '') : (value || '')
     const selected = coworkers.find((c) => String(c._id || c.id) === String(selectedId))
-    return <div className="rounded-2xl border border-line p-4 dark:border-[#263449]">
+    return <div className="rounded-2xl border border-line p-4 dark:border-[#2A4034]">
       <label className="text-sm font-semibold">{f.label}
         <select className={cls} value={selectedId} onChange={(e) => onChange(e.target.value || null)}>
           <option value="">Belal Hossain — my own project</option>
@@ -108,7 +109,7 @@ function Field({ f, value, onChange, coworkers = [] }) {
   if (f.type === 'number') return <label className="text-sm">{f.label}
     <input type="number" className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} /></label>
   if (f.type === 'datetime') return <label className="text-sm">{f.label}
-    <input type="datetime-local" className={cls} value={value ? String(value).slice(0, 16) : ''} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : '')} /></label>
+    <input type="datetime-local" className={cls} value={toLocalInputValue(value)} onChange={(e) => onChange(fromLocalInputValue(e.target.value))} /></label>
   if (f.type === 'url') return <label className="text-sm">{f.label}
     <input type="url" inputMode="url" autoComplete="url" placeholder="https://…" className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>
   return <label className="text-sm">{f.label}<input className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>
@@ -205,12 +206,12 @@ function CrudPage({ entity, notify }) {
       : shown.length === 0 ? <p className="card mt-6 text-muted dark:text-slate-400">No records yet. Use “New” to add the first one.</p>
       : entity.key === 'projects' ? <div className="mt-6 grid gap-3">{shown.map((x) => <article key={x._id} className="card flex flex-wrap items-center gap-4 !p-4 sm:flex-nowrap">
           <ProjectSitePreview src={x.liveUrl} title={x.title?.en || x.slug} className="!h-14 !w-20 shrink-0 rounded-xl" />
-          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-bold text-primary dark:text-white">{entity.titleOf(x)}</h2><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${x.published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{x.published ? 'Published' : 'Draft'}</span>{x.featured && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">Featured</span>}</div><p className="mt-1 truncate text-sm text-muted">{x.category?.en || x.category?.bn || (typeof x.category === 'string' ? x.category : '') || 'No category'}{x.slug ? ` · /${x.slug}` : ''}</p></div>
-          <div className="flex gap-2"><button aria-label={`Edit ${entity.titleOf(x)}`} onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2.5 dark:border-[#263449]"><Pencil size={15} /></button><button aria-label={`Delete ${entity.titleOf(x)}`} onClick={() => remove(x)} className="rounded-lg border border-line p-2.5 text-red-600 dark:border-[#263449]"><Trash2 size={15} /></button></div>
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-bold text-primary dark:text-white">{entity.titleOf(x)}</h2><span className={`rounded-full px-2.5 py-1 text-[13px] font-bold ${x.published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{x.published ? 'Published' : 'Draft'}</span>{x.featured && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[13px] font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">Featured</span>}</div><p className="mt-1 truncate text-sm text-muted">{x.category?.en || x.category?.bn || (typeof x.category === 'string' ? x.category : '') || 'No category'}{x.slug ? ` · /${x.slug}` : ''}</p></div>
+          <div className="flex gap-2"><button aria-label={`Edit ${entity.titleOf(x)}`} onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2.5 dark:border-[#2A4034]"><Pencil size={15} /></button><button aria-label={`Delete ${entity.titleOf(x)}`} onClick={() => remove(x)} className="rounded-lg border border-line p-2.5 text-red-600 dark:border-[#2A4034]"><Trash2 size={15} /></button></div>
         </article>)}</div>
       : <div className="card mt-6 !p-0 overflow-x-auto"><table className="w-full text-left text-sm">
-          <thead><tr className="border-b border-line dark:border-[#263449]"><th className="p-4">Title</th><th className="p-4">Status</th><th className="p-4 text-right">Actions</th></tr></thead>
-          <tbody>{shown.map((x) => <tr key={x._id} className="border-b border-line/60 last:border-0 dark:border-[#263449]/60">
+          <thead><tr className="border-b border-line dark:border-[#2A4034]"><th className="p-4">Title</th><th className="p-4">Status</th><th className="p-4 text-right">Actions</th></tr></thead>
+          <tbody>{shown.map((x) => <tr key={x._id} className="border-b border-line/60 last:border-0 dark:border-[#2A4034]/60">
             <td className="p-4 font-medium">{entity.titleOf(x)}{x.liveUrl && <a href={x.liveUrl} target="_blank" rel="noreferrer" className="ml-2 inline-flex text-secondary"><ExternalLink size={14} /></a>}
               {entity.key === 'projects' && (x.coworker
                 ? <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300"><Users size={12} />{typeof x.coworker === 'object' ? x.coworker.name : 'Coworker project'}</span>
@@ -223,8 +224,8 @@ function CrudPage({ entity, notify }) {
             </td>
             <td className="p-4 text-muted">{x.status || (x.published === undefined ? '—' : x.published ? 'Published' : 'Draft')}{x.featured ? ' · Featured' : ''}</td>
             <td className="p-4"><div className="flex justify-end gap-2">
-              <button aria-label="Edit" onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2 dark:border-[#263449]"><Pencil size={15} /></button>
-              <button aria-label="Delete" onClick={() => remove(x)} className="rounded-lg border border-line p-2 text-red-600 dark:border-[#263449]"><Trash2 size={15} /></button>
+              <button aria-label="Edit" onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2 dark:border-[#2A4034]"><Pencil size={15} /></button>
+              <button aria-label="Delete" onClick={() => remove(x)} className="rounded-lg border border-line p-2 text-red-600 dark:border-[#2A4034]"><Trash2 size={15} /></button>
             </div></td></tr>)}</tbody></table></div>}
 
     {editing && <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true">
@@ -242,7 +243,7 @@ function CrudPage({ entity, notify }) {
         </div>}
         <div className="mt-6 flex gap-3">
           <button disabled={busy} className="btn bg-primary text-white disabled:opacity-60 dark:bg-accent dark:text-primary">{busy ? 'Saving…' : 'Save'}</button>
-          <button type="button" onClick={() => setEditing(null)} className="btn border border-line dark:border-[#263449]">Cancel</button>
+          <button type="button" onClick={() => setEditing(null)} className="btn border border-line dark:border-[#2A4034]">Cancel</button>
         </div>
       </form></div>}
   </div>
@@ -282,8 +283,8 @@ function ContactsPage({ notify }) {
           <p className="mt-3 whitespace-pre-wrap text-sm">{x.message}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             {['new', 'in_progress', 'replied', 'closed'].map((s) =>
-              <button key={s} onClick={() => update(x, { status: s })} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${x.status === s ? 'bg-primary text-white dark:bg-accent dark:text-primary' : 'border border-line dark:border-[#263449]'}`}>{s.replace('_', ' ')}</button>)}
-            <a className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold dark:border-[#263449]" href={`mailto:${x.email}`}>Reply by email</a>
+              <button key={s} onClick={() => update(x, { status: s })} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${x.status === s ? 'bg-primary text-white dark:bg-accent dark:text-primary' : 'border border-line dark:border-[#2A4034]'}`}>{s.replace('_', ' ')}</button>)}
+            <a className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold dark:border-[#2A4034]" href={`mailto:${x.email}`}>Reply by email</a>
           </div>
         </article>)}</div>}
   </div>
@@ -429,6 +430,7 @@ export default function AdminApp() {
   const [page, setPage] = useState(() => location.hash.replace('#', '') || 'overview')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const [toast, setToast] = useState('')
+  const [drawerOpen, setDrawerOpen] = useState(false)
   useEffect(() => { document.title = 'Admin — BelalWebCreation' }, [])
   useEffect(() => {
     if (!hasApi) return undefined
@@ -446,7 +448,7 @@ export default function AdminApp() {
     location.replace('/login?' + params.toString())
   }, [sessionReady, user])
   useEffect(() => { localStorage.setItem('theme', dark ? 'dark' : 'light'); document.documentElement.classList.toggle('dark', dark) }, [dark])
-  const go = (p) => { setPage(p); location.hash = p }
+  const go = (p) => { setPage(p); location.hash = p; setDrawerOpen(false) }
   const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
   async function logout() {
@@ -454,35 +456,48 @@ export default function AdminApp() {
     clearSession(); setUser(null)
   }
 
-  if (!sessionReady) return <div className="grid min-h-screen place-items-center bg-[#F5F7FB] px-5 dark:bg-night"><p className="text-sm font-semibold text-muted">Restoring secure admin session…</p></div>
+  if (!sessionReady) return <div className="grid min-h-screen place-items-center bg-[#F7F9F7] px-5 dark:bg-night"><p className="text-sm font-semibold text-muted">Restoring secure admin session…</p></div>
 
-  if (!user || user.accountType !== 'admin') return <div className="grid min-h-screen place-items-center bg-[#F5F7FB] px-5 dark:bg-night"><div className="card w-full max-w-md text-center"><p className="font-semibold text-primary dark:text-white">Opening the shared sign-in page…</p><a href="/login?mode=admin&amp;next=%2Fadmin" className="btn mt-4 bg-primary text-white dark:bg-accent dark:text-primary">Continue to sign in</a></div></div>
+  if (!user || user.accountType !== 'admin') return <div className="grid min-h-screen place-items-center bg-[#F7F9F7] px-5 dark:bg-night"><div className="card w-full max-w-md text-center"><p className="font-semibold text-primary dark:text-white">Opening the shared sign-in page…</p><a href="/login?mode=admin&amp;next=%2Fadmin" className="btn mt-4 bg-primary text-white dark:bg-accent dark:text-primary">Continue to sign in</a></div></div>
 
-  const nav = [{ key: 'overview', label: 'Overview', icon: LayoutDashboard }, ...ENTITIES.slice(0, 8), { key: 'coworker-workflow', label: 'Coworker workflow', icon: UserCheck }, { key: 'client-projects', label: 'Client projects', icon: FolderKanban }, { key: 'tasks', label: 'Task board', icon: ClipboardList }, { key: 'activity', label: 'Activity', icon: History }, { key: 'contacts', label: 'Contacts', icon: Inbox }, ENTITIES[8], { key: 'analytics', label: 'Analytics', icon: BarChart3 }]
+  const byKey = (key) => ENTITIES.find((x) => x.key === key)
+  const navGroups = [
+    { label: 'Content', labelBn: 'কনটেন্ট', items: [{ key: 'overview', label: 'Overview', icon: LayoutDashboard }, byKey('projects'), byKey('services'), byKey('skills'), byKey('blogs'), byKey('testimonials'), byKey('demos'), byKey('gallery')] },
+    { label: 'Clients', labelBn: 'ক্লায়েন্ট', items: [{ key: 'client-projects', label: 'Client projects', icon: FolderKanban }, { key: 'contacts', label: 'Contacts', icon: Inbox }] },
+    { label: 'Team', labelBn: 'টিম', items: [byKey('coworkers'), { key: 'coworker-workflow', label: 'Coworker workflow', icon: UserCheck }, { key: 'tasks', label: 'Task board', icon: ClipboardList }] },
+    { label: 'Settings', labelBn: 'সেটিংস', items: [byKey('settings'), { key: 'analytics', label: 'Analytics', icon: BarChart3 }, { key: 'activity', label: 'Activity', icon: History }] },
+  ]
+  const nav = navGroups.flatMap((group) => group.items)
   const entity = ENTITIES.find((x) => x.key === page)
 
   const activeNav = nav.find((item) => item.key === page)
-  return <div className="min-h-screen bg-[#F5F7FB] text-ink dark:bg-night dark:text-slate-100 lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
-    <aside className="border-b border-line bg-white p-4 dark:border-[#263449] dark:bg-nightcard lg:sticky lg:top-0 lg:h-screen lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:border-b-0 lg:border-r lg:p-5">
+  return <div className="min-h-screen bg-[#F7F9F7] text-ink dark:bg-night dark:text-slate-100 lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
+    {drawerOpen && <button type="button" aria-label="Close menu" onClick={() => setDrawerOpen(false)} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />}
+    <aside className={`fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto border-r border-line bg-white p-4 transition-transform dark:border-[#2A4034] dark:bg-nightcard lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:self-start lg:overscroll-contain lg:p-5 ${drawerOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
       <a href="/" className="text-lg font-extrabold text-primary dark:text-white">Belal<span className="text-accent">WebCreation</span></a>
       <p className="mt-1 truncate text-sm text-muted">{user.name} · {user.role || 'Admin'}</p>
-      <nav aria-label="Admin sections" className="mt-5 flex gap-1 overflow-x-auto pb-1 lg:grid lg:overflow-visible lg:pb-0">
-        {nav.map((n) => <button key={n.key} onClick={() => go(n.key)}
-          aria-current={page === n.key ? 'page' : undefined}
-          className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors lg:w-full ${page === n.key ? 'bg-primary text-white shadow-sm dark:bg-accent dark:text-primary' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-nightelev'}`}>
-          <n.icon size={17} />{n.label}</button>)}
+      <nav aria-label="Admin sections" className="mt-5 grid gap-5">
+        {navGroups.map((group) => <div key={group.label}>
+          <p className="px-3 text-[13px] font-extrabold uppercase tracking-wider text-muted">{group.label} · {group.labelBn}</p>
+          <div className="mt-1.5 grid gap-1">
+            {group.items.map((n) => <button key={n.key} onClick={() => go(n.key)}
+              aria-current={page === n.key ? 'page' : undefined}
+              className={`flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${page === n.key ? 'bg-primary text-white shadow-sm dark:bg-lime dark:text-primary' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-nightelev'}`}>
+              <n.icon size={17} />{n.label}</button>)}
+          </div>
+        </div>)}
       </nav>
       <div className="mt-4 flex gap-2 border-t border-line pt-4 dark:border-white/10 lg:mt-5">
-        <button onClick={() => setDark(!dark)} className="btn border border-line !px-3 !py-2 dark:border-[#263449]" aria-label="Theme">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
-        <a href="/" className="btn border border-line !px-3 !py-2 dark:border-[#263449]"><ExternalLink size={16} />Site</a>
-        <button onClick={logout} className="btn border border-line !px-3 !py-2 text-red-600 dark:border-[#263449]"><LogOut size={16} />Logout</button>
+        <button onClick={() => setDark(!dark)} className="btn border border-line !px-3 !py-2 dark:border-[#2A4034]" aria-label="Theme">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
+        <a href="/" className="btn border border-line !px-3 !py-2 dark:border-[#2A4034]"><ExternalLink size={16} />Site</a>
+        <button onClick={logout} className="btn border border-line !px-3 !py-2 text-red-600 dark:border-[#2A4034]"><LogOut size={16} />Logout</button>
       </div>
     </aside>
     <main className="min-w-0 p-5 md:p-8 xl:p-10">
       {!hasApi && <p className="mb-5 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
         <AlertTriangle size={18} className="shrink-0" />Local preview mode — data is stored in this browser only. Connect the backend (VITE_API_URL) for real, shared data.</p>}
       <header className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-5 dark:border-white/10">
-        <div><p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-secondary dark:text-accent">Admin workspace</p><p className="mt-1 text-sm text-muted">Portfolio content, client requests, and team operations</p></div>
+        <div className="flex items-center gap-3"><button type="button" aria-label="Open admin menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="btn border border-line !px-3 !py-2 dark:border-[#2A4034] lg:hidden"><Menu size={18} /></button><div><p className="text-[13px] font-extrabold uppercase tracking-[.18em] text-secondary dark:text-accent">Admin workspace</p><p className="mt-1 text-sm text-muted">Portfolio content, client requests, and team operations</p></div></div>
         <span className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-bold text-muted dark:border-white/10 dark:bg-nightcard">{activeNav?.label || 'Overview'}</span>
       </header>
       <div className="mx-auto w-full max-w-[1500px]">

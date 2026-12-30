@@ -1,5 +1,7 @@
 // Catches undefined identifiers (the History/Facebook/fade crash class) that
-// Vite build does not. Run `npm run lint` before every deploy (CI does).
+// Vite build does not. react/jsx-no-undef also catches <MissingIcon /> JSX
+// components, which plain no-undef misses. Run `npm run lint` before deploy.
+import react from 'eslint-plugin-react'
 const browserGlobals = Object.fromEntries(
   ['window', 'document', 'localStorage', 'sessionStorage', 'location', 'navigator',
    'fetch', 'console', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
@@ -25,7 +27,8 @@ export default [
       ecmaVersion: 'latest', sourceType: 'module', globals: browserGlobals,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
-    rules: { 'no-undef': 'error' },
+    plugins: { react },
+    rules: { 'no-undef': 'error', 'react/jsx-no-undef': 'error', 'react/jsx-uses-vars': 'error' },
   },
   {
     files: ['backend/src/**/*.js'],

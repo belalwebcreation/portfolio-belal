@@ -152,7 +152,7 @@ account by matching email; users must use their original sign-in provider.
 
 The repository intentionally has no live `.env` files. A Google client ID
 added only to the backend will not render the browser button: the frontend also
-needs `VITE_GOOGLE_CLIENT_ID` and `VITE_API_URL` in the environment that runs
+needs `VITE_GOOGLE_CLIENT_ID` in the environment that runs
 the Vite production build. Those `VITE_` values are included in the built
 frontend, so rebuild and redeploy after changing them. The backend runtime must
 also have the identical client ID as `GOOGLE_CLIENT_ID`. Repository variables
@@ -166,10 +166,14 @@ configured to pass them through.
   values with at least 32 characters, and set `ADMIN_EMAIL` / `ADMIN_PASSWORD` before running
   the backend. On startup it creates the Super Admin if missing while keeping
   an existing password. Run `npm run seed:admin` only when you want to reset it.
-- Set `VITE_API_URL` to the public API origin and `CORS_ORIGINS` to the exact
-  frontend origin. Use HTTPS. If frontend and API use different sites, set
-  `COOKIE_SAME_SITE=none`; production defaults to secure `SameSite=None`
-  refresh cookies when no override is supplied.
+- Production API routing: leave `VITE_API_URL` empty in Cloudflare Pages.
+  The Pages Function `functions/api/[[path]].js` proxies `/api/*` same-origin
+  to the Render backend (default `https://portfolio-belal.onrender.com`,
+  override with Pages env `API_ORIGIN`), so the refresh cookie is first-party
+  and persists on iPhone/Safari. Backend `COOKIE_SAME_SITE` defaults to `lax`;
+  set `none` only if a frontend calls the API cross-site directly. Keep
+  `CORS_ORIGINS` set to the exact frontend origin. After this change everyone
+  signs in once more (old cross-site cookie is replaced).
 - Add the deployed frontend domain to Google and Meta sign-in configuration.
   Configure SMTP separately if email notifications are wanted.
 - Add `VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID` to the frontend build
