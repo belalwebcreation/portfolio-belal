@@ -57,7 +57,7 @@ export const GAME_ZONES = ['home', 'projects', 'services', 'skills', 'journey', 
 
 const ZONE_VIEWS = {
   home: { pos: [0, 7.5, 37], target: [0, 3.2, 19] },
-  projects: { pos: [-15, 9.5, 27], target: [-15, 2, 7] },
+  projects: { pos: [-15, 11.8, 30.5], target: [-15, 3.0, 9.0] },
   services: { pos: [15, 9.5, 26], target: [15, 2.6, 7] },
   skills: { pos: [0, 10, 17], target: [0, 3, -2] },
   journey: { pos: [-15, 9.5, 3], target: [-15, 2.4, -15] },
@@ -165,7 +165,9 @@ function makeCanvas(w, h) {
   canvas.height = h
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = 8
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
   return { canvas, ctx: canvas.getContext('2d'), texture }
 }
 
@@ -188,21 +190,24 @@ function glowTexture() {
   return glowTextureCache
 }
 
-let scanlineTextureCache = null
-function scanlineTexture() {
-  if (scanlineTextureCache) return scanlineTextureCache
-  const made = makeCanvas(64, 64)
-  made.ctx.clearRect(0, 0, 64, 64)
-  made.ctx.fillStyle = 'rgba(214,243,91,0.55)'
-  made.ctx.fillRect(0, 0, 64, 3)
-  made.ctx.fillStyle = 'rgba(255,255,255,0.18)'
-  made.ctx.fillRect(0, 30, 64, 2)
-  made.texture.wrapS = THREE.RepeatWrapping
-  made.texture.wrapT = THREE.RepeatWrapping
-  made.texture.repeat.set(1, 5)
+let sheenTextureCache = null
+// Soft diagonal glass sheen (no repeating lines): thin scanlines moire-
+// blinked under perspective drag, a broad gradient cannot.
+function sheenTexture() {
+  if (sheenTextureCache) return sheenTextureCache
+  const made = makeCanvas(256, 256)
+  made.ctx.clearRect(0, 0, 256, 256)
+  const grad = made.ctx.createLinearGradient(0, 256, 256, 0)
+  grad.addColorStop(0, 'rgba(255,255,255,0)')
+  grad.addColorStop(0.38, 'rgba(255,255,255,0.10)')
+  grad.addColorStop(0.5, 'rgba(255,255,255,0.22)')
+  grad.addColorStop(0.62, 'rgba(255,255,255,0.08)')
+  grad.addColorStop(1, 'rgba(255,255,255,0)')
+  made.ctx.fillStyle = grad
+  made.ctx.fillRect(0, 0, 256, 256)
   made.texture.needsUpdate = true
-  scanlineTextureCache = made.texture
-  return scanlineTextureCache
+  sheenTextureCache = made.texture
+  return sheenTextureCache
 }
 
 
@@ -490,15 +495,17 @@ function GoldMat({ color = GOLD, roughness = 0.42, emissiveIntensity = 0 }) {
       emissive={color} emissiveIntensity={emissiveIntensity} />
   )
 }
-function GlassMat({ quality, color, emissive, emissiveIntensity = 0 }) {
+function GlassMat({ quality, color, emissive, emissiveIntensity = 0, matRef }) {
   if (quality === 'low') {
-    return <meshStandardMaterial color={color} emissive={emissive}
-      emissiveIntensity={emissiveIntensity} roughness={0.4} metalness={0.3} />
+    return <meshStandardMaterial ref={matRef} color={color} emissive={emissive}
+      emissiveIntensity={emissiveIntensity} roughness={0.42} metalness={0.3} />
   }
+  // Satin bezel finish: high clearcoat + low roughness strobed specular
+  // flashes past the Bloom threshold while orbiting.
   return (
-    <meshPhysicalMaterial color={color} emissive={emissive}
-      emissiveIntensity={emissiveIntensity} roughness={0.15} metalness={0.25}
-      clearcoat={0.6} clearcoatRoughness={0.22} envMapIntensity={1.15} />
+    <meshPhysicalMaterial ref={matRef} color={color} emissive={emissive}
+      emissiveIntensity={emissiveIntensity} roughness={0.35} metalness={0.25}
+      clearcoat={0.25} clearcoatRoughness={0.4} envMapIntensity={0.85} />
   )
 }
 /* Warm amber bounce at a landmark base: glow sprite + emissive ground
@@ -2070,16 +2077,162 @@ function projectItems(projects, demos) {
   return picked.slice(0, 12)
 }
 
+// Curved tiered amphitheater: rows are arcs around a focal point south
+// of the plaza so every monitor faces the viewing side, back rows sit
+// on raised terraces, and the middle row is half-column staggered
+// (brick pattern) behind the front-row gaps — no monitor hides another.
+// Row 0: y=0, R=9.2, 5.0 arc spacing, console tilt. Row 1: terrace
+// y=2, R=12, staggered. Row 2: gallery y=4, R=14.6. Rows beyond 12
+// items keep rising (y +2, R +2.6 per row) instead of breaking.
+const PLAZA_FOCAL = [-15, 22.8]
+const PLAZA_ROWS = [
+  { y: 0, radius: 9.2, tilt: -0.1, angles: [-0.815, -0.272, 0.272, 0.815] },
+  { y: 2, radius: 12, tilt: -0.04, angles: [-0.833, -0.417, 0, 0.417] },
+  { y: 4, radius: 14.6, tilt: 0.05, angles: [-0.514, -0.171, 0.171, 0.514] },
+]
+function plazaRow(row) {
+  if (PLAZA_ROWS[row]) return PLAZA_ROWS[row]
+  const extra = row - 2
+  const radius = 14.6 + extra * 2.6
+  const step = 5 / radius
+  return {
+    y: 4 + extra * 2, radius, tilt: 0.05,
+    angles: [-1.5, -0.5, 0.5, 1.5].map((k) => k * step),
+  }
+}
 function monitorLayout(count) {
   const cols = 4
   return Array.from({ length: count }, (_, i) => {
     const col = i % cols
     const row = Math.floor(i / cols)
+    const spec = plazaRow(row)
+    const angle = spec.angles[col]
     return {
-      position: [-15 + (col - 1.5) * 4.1, 0, 13.5 - row * 4.4 + Math.abs(col - 1.5) * 0.55],
-      rotationY: (1.5 - col) * 0.16,
+      position: [
+        PLAZA_FOCAL[0] + Math.sin(angle) * spec.radius,
+        spec.y,
+        PLAZA_FOCAL[1] - Math.cos(angle) * spec.radius,
+      ],
+      rotationY: -angle,
+      tilt: spec.tilt,
+      row,
     }
   })
+}
+
+// Annular-sector prism (curved terrace step) around PLAZA_FOCAL:
+// angle 0 points north (-z), positive angles swing west/east by sin.
+function terraceGeometry(rInner, rOuter, height, a0, a1, segments = 28) {
+  const pt = (r, a, y) => [PLAZA_FOCAL[0] + Math.sin(a) * r, y, PLAZA_FOCAL[1] - Math.cos(a) * r]
+  const tris = []
+  const quad = (p1, p2, p3, p4) => { tris.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4) }
+  for (let i = 0; i < segments; i += 1) {
+    const a = a0 + ((a1 - a0) * i) / segments
+    const b = a0 + ((a1 - a0) * (i + 1)) / segments
+    quad(pt(rInner, a, height), pt(rInner, b, height), pt(rOuter, b, height), pt(rOuter, a, height)) // top
+    quad(pt(rInner, b, 0), pt(rInner, b, height), pt(rInner, a, height), pt(rInner, a, 0)) // front riser
+    quad(pt(rOuter, a, 0), pt(rOuter, a, height), pt(rOuter, b, height), pt(rOuter, b, 0)) // back
+  }
+  quad(pt(rInner, a0, 0), pt(rInner, a0, height), pt(rOuter, a0, height), pt(rOuter, a0, 0))
+  quad(pt(rOuter, a1, 0), pt(rOuter, a1, height), pt(rInner, a1, height), pt(rInner, a1, 0))
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3))
+  const uv = new Float32Array((tris.length / 3) * 2)
+  for (let i = 0; i < tris.length / 3; i += 1) {
+    uv[i * 2] = tris[i * 3] * 0.22; uv[i * 2 + 1] = tris[i * 3 + 2] * 0.22
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  geo.computeVertexNormals()
+  return geo
+}
+
+function PlazaLantern({ position, dark, quality }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.55, 0]} castShadow={quality === 'high'}>
+        <cylinderGeometry args={[0.045, 0.06, 1.1, 8]} />
+        <GoldMat />
+      </mesh>
+      <mesh position={[0, 1.22, 0]}>
+        <sphereGeometry args={[0.14, 12, 10]} />
+        <meshStandardMaterial color="#FFBA52" emissive="#FFBA52"
+          emissiveIntensity={dark ? 2.2 : 0.7} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 1.42, 0]}>
+        <coneGeometry args={[0.24, 0.18, 10]} />
+        <StoneMat color={EMERALD} />
+      </mesh>
+      {quality !== 'low' && (
+        <GlowSprite position={[0, 1.22, 0]} color="#FFBA52" scale={1.7}
+          opacity={0.5} dark={dark} />
+      )}
+    </group>
+  )
+}
+
+// One curved terrace tier with gold strip edge, corner lanterns and
+// side stone stairs down to the tier below.
+function PlazaTerrace({ row, dark, quality }) {
+  const spec = plazaRow(row)
+  const geo = useMemo(
+    () => terraceGeometry(spec.radius - 1.6, spec.radius + 1.6, spec.y,
+      Math.min(...spec.angles) - 0.2, Math.max(...spec.angles) + 0.2),
+    [spec],
+  )
+  useEffect(() => () => geo.dispose(), [geo])
+  const edgePoints = useMemo(() => {
+    const a0 = Math.min(...spec.angles) - 0.2
+    const a1 = Math.max(...spec.angles) + 0.2
+    return Array.from({ length: 25 }, (_, i) => {
+      const a = a0 + ((a1 - a0) * i) / 24
+      const r = spec.radius - 1.55
+      return new THREE.Vector3(
+        PLAZA_FOCAL[0] + Math.sin(a) * r, spec.y + 0.03, PLAZA_FOCAL[1] - Math.cos(a) * r,
+      )
+    })
+  }, [spec])
+  const edgeGeo = useMemo(
+    () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePoints), 32, 0.045, 6),
+    [edgePoints],
+  )
+  useEffect(() => () => edgeGeo.dispose(), [edgeGeo])
+  const corner = (angle) => [
+    PLAZA_FOCAL[0] + Math.sin(angle) * (spec.radius - 1.15),
+    spec.y,
+    PLAZA_FOCAL[1] - Math.cos(angle) * (spec.radius - 1.15),
+  ]
+  const a0 = Math.min(...spec.angles) - 0.14
+  const a1 = Math.max(...spec.angles) + 0.14
+  const stairs = (angle, flip) => Array.from({ length: 4 }, (_, i) => {
+    const r = spec.radius - 1.9 - i * 0.42
+    return (
+      <mesh key={`${angle}-${i}`}
+        position={[
+          PLAZA_FOCAL[0] + Math.sin(angle) * r,
+          spec.y - (i + 0.5) * (spec.y / 4),
+          PLAZA_FOCAL[1] - Math.cos(angle) * r,
+        ]}
+        rotation={[0, -angle + flip, 0]} castShadow={quality === 'high'} receiveShadow>
+        <boxGeometry args={[1.15, spec.y / 4, 0.46]} />
+        <StoneMat color="#4E7A5E" />
+      </mesh>
+    )
+  })
+  return (
+    <group>
+      <mesh geometry={geo} receiveShadow castShadow={quality === 'high'}>
+        <StoneMat color={dark ? '#245C46' : '#7FAE94'} />
+      </mesh>
+      <mesh geometry={edgeGeo}>
+        <meshStandardMaterial color={GOLD} emissive={GOLD}
+          emissiveIntensity={dark ? 1.1 : 0.35} roughness={0.4} metalness={0.5} />
+      </mesh>
+      <PlazaLantern position={corner(a0)} dark={dark} quality={quality} />
+      <PlazaLantern position={corner(a1)} dark={dark} quality={quality} />
+      {stairs(a0, 0)}
+      {stairs(a1, 0)}
+    </group>
+  )
 }
 
 function itemMatchesFilter(item, filter, lang) {
@@ -2161,6 +2314,8 @@ function useMonitorTexture(item, lang) {
   const title = t(item.title, lang)
   const made = useMemo(() => {
     const m = makeCanvas(640, 512)
+    m.texture.anisotropy = 8
+    m.texture.minFilter = THREE.LinearMipmapLinearFilter
     drawMonitor(m.ctx, 640, 512, item, lang, null)
     m.texture.needsUpdate = true
     return m
@@ -2229,14 +2384,30 @@ function screenHomography(corners, width, height) {
   return `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,1)`
 }
 
-let lastScanlineWrite = -1
-function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, onSelect, onZoneClick }) {
+function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, tilt = 0, plaque, onSelect, onZoneClick }) {
   const texture = useMonitorTexture(item, lang)
   const [hovered, setHovered] = useState(false)
   const ring = useRef(null)
   const groupRef = useRef(null)
-  const scanMat = useRef(null)
+  const headRef = useRef(null)
+  const bezelMat = useRef(null)
+  const sheenMat = useRef(null)
   const screenMat = useRef(null)
+  const bezelTarget = useMemo(() => new THREE.Color(EMERALD), [])
+  const plaqueTexture = useMemo(() => {
+    if (!plaque) return null
+    const made = makeCanvas(192, 104)
+    const { ctx } = made
+    ctx.fillStyle = '#173B2F'; ctx.fillRect(0, 0, 192, 104)
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.strokeRect(5, 5, 182, 94)
+    ctx.fillStyle = GOLD
+    ctx.font = `800 56px ${FONT}`
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText(plaque, 96, 56)
+    made.texture.needsUpdate = true
+    return made.texture
+  }, [plaque])
+  useEffect(() => () => plaqueTexture?.dispose(), [plaqueTexture])
   const key = monitorKeyOf(item)
   const live = item.liveUrl || item.live
   const isLive = useGameStore((state) => state.liveMonitor?.key === key)
@@ -2251,16 +2422,27 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1)
     const dist = aspect < 0.8 ? 11.5 : aspect < 1.25 ? 9 : 7.4
     const nx = Math.sin(rotationY); const nz = Math.cos(rotationY)
-    const center = [position[0] + nx * 0.21, 2.75, position[2] + nz * 0.21]
+    const cosT = Math.cos(tilt); const sinT = Math.sin(tilt)
+    // Screen centre in world: terrace height + head height + tilt offset.
+    const center = [
+      position[0] + nx * 0.21 * cosT,
+      position[1] + 2.75 - 0.21 * sinT,
+      position[2] + nz * 0.21 * cosT,
+    ]
+    const normal = [nx * cosT, -sinT, nz * cosT]
     store.setLiveMonitor({
       key, url: live, item, phase: 'flying',
       title: t(item.title, lang) || t(item.title, 'en'),
     })
     store.requestFly('projects', null, {
-      pos: [center[0] + nx * dist, center[1] + 0.35, center[2] + nz * dist],
+      pos: [
+        center[0] + normal[0] * dist,
+        center[1] + normal[1] * dist + 0.35,
+        center[2] + normal[2] * dist,
+      ],
       target: center,
     })
-  }, [item, key, live, lang, onSelect, position, rotationY])
+  }, [item, key, live, lang, onSelect, position, rotationY, tilt])
 
   // Drawer "Preview" requests this monitor by key.
   const liveRequest = useGameStore((state) => state.liveRequest)
@@ -2272,11 +2454,22 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     }
   }, [liveRequest, key, activate])
 
-  useFrame(({ clock, camera, gl }) => {
-    // One shared scanline offset write per frame across all monitors.
-    if (clock.elapsedTime !== lastScanlineWrite) {
-      lastScanlineWrite = clock.elapsedTime
-      scanlineTexture().offset.y = -((clock.elapsedTime * 0.22) % 1)
+  useFrame(({ clock, camera, gl }, delta) => {
+    // Hover grow/glow damped in-frame: React state jumps blinked when
+    // the cursor crossed monitors mid-drag.
+    const dt = Math.min(delta, 0.05)
+    const hoverTarget = hovered && !isLive ? 1 : 0
+    if (headRef.current) {
+      const target = isLive ? 1 : 1 + hoverTarget * 0.06
+      const next = THREE.MathUtils.damp(headRef.current.scale.x, target, 10, dt)
+      headRef.current.scale.setScalar(next)
+    }
+    if (bezelMat.current) {
+      bezelTarget.set(hoverTarget ? '#245C46' : EMERALD)
+      bezelMat.current.color.lerp(bezelTarget, 1 - Math.exp(-10 * dt))
+      bezelMat.current.emissiveIntensity = THREE.MathUtils.damp(
+        bezelMat.current.emissiveIntensity, hoverTarget ? 0.22 : 0.04, 10, dt,
+      )
     }
     if (ring.current) {
       const sc = 1 + Math.sin(clock.elapsedTime * 2.6) * 0.06
@@ -2287,9 +2480,9 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     group.getWorldPosition(scratch.v)
     scratch.v.y += 2.75 // screen centre, not the pedestal foot
     const dist = camera.position.distanceTo(scratch.v)
-    if (scanMat.current) { // moire guard: fade scanlines out past ~22 units
+    if (sheenMat.current) { // soft sheen fades out past ~22 units
       const fade = clamp((30 - dist) / 8, 0, 1)
-      scanMat.current.opacity = (dark ? 0.07 : 0.04) * fade * (isLive ? 0 : 1)
+      sheenMat.current.opacity = (dark ? 0.5 : 0.3) * fade * (isLive ? 0 : 1)
     }
     const restoreScreen = () => {
       // Panel hidden (facing away / too far / off-screen): bring the
@@ -2299,16 +2492,22 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     if (!isLive) { restoreScreen(); return }
     const panel = document.getElementById('live-monitor-panel')
     if (!panel) { restoreScreen(); return }
-    scratch.normal.set(Math.sin(rotationY), 0, Math.cos(rotationY))
+    scratch.normal.set(
+      Math.sin(rotationY) * Math.cos(tilt), -Math.sin(tilt), Math.cos(rotationY) * Math.cos(tilt),
+    )
     scratch.toCam.copy(camera.position).sub(scratch.v).normalize()
     const facing = scratch.normal.dot(scratch.toCam)
     if (facing < 0.18 || dist > 30) {
       panel.style.visibility = 'hidden'; restoreScreen(); return
     }
     const rect = gl.domElement.getBoundingClientRect()
-    const corners = [[-1.525, 3.97], [1.525, 3.97], [1.525, 1.53], [-1.525, 1.53]]
+    // Screen corners in outer-group space, tilt applied (terrace height
+    // rides in group.matrixWorld via position[1]).
+    const cosT = Math.cos(tilt); const sinT = Math.sin(tilt)
+    const corners = [[-1.525, 1.22], [1.525, 1.22], [1.525, -1.22], [-1.525, -1.22]]
       .map(([lx, ly]) => {
-        scratch.v.set(lx, ly, 0.21).applyMatrix4(group.matrixWorld).project(camera)
+        scratch.v.set(lx, 2.75 + ly * cosT - 0.21 * sinT, ly * sinT + 0.21 * cosT)
+          .applyMatrix4(group.matrixWorld).project(camera)
         return [
           rect.left + ((scratch.v.x + 1) / 2) * rect.width,
           rect.top + ((1 - scratch.v.y) / 2) * rect.height,
@@ -2322,9 +2521,6 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     panel.style.transform = transform
     if (screenMat.current) screenMat.current.opacity = 0
   })
-  // No hover grow while live: matrix3d is computed from the outer
-  // group, so scaling the bezel would detach it from the iframe.
-  const scale = isLive ? 1 : hovered ? 1.06 : 1
   return (
     <group ref={groupRef} position={position} rotation={[0, rotationY, 0]}>
       {matched && (
@@ -2348,9 +2544,16 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
           <GoldMat />
         </mesh>
       </GlbSlot>
+      {plaqueTexture && (
+        <mesh position={[0, 0.55, 0.47]} rotation={[-0.08, 0, 0]}>
+          <planeGeometry args={[0.66, 0.36]} />
+          <meshBasicMaterial map={plaqueTexture} toneMapped={false} />
+        </mesh>
+      )}
       <group
+        ref={headRef}
         position={[0, 2.75, 0]}
-        scale={scale}
+        rotation={[tilt, 0, 0]}
         userData={{ interactive: true }}
         onClick={(e) => {
           if (useGameStore.getState().earthMode && e.delta > 6) return
@@ -2361,25 +2564,30 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
           e.stopPropagation()
           activate()
         }}
-        onPointerOver={(e) => { e.stopPropagation(); setHovered(true); setPointer(true) }}
+        onPointerOver={(e) => {
+          // Drag guard: crossing monitors with the button held must not
+          // fire hover grow/glow (that read as blink while orbiting).
+          if (e.buttons !== 0) return
+          e.stopPropagation(); setHovered(true); setPointer(true)
+        }}
         onPointerOut={() => { setHovered(false); setPointer(false) }}
       >
         <RoundedBox args={[3.3, 2.65, 0.16]} radius={0.07} castShadow>
-          <GlassMat quality={quality}
-            color={hovered && !isLive ? '#245C46' : EMERALD}
-            emissive={LIME}
-            emissiveIntensity={hovered && !isLive ? 0.22 : 0.04} />
+          <GlassMat quality={quality} matRef={bezelMat}
+            color={EMERALD} emissive={LIME} emissiveIntensity={0.04} />
         </RoundedBox>
-        {/* Screen / scanline gaps widened (bezel front z=0.08) vs z-fight */}
+        {/* Screen opaque unless dimmed/live (always-transparent sorted
+            against glow/sheen and shimmered); toneMapped softens whites
+            under the Bloom threshold. Bezel front z=0.08, screen 0.14. */}
         <mesh position={[0, 0, 0.14]}>
           <planeGeometry args={[3.05, 2.44]} />
-          <meshBasicMaterial ref={screenMat} map={texture} toneMapped={false} transparent
-            opacity={dimmed ? 0.42 : 1} />
+          <meshBasicMaterial ref={screenMat} map={texture} toneMapped
+            transparent={dimmed || isLive} opacity={dimmed ? 0.42 : 1} />
         </mesh>
         <mesh position={[0, 0, 0.2]} renderOrder={4}>
           <planeGeometry args={[3.05, 2.44]} />
-          <meshBasicMaterial ref={scanMat} map={scanlineTexture()} transparent
-            opacity={dark ? 0.07 : 0.04}
+          <meshBasicMaterial ref={sheenMat} map={sheenTexture()} transparent
+            opacity={dark ? 0.5 : 0.3}
             blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh position={[0, -1.48, 0.02]}>
@@ -2398,8 +2606,15 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
 function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, onZoneClick }) {
   const layout = useMemo(() => monitorLayout(items.length), [items.length])
   const filtering = filter && filter !== 'all'
+  const terraceRows = useMemo(
+    () => [...new Set(layout.map((slot) => slot.row))].filter((row) => row >= 1),
+    [layout],
+  )
   return (
     <group>
+      {terraceRows.map((row) => (
+        <PlazaTerrace key={`terrace-${row}`} row={row} dark={dark} quality={quality} />
+      ))}
       {items.map((item, i) => {
         const matched = itemMatchesFilter(item, filter, lang)
         return (
@@ -2413,6 +2628,8 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
             dimmed={Boolean(filtering && !matched)}
             position={layout[i].position}
             rotationY={layout[i].rotationY}
+            tilt={layout[i].tilt}
+            plaque={i < 4 ? `0${i + 1}` : undefined}
             onSelect={onSelectProject}
             onZoneClick={onZoneClick}
           />
@@ -2424,8 +2641,10 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
           width={5} height={1.6} position={[-15, 2.6, 9]}
         />
       )}
-      {quality !== 'low' && <GlowSprite position={[-15, 4.2, 8]} color={GOLD} scale={13} opacity={0.13} dark={dark} />}
-      <ZoneSign zone="projects" lang={lang} position={[-15, 0, 18.6]} />
+      {/* Ground-level warm bounce wash instead of the giant mid-air
+          glow sprite that sorted against the monitor screens. */}
+      <WarmBounce position={[-15, 0, 12.5]} dark={dark} quality={quality} scale={9} />
+      <ZoneSign zone="projects" lang={lang} position={[-22.5, 0, 17.8]} />
     </group>
   )
 }
@@ -2523,7 +2742,7 @@ function ServicesBays({ services, lang, dark, quality }) {
       {grouped.map((group, i) => (
         <ServiceBay key={group.key} group={group} lang={lang} dark={dark} quality={quality} position={[9.6 + i * 5.4, 0, 7.5]} />
       ))}
-      {quality !== 'low' && <GlowSprite position={[15, 4.2, 8]} color={LIME} scale={13} opacity={0.12} dark={dark} />}
+      <WarmBounce position={[15, 0, 11]} dark={dark} quality={quality} scale={9} />
       <ZoneSign zone="services" lang={lang} position={[15, 0, 15.2]} />
     </group>
   )
