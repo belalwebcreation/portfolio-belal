@@ -578,15 +578,54 @@ function LabelPlane({ title, sub, lines, accent, width = 4, height = 2, position
   )
 }
 
+// Sign heights stagger per zone so labels never line up/overlap at the
+// initial framing; labels billboard around Y, shrink and fade with
+// camera distance, and only the active (or nearest) zone is full
+// opacity — distant signs stay as quiet wayfinding, not a wall of text.
+const SIGN_HEIGHTS = {
+  home: 1.9, projects: 2.35, services: 2.0, skills: 2.5,
+  journey: 2.1, team: 2.4, blog: 1.95, contact: 2.3,
+}
+
 function ZoneSign({ zone, lang, position, rotationY = 0 }) {
   const label = ZONE_LABELS[zone]
+  const activeZone = useGameStore((state) => state.zone)
+  const groupRef = useRef(null)
+  const boardRef = useRef(null)
+  const materialRef = useRef(null)
+  const worldPos = useMemo(() => new THREE.Vector3(), [])
+  const texture = useLabelTexture({ title: t(label, lang), w: 640, h: 198 })
+  const height = SIGN_HEIGHTS[zone] || 2.1
+  useFrame(({ camera }) => {
+    const group = groupRef.current
+    const board = boardRef.current
+    const material = materialRef.current
+    if (!group || !board || !material) return
+    group.getWorldPosition(worldPos)
+    const dist = camera.position.distanceTo(worldPos)
+    // Billboard around Y so a sign is never seen edge/back-on.
+    board.rotation.y = Math.atan2(
+      camera.position.x - worldPos.x, camera.position.z - worldPos.z,
+    ) - group.rotation.y
+    // Smaller with distance (never billboard-huge up close either).
+    const scale = clamp(30 / Math.max(dist, 1), 0.55, 1)
+    board.scale.setScalar(scale)
+    // Fade far signs; active zone stays readable, others cap lower.
+    const near = clamp((58 - dist) / 30, 0, 1) // 1 at <=28, 0 at >=58
+    const cap = zone === activeZone ? 1 : 0.62
+    material.opacity = 0.14 + near * (cap - 0.14)
+  })
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 0.8, 0]}>
-        <cylinderGeometry args={[0.07, 0.09, 1.6, 8]} />
+    <group ref={groupRef} position={position} rotation={[0, rotationY, 0]}>
+      <mesh position={[0, height / 2 - 0.25, 0]}>
+        <cylinderGeometry args={[0.06, 0.08, height - 0.5, 8]} />
         <meshStandardMaterial color={GOLD} roughness={0.45} metalness={0.55} />
       </mesh>
-      <LabelPlane title={t(label, lang)} width={3.4} height={1.05} position={[0, 2.05, 0]} />
+      <mesh ref={boardRef} position={[0, height, 0]}>
+        <planeGeometry args={[2.55, 0.79]} />
+        <meshBasicMaterial ref={materialRef} map={texture} transparent
+          opacity={0.6} toneMapped={false} depthWrite={false} />
+      </mesh>
     </group>
   )
 }
@@ -2341,7 +2380,6 @@ function EarthCamera({ onUserInteract }) {
   const flight = useRef(null)
   const lastNonce = useRef(0)
   const lastNotify = useRef(0)
-  const flyRequest = useGameStore((state) => state.flyRequest)
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
   const interactRef = useRef(onUserInteract)
@@ -2353,6 +2391,17 @@ function EarthCamera({ onUserInteract }) {
     lastNotify.current = now
     interactRef.current?.()
   }, [])
+
+  // Cancel a flight and hand the camera back to the user controls.
+  // Only real canvas pointer/wheel input calls this — HUD pills and the
+  // drawer opening must never cancel a flight they just started.
+  const cancelFlight = useCallback((notify = true) => {
+    if (!flight.current) return
+    flight.current = null
+    const controls = controlsRef.current
+    if (controls) controls.enabled = true
+    if (notify) notifyInteract()
+  }, [notifyInteract])
 
   // Configure controls + cancel-on-grab listeners.
   useEffect(() => {
@@ -2382,16 +2431,19 @@ function EarthCamera({ onUserInteract }) {
     target.z = clamp(target.z, -TARGET_BOX.z, TARGET_BOX.z)
     controls.setTarget(target.x, target.y, target.z, false)
 
-    const onControlStart = () => { flight.current = null; notifyInteract() }
-    controls.addEventListener('controlstart', onControlStart)
     const dom = gl.domElement
-    // Wheel emits no controlstart; cancel + notify (throttled) ourselves.
-    const onWheel = () => { flight.current = null; notifyInteract(600) }
+    // Cancel ONLY on real canvas input (target is the canvas itself).
+    // HUD/drawer pointer events never reach these listeners, and the
+    // controls are pinned to the canvas element below, so clicking a
+    // pill cannot truck the camera or cancel its own flight.
+    const onWheel = (event) => {
+      if (event.target !== dom) return
+      if (flight.current) cancelFlight()
+      else notifyInteract(600)
+    }
     dom.addEventListener('wheel', onWheel, { passive: true })
-    // Pointer down mid-flight cancels even before a drag starts; a plain
-    // landmark click still lands afterwards and starts its own flight.
-    const onPointerDown = () => {
-      if (flight.current) { flight.current = null; notifyInteract() }
+    const onPointerDown = (event) => {
+      if (event.target === dom) cancelFlight()
     }
     dom.addEventListener('pointerdown', onPointerDown)
     // Ctrl/meta + left-drag = tilt+orbit (trackpads have no right-drag).
@@ -2406,47 +2458,60 @@ function EarthCamera({ onUserInteract }) {
     window.addEventListener('pointerdown', onKeyPointerDown, true)
     window.addEventListener('pointerup', onPointerUp)
     return () => {
-      controls.removeEventListener('controlstart', onControlStart)
       dom.removeEventListener('wheel', onWheel)
       dom.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointerdown', onKeyPointerDown, true)
       window.removeEventListener('pointerup', onPointerUp)
     }
-  }, [camera, gl, notifyInteract])
+  }, [camera, gl, notifyInteract, cancelFlight])
 
-  // Consume fly requests (HUD pills, Reset, landmark click/double-click).
+  // Consume fly requests (HUD pills, Reset, landmark click/double-click)
+  // via a store subscription so a request can never be missed by effect
+  // ordering, plus an initial check for a request made before mount.
   useEffect(() => {
-    const controls = controlsRef.current
-    if (!controls || !flyRequest || flyRequest.nonce === lastNonce.current) return
-    lastNonce.current = flyRequest.nonce
-    const view = ZONE_VIEWS[flyRequest.zone] || ZONE_VIEWS.home
-    const toTarget = new THREE.Vector3(...view.target)
-    const toPos = new THREE.Vector3(...view.pos)
-    if (flyRequest.point) {
-      // Frame the double-clicked point from the current viewing side.
-      toTarget.set(
-        clamp(flyRequest.point[0], -TARGET_BOX.x, TARGET_BOX.x),
-        clamp(flyRequest.point[1], 0.5, 14),
-        clamp(flyRequest.point[2], -TARGET_BOX.z, TARGET_BOX.z),
-      )
-      const dir = camera.position.clone().sub(toTarget)
-      dir.y = 0
-      if (dir.lengthSq() < 0.01) dir.set(0, 0, 1)
-      dir.normalize()
-      const dist = clamp(camera.position.distanceTo(toTarget) * 0.55, 11, 20)
-      toPos.copy(toTarget).addScaledVector(dir, dist)
-      toPos.y = Math.min(toTarget.y + dist * 0.55, 30)
+    const startFlight = (request) => {
+      const controls = controlsRef.current
+      if (!controls || !request || request.nonce === lastNonce.current) return
+      lastNonce.current = request.nonce
+      const view = ZONE_VIEWS[request.zone] || ZONE_VIEWS.home
+      const toTarget = new THREE.Vector3(...view.target)
+      const toPos = new THREE.Vector3(...view.pos)
+      if (request.point) {
+        // Frame the double-clicked point from the current viewing side.
+        toTarget.set(
+          clamp(request.point[0], -TARGET_BOX.x, TARGET_BOX.x),
+          clamp(request.point[1], 0.5, 14),
+          clamp(request.point[2], -TARGET_BOX.z, TARGET_BOX.z),
+        )
+        const dir = camera.position.clone().sub(toTarget)
+        dir.y = 0
+        if (dir.lengthSq() < 0.01) dir.set(0, 0, 1)
+        dir.normalize()
+        const dist = clamp(camera.position.distanceTo(toTarget) * 0.55, 11, 20)
+        toPos.copy(toTarget).addScaledVector(dir, dist)
+        toPos.y = Math.min(toTarget.y + dist * 0.55, 30)
+      }
+      const fromPos = camera.position.clone()
+      const fromTarget = controls.getTarget(new THREE.Vector3())
+      const travel = fromPos.distanceTo(toPos)
+      flight.current = {
+        t: 0,
+        duration: clamp(1.5 + travel * 0.018, 1.7, 2.3), // ~2.2s cross-island
+        lift: clamp(travel * 0.35, 2.5, 16),
+        fromPos, fromTarget, toPos, toTarget,
+      }
+      // User controls off during the flight: their damping/update can
+      // never fight or snap back the arc. Canvas pointer/wheel still
+      // cancels instantly via cancelFlight above.
+      controls.enabled = false
     }
-    const fromPos = camera.position.clone()
-    const fromTarget = controls.getTarget(new THREE.Vector3())
-    const travel = fromPos.distanceTo(toPos)
-    flight.current = {
-      t: 0,
-      duration: clamp(1.5 + travel * 0.018, 1.7, 2.3), // ~2.2s cross-island
-      lift: clamp(travel * 0.35, 2.5, 16),
-      fromPos, fromTarget, toPos, toTarget,
-    }
-  }, [flyRequest, camera])
+    startFlight(useGameStore.getState().flyRequest)
+    return useGameStore.subscribe((state, prev) => {
+      if (state.flyRequest && state.flyRequest !== prev.flyRequest) {
+        startFlight(state.flyRequest)
+      }
+    })
+  }, [camera])
 
   const scratch = useMemo(() => ({
     pos: new THREE.Vector3(), target: new THREE.Vector3(),
@@ -2464,11 +2529,20 @@ function EarthCamera({ onUserInteract }) {
       scratch.pos.lerpVectors(active.fromPos, active.toPos, k)
       scratch.pos.y += Math.sin(k * Math.PI) * active.lift // parabolic arc
       scratch.target.lerpVectors(active.fromTarget, active.toTarget, k)
+      // Drive the camera directly (guaranteed to move), then sync the
+      // controls' internal spherical/target so handing control back at
+      // the end of the flight does not snap.
+      camera.position.copy(scratch.pos)
+      camera.lookAt(scratch.target)
       controls.setLookAt(
         scratch.pos.x, scratch.pos.y, scratch.pos.z,
         scratch.target.x, scratch.target.y, scratch.target.z, false,
       )
-      if (active.t >= 1) flight.current = null
+      controls.update(0)
+      if (active.t >= 1) {
+        flight.current = null
+        controls.enabled = true
+      }
       return
     }
     // Clamp the pan target to the island, shifting camera + target
@@ -2488,7 +2562,9 @@ function EarthCamera({ onUserInteract }) {
     }
   })
 
-  return <CameraControls ref={controlsRef} makeDefault />
+  // domElement pinned to the canvas: HUD pills/drawer (siblings of the
+  // canvas wrap) can never truck/orbit the camera or cancel a flight.
+  return <CameraControls ref={controlsRef} makeDefault domElement={gl.domElement} />
 }
 
 /* Invisible per-zone click targets (earth mode only). Single click
