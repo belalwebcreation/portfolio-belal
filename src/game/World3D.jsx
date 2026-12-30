@@ -329,6 +329,197 @@ const aoTexture = () => cachedTex('ao', 128, 128, (ctx, w, h) => {
   grad.addColorStop(1, 'rgba(2,14,8,0)')
   ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h)
 })
+/* Priority-3 PBR-ish procedural textures: rock strata, carved stone,
+ * brushed gold, alpha leaf-cluster / fern cards. All painted locally. */
+const rockStrataTexture = () => cachedTex('rockstrata', 512, 512, (ctx, w, h) => {
+  ctx.fillStyle = '#77826F'; ctx.fillRect(0, 0, w, h)
+  for (let band = 0; band < 26; band += 1) {
+    const y = (band / 26) * h
+    const v = 78 + Math.floor(hash1(band * 7 + 3) * 62)
+    ctx.fillStyle = `rgba(${v * 0.82},${v},${v * 0.78},0.55)`
+    ctx.beginPath(); ctx.moveTo(0, y)
+    for (let x = 0; x <= w; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.02 + band) * 7)
+    ctx.lineTo(w, y + 22); ctx.lineTo(0, y + 22); ctx.closePath(); ctx.fill()
+  }
+  for (let i = 0; i < 5200; i += 1) {
+    const v = 55 + Math.floor(hash1(i * 11 + 5) * 115)
+    ctx.fillStyle = `rgba(${v * 0.8},${v},${v * 0.75},${0.25 + hash1(i) * 0.5})`
+    ctx.fillRect(hash1(i * 3 + 71) * w, hash1(i * 5 + 72) * h, 2 + hash1(i * 7) * 7, 1 + hash1(i * 13) * 3)
+  }
+  for (let i = 0; i < 130; i += 1) { // moss flecks in the strata
+    ctx.fillStyle = 'rgba(52,110,66,0.35)'
+    ctx.beginPath(); ctx.arc(hash1(i * 17 + 81) * w, hash1(i * 19 + 82) * h, 3 + hash1(i) * 11, 0, 7); ctx.fill()
+  }
+}, 6)
+const rockBumpTexture = () => {
+  const tex = cachedTex('rockbump', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h)
+    for (let band = 0; band < 26; band += 1) {
+      const v = 70 + Math.floor(hash1(band * 7 + 3) * 110)
+      ctx.fillStyle = `rgb(${v},${v},${v})`
+      ctx.fillRect(0, (band / 26) * h, w, 9 + hash1(band) * 12)
+    }
+    for (let i = 0; i < 5200; i += 1) {
+      const v = 55 + Math.floor(hash1(i * 11 + 5) * 140)
+      ctx.fillStyle = `rgb(${v},${v},${v})`
+      ctx.fillRect(hash1(i * 3 + 71) * w, hash1(i * 5 + 72) * h, 3, 2)
+    }
+  }, 6)
+  tex.colorSpace = THREE.NoColorSpace
+  return tex
+}
+const rockRoughTexture = () => {
+  const tex = cachedTex('rockrough', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#D8D8D8'; ctx.fillRect(0, 0, w, h)
+    for (let i = 0; i < 900; i += 1) {
+      const v = 150 + Math.floor(hash1(i * 7 + 91) * 95)
+      ctx.fillStyle = `rgb(${v},${v},${v})`
+      ctx.beginPath(); ctx.arc(hash1(i * 3 + 92) * w, hash1(i * 5 + 93) * h, 4 + hash1(i) * 20, 0, 7); ctx.fill()
+    }
+  }, 6)
+  tex.colorSpace = THREE.NoColorSpace
+  return tex
+}
+const stoneTexture = () => cachedTex('stone', 384, 384, (ctx, w, h) => {
+  ctx.fillStyle = '#9DB3A2'; ctx.fillRect(0, 0, w, h)
+  const rows = 6
+  for (let r = 0; r < rows; r += 1) {
+    const y = (r / rows) * h; const bh = h / rows
+    const offset = r % 2 ? -64 : 0
+    for (let x = offset; x < w; x += 128) {
+      const v = 132 + Math.floor(hash1(r * 31 + x) * 52)
+      ctx.fillStyle = `rgb(${v * 0.82},${v},${v * 0.86})`
+      ctx.fillRect(x + 3, y + 3, 122, bh - 6)
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(x + 3, y + 3, 122, 5)
+      ctx.fillStyle = 'rgba(8,30,20,0.28)'; ctx.fillRect(x + 3, y + bh - 9, 122, 6)
+    }
+  }
+  for (let i = 0; i < 2600; i += 1) {
+    const v = 80 + Math.floor(hash1(i * 11 + 101) * 110)
+    ctx.fillStyle = `rgba(${v * 0.8},${v},${v * 0.85},0.4)`
+    ctx.fillRect(hash1(i * 3 + 102) * w, hash1(i * 5 + 103) * h, 2, 2)
+  }
+}, 2)
+const stoneBumpTexture = () => {
+  const tex = cachedTex('stonebump', 384, 384, (ctx, w, h) => {
+    ctx.fillStyle = '#6E6E6E'; ctx.fillRect(0, 0, w, h)
+    const rows = 6
+    for (let r = 0; r < rows; r += 1) {
+      const y = (r / rows) * h; const bh = h / rows
+      const offset = r % 2 ? -64 : 0
+      for (let x = offset; x < w; x += 128) {
+        const v = 128 + Math.floor(hash1(r * 31 + x) * 60)
+        ctx.fillStyle = `rgb(${v},${v},${v})`
+        ctx.fillRect(x + 3, y + 3, 122, bh - 6)
+      }
+    }
+  }, 2)
+  tex.colorSpace = THREE.NoColorSpace
+  return tex
+}
+const brushedGoldTexture = () => cachedTex('goldbrush', 256, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#C9A86A'; ctx.fillRect(0, 0, w, h)
+  for (let i = 0; i < 900; i += 1) {
+    const y = hash1(i * 3 + 111) * h
+    ctx.strokeStyle = hash1(i) > 0.5 ? 'rgba(255,232,178,0.35)' : 'rgba(120,88,38,0.32)'
+    ctx.lineWidth = 1
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y + (hash1(i * 7) - 0.5) * 4); ctx.stroke()
+  }
+}, 2)
+const goldRoughTexture = () => {
+  const tex = cachedTex('goldrough', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#7A7A7A'; ctx.fillRect(0, 0, w, h)
+    for (let i = 0; i < 700; i += 1) {
+      const v = 80 + Math.floor(hash1(i * 7 + 121) * 90)
+      ctx.strokeStyle = `rgb(${v},${v},${v})`
+      const y = hash1(i * 3 + 122) * h
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke()
+    }
+  }, 2)
+  tex.colorSpace = THREE.NoColorSpace
+  return tex
+}
+const leafClusterTexture = () => cachedTex('leafcluster', 256, 256, (ctx, w, h) => {
+  ctx.clearRect(0, 0, w, h)
+  for (let i = 0; i < 240; i += 1) {
+    const a = hash1(i * 3 + 131) * Math.PI * 2
+    const r = Math.sqrt(hash1(i * 5 + 132)) * 104
+    const x = 128 + Math.cos(a) * r; const y = 128 + Math.sin(a) * r * 0.82
+    const len = 15 + hash1(i * 7) * 24; const g = 78 + Math.floor(hash1(i * 11) * 112)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a + 0.6)
+    ctx.fillStyle = `rgba(${g * 0.38},${g},${g * 0.52},0.96)`
+    ctx.beginPath(); ctx.ellipse(len / 2, 0, len / 2, len * 0.2, 0, 0, 7); ctx.fill()
+    ctx.strokeStyle = 'rgba(214,243,91,0.35)'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke()
+    ctx.restore()
+  }
+})
+const fernTexture = () => cachedTex('fern', 192, 192, (ctx, w, h) => {
+  ctx.clearRect(0, 0, w, h)
+  for (let frond = 0; frond < 9; frond += 1) {
+    const lean = (frond / 8 - 0.5) * 1.7
+    const topX = 96 + Math.sin(lean) * 78; const topY = 14 + Math.abs(lean) * 42
+    const g = 92 + Math.floor(hash1(frond * 13) * 80)
+    ctx.strokeStyle = `rgba(${g * 0.4},${g},${g * 0.52},0.98)`
+    ctx.lineWidth = 2.4
+    ctx.beginPath(); ctx.moveTo(96, h)
+    ctx.quadraticCurveTo(96 + Math.sin(lean) * 30, h * 0.55, topX, topY); ctx.stroke()
+    for (let leaflet = 0; leaflet < 11; leaflet += 1) {
+      const k = leaflet / 11
+      const x = 96 + (topX - 96) * k * k; const y = h - (h - topY) * k
+      const len = 26 * (1 - k * 0.75)
+      ctx.lineWidth = 1.7
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len, y - len * 0.42); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y - len * 0.42); ctx.stroke()
+    }
+  }
+})
+
+/* Shared architecture materials (stone / brushed gold / clearcoat glass).
+ * Clearcoat physical material is quality-gated: low keeps standard. */
+function StoneMat({ color = EMERALD, roughness = 0.82, metalness = 0.08 }) {
+  return (
+    <meshStandardMaterial map={stoneTexture()} bumpMap={stoneBumpTexture()}
+      bumpScale={0.55} color={color} roughness={roughness} metalness={metalness} />
+  )
+}
+function GoldMat({ color = GOLD, roughness = 0.42, emissiveIntensity = 0 }) {
+  return (
+    <meshStandardMaterial map={brushedGoldTexture()} roughnessMap={goldRoughTexture()}
+      color={color} roughness={roughness} metalness={0.62}
+      emissive={color} emissiveIntensity={emissiveIntensity} />
+  )
+}
+function GlassMat({ quality, color, emissive, emissiveIntensity = 0 }) {
+  if (quality === 'low') {
+    return <meshStandardMaterial color={color} emissive={emissive}
+      emissiveIntensity={emissiveIntensity} roughness={0.4} metalness={0.3} />
+  }
+  return (
+    <meshPhysicalMaterial color={color} emissive={emissive}
+      emissiveIntensity={emissiveIntensity} roughness={0.15} metalness={0.25}
+      clearcoat={0.6} clearcoatRoughness={0.22} envMapIntensity={1.15} />
+  )
+}
+/* Warm amber bounce at a landmark base: glow sprite + emissive ground
+ * wash (no extra point light — the light budget stays capped). */
+function WarmBounce({ position, dark, quality, scale = 5.2 }) {
+  if (quality === 'low') return null
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.23, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+        <circleGeometry args={[scale * 0.52, 28]} />
+        <meshBasicMaterial map={aoTexture()} color="#FFBA52" transparent
+          opacity={dark ? 0.34 : 0.16} depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          polygonOffset polygonOffsetFactor={-4} polygonOffsetUnits={-8} />
+      </mesh>
+      <GlowSprite position={[0, 0.8, 0.6]} color="#FFBA52" scale={scale}
+        opacity={dark ? 0.34 : 0.18} dark={dark} />
+    </group>
+  )
+}
+
 // Crossed alpha cards (X shape) for grass tufts, origin at ground.
 function crossedCardGeometry(w = 0.85, h = 0.62) {
   const planes = [0, Math.PI / 2].map((a) => {
@@ -791,13 +982,15 @@ function PathStrip({ from, to, dark }) {
   const angle = Math.atan2(dx, dz)
   return (
     <group position={[(from[0] + to[0]) / 2, 0, (from[1] + to[1]) / 2]} rotation={[0, angle, 0]}>
-      <mesh position={[0, 0.075, 0]} receiveShadow>
+      {/* Layer stack: island top 0.00, pad 0.04, stream 0.08,
+          path 0.10 (top 0.145), lime rail 0.17, zone ring 0.19 */}
+      <mesh position={[0, 0.10, 0]} receiveShadow>
         <boxGeometry args={[2.3, 0.09, length]} />
         <meshStandardMaterial color={dark ? '#123528' : '#8FAE94'} roughness={0.95}
           polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
       </mesh>
       {[-1.08, 1.08].map((x) => (
-        <mesh key={x} position={[x, 0.16, 0]}>
+        <mesh key={x} position={[x, 0.17, 0]}>
           <boxGeometry args={[0.09, 0.05, length]} />
           <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 0.85 : 0.25} />
         </mesh>
@@ -809,12 +1002,12 @@ function PathStrip({ from, to, dark }) {
 function ZonePad({ center, radius, scaleX = 1, dark, accent = LIME }) {
   return (
     <group position={[center[0], 0, center[1]]} scale={[scaleX, 1, 1]}>
-      <mesh position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[radius, 40]} />
         <meshStandardMaterial color={dark ? '#1C4A38' : '#A9CFA9'} roughness={1}
           polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
       </mesh>
-      <mesh position={[0, 0.26, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.19, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[radius - 0.16, radius, 48]} />
         <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={dark ? 0.7 : 0.2} transparent opacity={0.9}
           polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
@@ -843,7 +1036,7 @@ const ROCK_TONES = ['#5F7263', '#4C5D52', '#6E7F68', '#3E4A42', '#7A8A72']
 /* Instanced GLB trees: one InstancedMesh per sub-mesh of pine-tree.glb
  * (2-3 draw calls for every tree), randomized scale/rotation per tree.
  * Falls back to the procedural forest while loading or on error. */
-function GlbInstancedTrees({ draco, fallback }) {
+function GlbInstancedTrees({ draco, fallback, high = false }) {
   const { scene } = useGLTF('/models/pine-tree.glb', draco ? '/draco/' : false, true)
   const parts = useMemo(() => {
     scene.updateMatrixWorld(true)
@@ -877,7 +1070,7 @@ function GlbInstancedTrees({ draco, fallback }) {
       {parts.map((part, pi) => (
         <instancedMesh key={pi} ref={(el) => { refs.current[pi] = el }}
           args={[part.geometry, part.material, TREES.length]}
-          castShadow receiveShadow frustumCulled={false} />
+          castShadow={high} receiveShadow frustumCulled={false} />
       ))}
     </group>
   )
@@ -925,6 +1118,9 @@ function Nature({ dark, quality }) {
       canopy,
       rock,
       grassCard: crossedCardGeometry(),
+      leafCard: new THREE.PlaneGeometry(1.7, 1.3),
+      fernCard: crossedCardGeometry(1.05, 0.8),
+      bush: displaced(new THREE.IcosahedronGeometry(0.72, 1), 0.2, 2.2, 14),
       aoDisc: new THREE.CircleGeometry(1, 20),
     }
   }, [])
@@ -932,11 +1128,11 @@ function Nature({ dark, quality }) {
 
   const forest = useMemo(() => {
     const pineTrunks = []; const boughLayers = [[], [], [], [], [], []]
-    const broadTrunks = []; const branches = []; const canopies = []; const ao = []
+    const broadTrunks = []; const branches = []; const canopies = []; const leafCards = []; const ao = []
     TREES.forEach(([x, z, s], i) => {
       const rot = hash1(i * 3 + 1) * Math.PI * 2
       const lean = (hash1(i * 3 + 2) - 0.5) * 0.07
-      ao.push({ position: [x, 0.13, z], rotation: [-Math.PI / 2, 0, 0], scale: [2.1 * s, 2.1 * s, 1] })
+      ao.push({ position: [x, 0.06, z], rotation: [-Math.PI / 2, 0, 0], scale: [2.1 * s, 2.1 * s, 1] })
       if (i % 3 === 1) { // broadleaf
         broadTrunks.push({ position: [x, 0, z], rotation: [0, rot, lean], scale: s })
         for (let b = 0; b < 4; b += 1) {
@@ -944,6 +1140,18 @@ function Nature({ dark, quality }) {
             position: [x, (1.35 + b * 0.22) * s, z],
             rotation: [0, rot + b * 1.65 + hash1(i + b) * 0.5, 0],
             scale: s * (0.85 + hash1(i * 7 + b) * 0.4),
+          })
+        }
+        // Layered alphaTest leaf-cluster cards around the canopy volume
+        // so light reads through gaps instead of a solid blob.
+        for (let c = 0; c < 16; c += 1) {
+          const a = hash1(i * 23 + c * 7) * Math.PI * 2
+          const rr = (0.55 + hash1(i * 29 + c) * 1.05) * s
+          leafCards.push({
+            position: [x + Math.cos(a) * rr, (2.55 + hash1(i * 31 + c) * 1.65) * s, z + Math.sin(a) * rr],
+            rotation: [(hash1(i + c * 3) - 0.5) * 0.9, a + hash1(c) * 1.4, (hash1(i * 3 + c) - 0.5) * 0.7],
+            scale: s * (0.85 + hash1(i * 37 + c) * 0.75),
+            color: TREE_GREENS[(i + c) % TREE_GREENS.length],
           })
         }
         for (let c = 0; c < 3; c += 1) {
@@ -954,7 +1162,7 @@ function Nature({ dark, quality }) {
               z + (hash1(i * 13 + c) - 0.5) * 1.5 * s,
             ],
             rotation: [hash1(i + c) * 3, rot + c, hash1(i * 3 + c) * 3],
-            scale: [s * (1.05 - c * 0.18), s * (0.82 - c * 0.1), s * (1.05 - c * 0.18)],
+            scale: [s * (0.86 - c * 0.14), s * (0.68 - c * 0.08), s * (0.86 - c * 0.14)],
             color: TREE_GREENS[(i + c) % TREE_GREENS.length],
           })
         }
@@ -971,7 +1179,7 @@ function Nature({ dark, quality }) {
         }
       }
     })
-    return { pineTrunks, boughLayers, broadTrunks, branches, canopies, ao }
+    return { pineTrunks, boughLayers, broadTrunks, branches, canopies, leafCards, ao }
   }, [])
 
   const lampParts = useMemo(() => ({
@@ -993,7 +1201,7 @@ function Nature({ dark, quality }) {
       if (centers.some(([, [cx, cz]]) => Math.hypot(x - cx, z - cz) < 7.2)) continue
       if (Math.abs(x) < 1.8 && z > -4 && z < 21) continue // main path
       list.push({
-        position: [x, 0.1, z], rotation: [0, hash1(i * 7) * Math.PI, 0],
+        position: [x, 0.02, z], rotation: [0, hash1(i * 7) * Math.PI, 0],
         scale: 0.7 + hash1(i * 11) * 0.9,
         color: TREE_GREENS[i % TREE_GREENS.length],
       })
@@ -1004,6 +1212,7 @@ function Nature({ dark, quality }) {
     const material = new THREE.MeshStandardMaterial({
       map: grassBladeTexture(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1,
     })
+    material.customProgramCacheKey = () => 'grass-sway-v1'
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = grassTime
       shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
@@ -1069,10 +1278,44 @@ function Nature({ dark, quality }) {
     return list
   }, [quality])
   const rockAo = useMemo(() => rocks.map((rock) => ({
-    position: [rock.position[0], 0.12, rock.position[2]],
+    position: [rock.position[0], 0.055, rock.position[2]],
     rotation: [-Math.PI / 2, 0, 0],
     scale: [rock.scale[0] * 1.7, rock.scale[0] * 1.7, 1],
   })), [rocks])
+
+  // Bush + fern clusters filling gaps beside trees/rocks (instanced).
+  const undergrowth = useMemo(() => {
+    const bushCount = quality === 'high' ? 46 : quality === 'medium' ? 30 : 14
+    const fernCount = quality === 'high' ? 70 : quality === 'medium' ? 42 : 18
+    const centers = Object.values(ZONE_CENTERS)
+    const scatter = (count, seed, minZone) => {
+      const list = []
+      for (let i = 0; list.length < count && i < count * 5; i += 1) {
+        const tree = TREES[(i + seed) % TREES.length]
+        const a = hash1(i * 41 + seed) * Math.PI * 2
+        const r = (1.9 + hash1(i * 43 + seed) * 3.4) * tree[2]
+        const x = tree[0] + Math.cos(a) * r; const z = tree[1] + Math.sin(a) * r
+        if (Math.hypot(x, z) > 33.5) continue
+        if (centers.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < minZone)) continue
+        if (Math.abs(x) < 1.9 && z > -4 && z < 21) continue
+        list.push({ x, z, i })
+      }
+      return list
+    }
+    const bushes = scatter(bushCount, 201, 7.6).map(({ x, z, i }) => ({
+      position: [x, 0.34, z],
+      rotation: [0, hash1(i * 47) * Math.PI * 2, 0],
+      scale: [0.8 + hash1(i * 53) * 0.9, 0.55 + hash1(i * 59) * 0.5, 0.8 + hash1(i * 61) * 0.9],
+      color: TREE_GREENS[i % TREE_GREENS.length],
+    }))
+    const ferns = scatter(fernCount, 307, 7.2).map(({ x, z, i }) => ({
+      position: [x, 0.02, z],
+      rotation: [0, hash1(i * 67) * Math.PI, 0],
+      scale: 0.75 + hash1(i * 71) * 0.85,
+      color: TREE_GREENS[(i + 2) % TREE_GREENS.length],
+    }))
+    return { bushes, ferns }
+  }, [quality])
 
   const proceduralForest = (
     <>
@@ -1100,6 +1343,11 @@ function Nature({ dark, quality }) {
         <meshStandardMaterial map={leafTexture()} bumpMap={leafBumpTexture()}
           bumpScale={0.6} roughness={0.95} />
       </InstancedMeshes>
+      <InstancedMeshes items={forest.leafCards} castShadow={high}>
+        <primitive object={geo.leafCard} attach="geometry" />
+        <meshStandardMaterial map={leafClusterTexture()} alphaTest={0.45}
+          side={THREE.DoubleSide} roughness={0.95} />
+      </InstancedMeshes>
     </>
   )
 
@@ -1108,7 +1356,7 @@ function Nature({ dark, quality }) {
       {pineProbe ? (
         <GlbErrorBoundary fallback={proceduralForest}>
           <Suspense fallback={proceduralForest}>
-            <GlbInstancedTrees draco={pineProbe.draco} fallback={proceduralForest} />
+            <GlbInstancedTrees draco={pineProbe.draco} fallback={proceduralForest} high={high} />
           </Suspense>
         </GlbErrorBoundary>
       ) : proceduralForest}
@@ -1143,6 +1391,16 @@ function Nature({ dark, quality }) {
         <primitive object={geo.grassCard} attach="geometry" />
         <primitive object={grassMaterial} attach="material" />
       </instancedMesh>
+      <InstancedMeshes items={undergrowth.bushes} castShadow={high}>
+        <primitive object={geo.bush} attach="geometry" />
+        <meshStandardMaterial map={leafTexture()} bumpMap={leafBumpTexture()}
+          bumpScale={0.5} roughness={0.95} />
+      </InstancedMeshes>
+      <InstancedMeshes items={undergrowth.ferns}>
+        <primitive object={geo.fernCard} attach="geometry" />
+        <meshStandardMaterial map={fernTexture()} alphaTest={0.42}
+          side={THREE.DoubleSide} roughness={1} />
+      </InstancedMeshes>
       <InstancedMeshes items={flowers}>
         <sphereGeometry args={[0.1, 8, 8]} />
         <meshStandardMaterial roughness={0.7} emissive="#FFFFFF" emissiveIntensity={dark ? 0.14 : 0.03} />
@@ -1180,7 +1438,8 @@ function Nature({ dark, quality }) {
             </mesh>
             <mesh position={[0, -2.4, 0]} rotation={[Math.PI, 0.4 * i, 0]}>
               <coneGeometry args={[3, 4.8, 14, 3]} />
-              <meshStandardMaterial color="#3E4A42" roughness={1} flatShading />
+              <meshStandardMaterial map={rockStrataTexture()} bumpMap={rockBumpTexture()}
+                bumpScale={0.8} color="#7E937F" roughness={1} />
             </mesh>
             <mesh position={[0.6, 1.1, 0]}>
               <primitive object={geo.pineTrunk} attach="geometry" />
@@ -1228,7 +1487,7 @@ function PathNodes({ dark, quality }) {
   return (
     <group>
       {PATH_NODES.map(([x, z], i) => (
-        <group key={`node-${i}`} position={[x, 0.24, z]}>
+        <group key={`node-${i}`} position={[x, 0.34, z]}>
           <mesh>
             <sphereGeometry args={[0.17, 12, 12]} />
             <meshStandardMaterial color={i % 2 ? GOLD : LIME} emissive={i % 2 ? GOLD : LIME}
@@ -1342,14 +1601,14 @@ function Waterfalls({ dark, quality }) {
       {quality !== 'low' && falls.flatMap((a, fi) => [0, 1].map((k) => (
         <sprite key={`rising-${fi}-${k}`} ref={(el) => { rising.current[fi * 2 + k] = el }}
           renderOrder={2} raycast={() => null}>
-          <spriteMaterial map={glowTexture()} color={dark ? '#BFE8CF' : '#FFFFFF'}
+          <spriteMaterial map={glowTexture()} color={dark ? '#A8E6D2' : '#FFFFFF'}
             transparent opacity={0.12} depthWrite={false} toneMapped={false} />
         </sprite>
       )))}
       {mist.map((item, i) => (
         <sprite key={`mist-${i}`} ref={(el) => { mistSprites.current[i] = el }} renderOrder={2}
           position={item.base} scale={[item.scale, item.scale * 0.42, 1]} raycast={() => null}>
-          <spriteMaterial map={glowTexture()} color={dark ? '#BFE8CF' : '#FFFFFF'}
+          <spriteMaterial map={glowTexture()} color={dark ? '#8FD8C8' : '#FFFFFF'}
             transparent opacity={dark ? 0.1 : 0.15} depthWrite={false} toneMapped={false} />
         </sprite>
       ))}
@@ -1402,10 +1661,13 @@ function Stream({ dark }) {
       varying vec2 vUv; uniform float uTime; uniform float uDark;
       void main(){
         float flow = sin((vUv.x * 26.0) - uTime * 2.6 + sin(vUv.y * 9.0) * 1.4) * 0.5 + 0.5;
+        // Scrolling ripple rings (fake normal sparkle on the surface)
+        float ripple = sin(vUv.x * 72.0 - uTime * 3.4 + sin(vUv.y * 44.0 + uTime * 1.2) * 2.2);
+        ripple = smoothstep(0.72, 1.0, ripple) * 0.35;
         float edge = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
         vec3 deep = mix(vec3(0.36,0.72,0.58), vec3(0.03,0.30,0.22), uDark);
         vec3 lite = mix(vec3(0.85,1.0,0.92), vec3(0.45,0.95,0.72), uDark);
-        vec3 col = mix(deep, lite, flow * 0.55);
+        vec3 col = mix(deep, lite, flow * 0.55 + ripple);
         gl_FragColor = vec4(col * (0.85 + flow * 0.5), edge * 0.88);
       }`,
   }), [])
@@ -1414,23 +1676,52 @@ function Stream({ dark }) {
   useFrame(({ clock }) => { material.uniforms.uTime.value = clock.elapsedTime })
   // Channel from pond (-6,-25) to the -2.35rad fall lip (-24.6,-24.7).
   const channelAngle = Math.atan2(-24.7 - -25, -24.6 - -6)
+  // Dark pebble banks edging pond + channel (one instanced draw call).
+  const pebbles = useMemo(() => {
+    const list = []
+    const push = (x, z, i) => list.push({
+      position: [x, 0.1, z],
+      rotation: [hash1(i + 401) * 3, hash1(i + 402) * 3, 0],
+      scale: [0.16 + hash1(i + 403) * 0.22, 0.1 + hash1(i + 404) * 0.1, 0.16 + hash1(i + 405) * 0.2],
+      color: ['#33413A', '#46544A', '#2A3830', '#55645A'][i % 4],
+    })
+    for (let i = 0; i < 44; i += 1) { // pond rim
+      const a = (i / 44) * Math.PI * 2 + hash1(i * 3 + 411) * 0.12
+      push(Math.cos(a) * (4.75 + hash1(i + 412) * 0.5), -25 + Math.sin(a) * (2.05 + hash1(i + 413) * 0.4), i)
+    }
+    for (let i = 0; i < 40; i += 1) { // channel edges
+      const k = i / 39
+      const x = -6 + (-24.6 + 6) * k; const z = -25 + (-24.7 + 25) * k
+      const side = i % 2 ? 1 : -1
+      push(x + (hash1(i + 421) - 0.5) * 0.5, z + side * (1.25 + hash1(i + 422) * 0.45), 100 + i)
+    }
+    for (let i = 0; i < 30; i += 1) { // straight pond strip edges
+      const x = -9 + (i / 29) * 18
+      push(x, -25 + (i % 2 ? 1.72 : -1.72) + (hash1(i + 431) - 0.5) * 0.3, 200 + i)
+    }
+    return list
+  }, [])
   return (
     <group>
-      <mesh position={[0, 0.12, -25]} rotation={[-Math.PI / 2, 0, 0]}
+      <mesh position={[0, 0.08, -25]} rotation={[-Math.PI / 2, 0, 0]}
         material={material} renderOrder={1}>
         <planeGeometry args={[19, 3.1]} />
       </mesh>
-      <mesh position={[-15.3, 0.12, -24.85]} rotation={[-Math.PI / 2, 0, -channelAngle]}
+      <mesh position={[-15.3, 0.08, -24.85]} rotation={[-Math.PI / 2, 0, -channelAngle]}
         material={material} renderOrder={1}>
         <planeGeometry args={[19, 2.2]} />
       </mesh>
-      <mesh position={[0, 0.11, -25]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+      <mesh position={[0, 0.075, -25]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
         <circleGeometry args={[4.6, 28]} />
         <meshStandardMaterial color={dark ? '#0E4A38' : '#7FC8A8'} roughness={0.25}
           metalness={0.1} emissive={dark ? '#0A3D2C' : '#000000'} emissiveIntensity={0.7}
           transparent opacity={0.92}
           polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
       </mesh>
+      <InstancedMeshes items={pebbles}>
+        <sphereGeometry args={[1, 8, 6]} />
+        <meshStandardMaterial roughness={0.55} />
+      </InstancedMeshes>
     </group>
   )
 }
@@ -1493,32 +1784,111 @@ function Island({ dark, quality }) {
           underside. island-base.glb replaces exactly these four meshes;
           sea disc, gold rim, paths, pads, nature and waterfalls stay. */}
       <GlbSlot name="island-base">
-        <mesh geometry={geo.top} position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <mesh geometry={geo.top} position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <meshStandardMaterial map={mossTexture()} bumpMap={mossBumpTexture()} bumpScale={0.5}
             color={dark ? '#7FA88C' : '#C4E4C0'} roughness={1} vertexColors />
         </mesh>
-        <mesh geometry={geo.rim} position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <mesh geometry={geo.rim} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <meshStandardMaterial map={mossTexture()} color={dark ? '#6E9A7C' : '#B4D8B0'}
             roughness={1} vertexColors
             polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
         </mesh>
         <mesh geometry={geo.soil} position={[0, -1.25, 0]}>
-          <meshStandardMaterial color={dark ? '#41503F' : '#6E7F68'} roughness={1} vertexColors flatShading />
+          <meshStandardMaterial map={rockStrataTexture()} bumpMap={rockBumpTexture()}
+            bumpScale={0.9} roughnessMap={rockRoughTexture()}
+            color={dark ? '#8FA38C' : '#B9C8B0'} roughness={1} vertexColors />
         </mesh>
         <mesh geometry={geo.underside} position={[0, -9.5, 0]} rotation={[Math.PI, 0, 0]}>
-          <meshStandardMaterial color={dark ? '#3A4A3E' : '#5F7263'} roughness={1} vertexColors flatShading />
+          <meshStandardMaterial map={rockStrataTexture()} bumpMap={rockBumpTexture()}
+            bumpScale={1.1} roughnessMap={rockRoughTexture()}
+            color={dark ? '#7E937F' : '#A9BCA2'} roughness={1} vertexColors />
         </mesh>
       </GlbSlot>
       <mesh position={[0, 0.08, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[ISLAND_R - 0.1, 0.16, 8, 72]} />
         <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={dark ? 0.55 : 0.15} roughness={0.4} metalness={0.5} />
       </mesh>
-      {/* Bridge planks on the north crossing between blog and contact */}
-      {Array.from({ length: 9 }, (_, i) => (
-        <mesh key={`plank-${i}`} position={[-8 + i * 2, 0.16, -25]} receiveShadow>
-          <boxGeometry args={[1.5, 0.14, 2.6]} />
-          <meshStandardMaterial color={i % 2 ? '#7A5F3D' : '#8A6C45'} roughness={0.95} />
-        </mesh>
+      {/* North bridge over the stream: arched plank deck, carved stone
+          arch railing (posts + segmented top rail following the arc)
+          and warm lanterns at the ends and crown. */}
+      {Array.from({ length: 9 }, (_, i) => {
+        const x = -8 + i * 2
+        const arcY = 0.2 + Math.sin((i / 8) * Math.PI) * 0.42
+        return (
+          <mesh key={`plank-${i}`} position={[x, arcY, -25]}
+            rotation={[0, 0, Math.cos((i / 8) * Math.PI) * 0.1]} receiveShadow>
+            <boxGeometry args={[1.72, 0.14, 2.6]} />
+            <meshStandardMaterial map={barkTexture()}
+              color={i % 2 ? '#A98A5F' : '#B99A6E'} roughness={0.92} />
+          </mesh>
+        )
+      })}
+      {[-1.42, 1.42].map((dz) => (
+        <group key={`rail-${dz}`}>
+          {Array.from({ length: 9 }, (_, i) => {
+            const x = -8 + i * 2
+            const arcY = 0.2 + Math.sin((i / 8) * Math.PI) * 0.42
+            return (
+              <group key={`post-${i}`}>
+                <mesh position={[x, arcY + 0.42, -25 + dz]} castShadow>
+                  <cylinderGeometry args={[0.09, 0.12, 0.85, 8]} />
+                  <StoneMat color={dark ? '#5E7A66' : '#8FAE94'} />
+                </mesh>
+                <mesh position={[x, arcY + 0.9, -25 + dz]}>
+                  <sphereGeometry args={[0.13, 10, 10]} />
+                  <GoldMat />
+                </mesh>
+                {i < 8 && (
+                  <mesh position={[x + 1, arcY + 0.82 + Math.sin(((i + 0.5) / 8) * Math.PI) * 0.1, -25 + dz]}
+                    rotation={[0, 0, Math.cos(((i + 0.5) / 8) * Math.PI) * 0.16]} castShadow>
+                    <boxGeometry args={[2.08, 0.13, 0.2]} />
+                    <StoneMat color={dark ? '#6E8A74' : '#9DBE9E'} />
+                  </mesh>
+                )}
+                {/* small arch spandrel between posts */}
+                {i < 8 && (
+                  <mesh position={[x + 1, arcY + 0.34, -25 + dz]} rotation={[0, 0, Math.PI]}>
+                    <torusGeometry args={[0.92, 0.07, 6, 14, Math.PI]} />
+                    <StoneMat color={dark ? '#546E5C' : '#86A58A'} />
+                  </mesh>
+                )}
+              </group>
+            )
+          })}
+        </group>
+      ))}
+      {[-8.6, 0, 8.6].map((x, i) => (
+        <group key={`bridge-lamp-${i}`} position={[x, x === 0 ? 1.55 : 0.95, -25]}>
+          <mesh>
+            <sphereGeometry args={[0.2, 12, 12]} />
+            <meshBasicMaterial color="#FFBA52" toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0.26, 0]}>
+            <coneGeometry args={[0.36, 0.26, 8]} />
+            <GoldMat />
+          </mesh>
+          {quality !== 'low' && (
+            <GlowSprite position={[0, 0, 0.3]} color="#FFBA52" scale={2}
+              opacity={dark ? 0.5 : 0.3} dark={dark} />
+          )}
+        </group>
+      ))}
+      {/* Wet dark rock where each waterfall leaves the rim */}
+      {WATERFALL_ANGLES.map((a, i) => (
+        <group key={`wet-${i}`}
+          position={[Math.sin(a) * 34.6, 0, Math.cos(a) * 34.6]} rotation={[0, a, 0]}>
+          <mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+            <circleGeometry args={[2.5, 22]} />
+            <meshStandardMaterial color="#1E332B" roughness={0.35} metalness={0.05}
+              transparent opacity={0.62}
+              polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
+          </mesh>
+          <mesh position={[0, -1.35, 1.15]}>
+            <planeGeometry args={[3.1, 2.7]} />
+            <meshStandardMaterial color="#16281F" roughness={0.35} metalness={0.05}
+              transparent opacity={0.55} depthWrite={false} />
+          </mesh>
+        </group>
       ))}
       {paths.map(([from, to], i) => <PathStrip key={`path-${i}`} from={from} to={to} dark={dark} />)}
       <PathNodes dark={dark} quality={quality} />
@@ -1600,21 +1970,39 @@ function HomeGate({ lang, dark, quality }) {
       {[-3.4, 3.4].map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <RoundedBox args={[1.3, 7.4, 1.3]} radius={0.12} position={[0, 3.7, 0]} castShadow>
-            <meshStandardMaterial color={EMERALD} roughness={0.55} metalness={0.25} />
+            <StoneMat color="#4E7A5E" />
           </RoundedBox>
+          {/* capital cornice */}
+          <mesh position={[0, 7.18, 0]} castShadow>
+            <boxGeometry args={[1.72, 0.34, 1.72]} />
+            <GoldMat />
+          </mesh>
+          <mesh position={[0, 0.82, 0]}>
+            <boxGeometry args={[1.62, 0.26, 1.62]} />
+            <StoneMat color="#3E6350" />
+          </mesh>
           <mesh position={[0, 3.7, 0.68]}>
             <boxGeometry args={[0.16, 6.4, 0.06]} />
             <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.7 : 0.5} />
           </mesh>
           <mesh position={[0, 0.35, 0]}>
             <cylinderGeometry args={[1.15, 1.35, 0.7, 10]} />
-            <meshStandardMaterial color={GOLD} roughness={0.4} metalness={0.55} />
+            <GoldMat />
           </mesh>
         </group>
       ))}
       <RoundedBox args={[8.4, 1.5, 1.4]} radius={0.14} position={[0, 7.9, 0]} castShadow>
-        <meshStandardMaterial color={EMERALD} roughness={0.5} metalness={0.3} />
+        <StoneMat color="#4E7A5E" />
       </RoundedBox>
+      {/* beam cornice trim, top and bottom */}
+      <mesh position={[0, 8.78, 0]} castShadow>
+        <boxGeometry args={[8.85, 0.3, 1.75]} />
+        <GoldMat />
+      </mesh>
+      <mesh position={[0, 7.06, 0]}>
+        <boxGeometry args={[8.7, 0.2, 1.65]} />
+        <StoneMat color="#3E6350" />
+      </mesh>
       </GlbSlot>
       <LabelPlane
         title="BelalWebCreation"
@@ -1632,7 +2020,8 @@ function HomeGate({ lang, dark, quality }) {
         <group position={[-6.4, 3.1, 1.6]} rotation={[0, 0.42, 0]}>
           <mesh position={[0, 0, -0.07]}>
             <planeGeometry args={[2.75, 3.45]} />
-            <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={dark ? 0.45 : 0.12} roughness={0.4} metalness={0.5} />
+            <GlassMat quality={quality} color={GOLD} emissive={GOLD}
+              emissiveIntensity={dark ? 0.45 : 0.12} />
           </mesh>
           <mesh>
             <planeGeometry args={[2.55, 3.25]} />
@@ -1644,7 +2033,7 @@ function HomeGate({ lang, dark, quality }) {
           </mesh>
         </group>
       </Float>
-      <mesh position={[-6.4, 0.12, 1.6]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[-6.4, 0.22, 1.6]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[1.35, 1.6, 36]} />
         <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.4 : 0.4} transparent opacity={0.9} />
       </mesh>
@@ -1661,6 +2050,7 @@ function HomeGate({ lang, dark, quality }) {
       {quality !== 'low' && (
         <pointLight position={[0, 5, 4]} intensity={dark ? 55 : 12} distance={24} decay={2} color={LIME} />
       )}
+      <WarmBounce position={[0, 0, 1.2]} dark={dark} quality={quality} scale={7} />
       <ZoneSign zone="home" lang={lang} position={[5.6, 0, 5.2]} />
     </group>
   )
@@ -1846,6 +2236,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
   const ring = useRef(null)
   const groupRef = useRef(null)
   const scanMat = useRef(null)
+  const screenMat = useRef(null)
   const key = monitorKeyOf(item)
   const live = item.liveUrl || item.live
   const isLive = useGameStore((state) => state.liveMonitor?.key === key)
@@ -1894,18 +2285,26 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     const group = groupRef.current
     if (!group) return
     group.getWorldPosition(scratch.v)
+    scratch.v.y += 2.75 // screen centre, not the pedestal foot
     const dist = camera.position.distanceTo(scratch.v)
     if (scanMat.current) { // moire guard: fade scanlines out past ~22 units
       const fade = clamp((30 - dist) / 8, 0, 1)
       scanMat.current.opacity = (dark ? 0.07 : 0.04) * fade * (isLive ? 0 : 1)
     }
-    if (!isLive) return
+    const restoreScreen = () => {
+      // Panel hidden (facing away / too far / off-screen): bring the
+      // fallback preview texture back so the bezel is never a hole.
+      if (screenMat.current) screenMat.current.opacity = dimmed ? 0.42 : 1
+    }
+    if (!isLive) { restoreScreen(); return }
     const panel = document.getElementById('live-monitor-panel')
-    if (!panel) return
+    if (!panel) { restoreScreen(); return }
     scratch.normal.set(Math.sin(rotationY), 0, Math.cos(rotationY))
     scratch.toCam.copy(camera.position).sub(scratch.v).normalize()
     const facing = scratch.normal.dot(scratch.toCam)
-    if (facing < 0.18 || dist > 30) { panel.style.visibility = 'hidden'; return }
+    if (facing < 0.18 || dist > 30) {
+      panel.style.visibility = 'hidden'; restoreScreen(); return
+    }
     const rect = gl.domElement.getBoundingClientRect()
     const corners = [[-1.525, 3.97], [1.525, 3.97], [1.525, 1.53], [-1.525, 1.53]]
       .map(([lx, ly]) => {
@@ -1916,13 +2315,16 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
           scratch.v.z,
         ]
       })
-    if (corners.some((c) => c[2] > 1 || c[2] < -1)) { panel.style.visibility = 'hidden'; return }
+    if (corners.some((c) => c[2] > 1 || c[2] < -1)) { panel.style.visibility = 'hidden'; restoreScreen(); return }
     const transform = screenHomography(corners, 960, 768)
-    if (!transform) { panel.style.visibility = 'hidden'; return }
+    if (!transform) { panel.style.visibility = 'hidden'; restoreScreen(); return }
     panel.style.visibility = 'visible'
     panel.style.transform = transform
+    if (screenMat.current) screenMat.current.opacity = 0
   })
-  const scale = hovered ? 1.06 : 1
+  // No hover grow while live: matrix3d is computed from the outer
+  // group, so scaling the bezel would detach it from the iframe.
+  const scale = isLive ? 1 : hovered ? 1.06 : 1
   return (
     <group ref={groupRef} position={position} rotation={[0, rotationY, 0]}>
       {matched && (
@@ -1935,11 +2337,15 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       {/* monitor-pedestal.glb replaces pedestal + neck; screen stays. */}
       <GlbSlot name="monitor-pedestal">
         <RoundedBox args={[1.5, 1.05, 0.9]} radius={0.08} position={[0, 0.52, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color={EMERALD} roughness={0.6} metalness={0.2} />
+          <StoneMat color="#4E7A5E" />
         </RoundedBox>
+        <mesh position={[0, 1.08, 0]}>
+          <boxGeometry args={[1.66, 0.16, 1.04]} />
+          <GoldMat />
+        </mesh>
         <mesh position={[0, 1.35, 0]}>
           <cylinderGeometry args={[0.09, 0.09, 0.7, 8]} />
-          <meshStandardMaterial color={GOLD} roughness={0.4} metalness={0.6} />
+          <GoldMat />
         </mesh>
       </GlbSlot>
       <group
@@ -1959,19 +2365,16 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
         onPointerOut={() => { setHovered(false); setPointer(false) }}
       >
         <RoundedBox args={[3.3, 2.65, 0.16]} radius={0.07} castShadow>
-          <meshStandardMaterial
-            color={hovered ? '#245C46' : EMERALD}
+          <GlassMat quality={quality}
+            color={hovered && !isLive ? '#245C46' : EMERALD}
             emissive={LIME}
-            emissiveIntensity={hovered ? 0.22 : 0.04}
-            roughness={0.45}
-            metalness={0.3}
-          />
+            emissiveIntensity={hovered && !isLive ? 0.22 : 0.04} />
         </RoundedBox>
         {/* Screen / scanline gaps widened (bezel front z=0.08) vs z-fight */}
         <mesh position={[0, 0, 0.14]}>
           <planeGeometry args={[3.05, 2.44]} />
-          <meshBasicMaterial map={texture} toneMapped={false} transparent
-            opacity={isLive ? 0 : dimmed ? 0.42 : 1} />
+          <meshBasicMaterial ref={screenMat} map={texture} toneMapped={false} transparent
+            opacity={dimmed ? 0.42 : 1} />
         </mesh>
         <mesh position={[0, 0, 0.2]} renderOrder={4}>
           <planeGeometry args={[3.05, 2.44]} />
@@ -2058,8 +2461,16 @@ function ServiceBay({ group, lang, dark, quality, position }) {
       {[-2.1, 2.1].map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <RoundedBox args={[0.55, 5.6, 0.55]} radius={0.08} position={[0, 2.8, 0]} castShadow>
-            <meshStandardMaterial color={EMERALD} roughness={0.5} metalness={0.3} />
+            <StoneMat color="#4E7A5E" />
           </RoundedBox>
+          <mesh position={[0, 5.42, 0]}>
+            <boxGeometry args={[0.78, 0.24, 0.78]} />
+            <GoldMat />
+          </mesh>
+          <mesh position={[0, 0.18, 0]}>
+            <boxGeometry args={[0.8, 0.36, 0.8]} />
+            <StoneMat color="#3E6350" />
+          </mesh>
           <mesh position={[x > 0 ? -0.31 : 0.31, 2.8, 0]}>
             <boxGeometry args={[0.07, 4.9, 0.07]} />
             <meshStandardMaterial color={group.accent} emissive={group.accent} emissiveIntensity={dark ? 1.9 : 0.55} />
@@ -2067,8 +2478,12 @@ function ServiceBay({ group, lang, dark, quality, position }) {
         </group>
       ))}
       <RoundedBox args={[4.9, 0.6, 0.6]} radius={0.1} position={[0, 5.85, 0]} castShadow>
-        <meshStandardMaterial color={EMERALD} roughness={0.5} metalness={0.3} />
+        <StoneMat color="#4E7A5E" />
       </RoundedBox>
+      <mesh position={[0, 6.24, 0]} castShadow>
+        <boxGeometry args={[5.2, 0.2, 0.85]} />
+        <GoldMat />
+      </mesh>
       <mesh position={[0, 5.5, 0]}>
         <boxGeometry args={[4.3, 0.09, 0.09]} />
         <meshStandardMaterial color={group.accent} emissive={group.accent} emissiveIntensity={dark ? 2 : 0.6} />
@@ -2193,12 +2608,26 @@ function SkillsReactor({ skills, lang, dark, quality }) {
     <group position={[0, 0, -2]}>
       <mesh position={[0, 0.4, 0]} receiveShadow>
         <cylinderGeometry args={[2.1, 2.7, 0.8, 10]} />
-        <meshStandardMaterial color={EMERALD} roughness={0.55} metalness={0.3} />
+        <StoneMat color="#4E7A5E" />
+      </mesh>
+      <mesh position={[0, 0.86, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[2.18, 0.09, 8, 40]} />
+        <GoldMat />
       </mesh>
       <mesh position={[0, 1.5, 0]}>
         <cylinderGeometry args={[0.28, 0.5, 1.5, 8]} />
-        <meshStandardMaterial color={GOLD} roughness={0.4} metalness={0.6} />
+        <GoldMat />
       </mesh>
+      {/* Subtle volumetric god-ray shafts behind the reactor core */}
+      {quality !== 'low' && [-0.5, 0, 0.5].map((tilt, i) => (
+        <mesh key={`ray-${i}`} position={[tilt * 3.4, 6.4, -2.6]}
+          rotation={[0.32, 0, tilt]} renderOrder={2} raycast={() => null}>
+          <coneGeometry args={[1.5 + i * 0.35, 11, 18, 1, true]} />
+          <meshBasicMaterial color={dark ? '#BFE8CF' : '#FFF3D6'} transparent
+            opacity={dark ? 0.045 : 0.03} blending={THREE.AdditiveBlending}
+            depthWrite={false} side={THREE.DoubleSide} fog={false} toneMapped={false} />
+        </mesh>
+      ))}
       <Float speed={1.5} rotationIntensity={0.1} floatIntensity={0.7}>
         {/* Fresnel plasma orb (GLSL churn + rim shell) */}
         <mesh ref={core} position={[0, 3.6, 0]} castShadow material={plasma}>
@@ -2250,7 +2679,7 @@ function JourneyBridge({ timeline, lang, dark, quality }) {
       {/* Deck the pillars stand on */}
       <mesh position={[-15, 0.22, -15]} receiveShadow>
         <boxGeometry args={[21, 0.44, 3.4]} />
-        <meshStandardMaterial color={dark ? '#123528' : '#8FAE94'} roughness={0.9} />
+        <StoneMat color={dark ? '#3E6350' : '#7FA386'} />
       </mesh>
       {[-1.62, 1.62].map((z) => (
         <mesh key={z} position={[-15, 0.52, -15 + z]}>
@@ -2265,8 +2694,12 @@ function JourneyBridge({ timeline, lang, dark, quality }) {
         return (
           <group key={`${item.year || i}-${i}`} position={[x, 0.44, -15]}>
             <RoundedBox args={[1.15, height, 1.15]} radius={0.08} position={[0, height / 2, 0]} castShadow>
-              <meshStandardMaterial color={EMERALD} roughness={0.55} metalness={0.25} />
+              <StoneMat color="#4E7A5E" />
             </RoundedBox>
+            <mesh position={[0, height + 0.02, 0]}>
+              <boxGeometry args={[1.42, 0.2, 1.42]} />
+              <GoldMat />
+            </mesh>
             <mesh position={[0, height + 0.28, 0]}>
               <sphereGeometry args={[0.3, 16, 16]} />
               <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={dark ? 1.9 : 0.6} />
@@ -2360,7 +2793,7 @@ function CoworkerOrb({ coworker, lang, dark, position, onSelect, onZoneClick }) 
     <group position={position}>
       <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.95, 1.2, 0.9, 10]} />
-        <meshStandardMaterial color={EMERALD} roughness={0.55} metalness={0.25} />
+        <StoneMat color="#4E7A5E" />
       </mesh>
       <Float speed={1.5} rotationIntensity={0.06} floatIntensity={0.6}>
         <group
@@ -2410,7 +2843,7 @@ function TeamLounge({ coworkers, lang, dark, onSelectCoworker, onZoneClick }) {
       </mesh>
       {[[-3.4, -10.8], [3.4, -10.8]].map(([dx, z], i) => (
         <RoundedBox key={`bench-${i}`} args={[3.2, 0.55, 1]} radius={0.14} position={[15 + dx, 0.55, z]} rotation={[0, dx > 0 ? -0.5 : 0.5, 0]} castShadow>
-          <meshStandardMaterial color={GOLD} roughness={0.7} />
+          <GoldMat roughness={0.55} />
         </RoundedBox>
       ))}
       {people.map((coworker, i) => {
@@ -2452,15 +2885,19 @@ function TeamLounge({ coworkers, lang, dark, onSelectCoworker, onZoneClick }) {
 /* Blog kiosk + contact tower                                          */
 /* ------------------------------------------------------------------ */
 
-function BlogKiosk({ lang, dark }) {
+function BlogKiosk({ lang, dark, quality }) {
   return (
     <group position={[-10, 0, -25]}>
       <RoundedBox args={[4.6, 2.9, 3.2]} radius={0.12} position={[0, 1.45, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={EMERALD} roughness={0.6} metalness={0.2} />
+        <StoneMat color="#4E7A5E" />
       </RoundedBox>
+      <mesh position={[0, 2.98, 0]} castShadow>
+        <boxGeometry args={[5.05, 0.24, 3.65]} />
+        <GoldMat />
+      </mesh>
       <mesh position={[0, 3.75, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
         <coneGeometry args={[3.9, 1.7, 4]} />
-        <meshStandardMaterial color={GOLD} roughness={0.55} metalness={0.35} flatShading />
+        <GoldMat roughness={0.5} />
       </mesh>
       <mesh position={[0, 1.15, 1.95]} castShadow>
         <boxGeometry args={[4.2, 0.22, 1]} />
@@ -2511,11 +2948,15 @@ function ContactTower({ lang, dark, quality }) {
       <GlbSlot name="contact-tower">
       <mesh position={[0, 0.5, 0]} receiveShadow>
         <cylinderGeometry args={[2.6, 3.3, 1, 12]} />
-        <meshStandardMaterial color={EMERALD} roughness={0.6} metalness={0.25} />
+        <StoneMat color="#4E7A5E" />
+      </mesh>
+      <mesh position={[0, 1.06, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[2.62, 0.11, 8, 40]} />
+        <GoldMat />
       </mesh>
       <mesh position={[0, 6, 0]} castShadow>
-        <cylinderGeometry args={[1.15, 2.05, 11, 12]} />
-        <meshStandardMaterial color={EMERALD} roughness={0.5} metalness={0.3} flatShading />
+        <cylinderGeometry args={[1.15, 2.05, 11, 24]} />
+        <StoneMat color="#4E7A5E" roughness={0.72} />
       </mesh>
       {[3.2, 6.4, 9.4].map((y, i) => (
         <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
@@ -2557,6 +2998,7 @@ function ContactTower({ lang, dark, quality }) {
       {quality === 'high' && (
         <pointLight position={[0, 13, 2]} intensity={dark ? 45 : 10} distance={26} decay={2} color={LIME} />
       )}
+      <WarmBounce position={[0, 0, 1.4]} dark={dark} quality={quality} scale={6} />
       <ZoneSign zone="contact" lang={lang} position={[0, 0, 5.6]} />
     </group>
   )
@@ -2771,33 +3213,71 @@ function CameraRig({ shared }) {
 /* Scene + Canvas wrapper                                              */
 /* ------------------------------------------------------------------ */
 
-/* Gradient sky dome (vertex colours, fog-exempt) so the emerald fog has a
- * horizon to blend into instead of a flat clear colour. One draw call. */
-function SkyDome({ dark }) {
-  const geometry = useMemo(() => {
-    const geo = new THREE.SphereGeometry(175, 28, 18)
-    const pos = geo.attributes.position
-    const colors = new Float32Array(pos.count * 3)
-    const top = new THREE.Color(dark ? '#04150E' : '#8FD0AE')
-    const horizon = new THREE.Color(dark ? '#14503A' : '#E4F6DC')
-    const bottom = new THREE.Color(dark ? '#06231B' : '#9CC8AC')
-    const mixed = new THREE.Color()
-    for (let i = 0; i < pos.count; i += 1) {
-      const y = pos.getY(i) / 175 // -1..1
-      if (y >= 0) mixed.copy(horizon).lerp(top, Math.pow(y, 0.62))
-      else mixed.copy(horizon).lerp(bottom, Math.pow(-y, 0.7))
-      colors[i * 3] = mixed.r
-      colors[i * 3 + 1] = mixed.g
-      colors[i * 3 + 2] = mixed.b
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    return geo
-  }, [dark])
-  useEffect(() => () => geometry.dispose(), [geometry])
+/* Cinematic sky dome: gradient + hash starfield + soft moon glow +
+ * emerald nebula drift (GLSL, fog-exempt, one draw call). Low quality
+ * keeps the gradient + moon only (uDetail 0 skips stars/nebula). */
+function SkyDome({ dark, quality }) {
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uDark: { value: dark ? 1 : 0 },
+      uDetail: { value: quality === 'low' ? 0 : 1 },
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform float uTime; uniform float uDark; uniform float uDetail;
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + vec3(0.1, 0.17, 0.13));
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      void main() {
+        float y = vDir.y;
+        vec3 top = mix(vec3(0.56, 0.82, 0.68), vec3(0.016, 0.082, 0.055), uDark);
+        vec3 horizon = mix(vec3(0.89, 0.96, 0.86), vec3(0.078, 0.31, 0.23), uDark);
+        vec3 bottom = mix(vec3(0.61, 0.78, 0.66), vec3(0.024, 0.14, 0.106), uDark);
+        vec3 col = y >= 0.0
+          ? mix(horizon, top, pow(y, 0.62))
+          : mix(horizon, bottom, pow(-y, 0.7));
+        // Soft moon glow (north-west, matching the rim light)
+        vec3 moonDir = normalize(vec3(-0.45, 0.55, -0.7));
+        float moonDot = max(dot(vDir, moonDir), 0.0);
+        col += vec3(0.92, 0.98, 0.88) * pow(moonDot, 220.0) * mix(0.25, 0.9, uDark);
+        col += vec3(0.55, 0.85, 0.68) * pow(moonDot, 10.0) * mix(0.05, 0.16, uDark);
+        if (uDetail > 0.5) {
+          // Emerald nebula drift, strongest overhead at night
+          float neb = sin(vDir.x * 4.2 + uTime * 0.014)
+            * sin(vDir.z * 3.6 - uTime * 0.011)
+            * sin((vDir.x + vDir.z) * 2.4 + 1.7);
+          neb = smoothstep(0.25, 0.95, neb) * smoothstep(0.02, 0.45, y);
+          col += vec3(0.05, 0.32, 0.2) * neb * mix(0.05, 0.34, uDark);
+          col += vec3(0.35, 0.5, 0.18) * neb * neb * mix(0.0, 0.12, uDark);
+          // Hash starfield with gentle twinkle (night; faint by day)
+          vec3 cell = floor(vDir * 90.0);
+          float star = step(0.997, hash(cell));
+          float twinkle = 0.72 + 0.28 * sin(uTime * 2.1 + hash(cell + 7.0) * 40.0);
+          col += vec3(0.9, 1.0, 0.94) * star * twinkle
+            * smoothstep(0.04, 0.35, y) * mix(0.06, 0.85, uDark);
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }), [])
+  useEffect(() => {
+    material.uniforms.uDark.value = dark ? 1 : 0
+    material.uniforms.uDetail.value = quality === 'low' ? 0 : 1
+  }, [material, dark, quality])
+  useEffect(() => () => material.dispose(), [material])
+  useFrame(({ clock }) => { material.uniforms.uTime.value = clock.elapsedTime })
   return (
-    <mesh geometry={geometry} frustumCulled={false} renderOrder={-10}>
-      <meshBasicMaterial vertexColors side={THREE.BackSide} fog={false}
-        depthWrite={false} toneMapped={false} />
+    <mesh material={material} frustumCulled={false} renderOrder={-10} raycast={() => null}>
+      <sphereGeometry args={[175, 32, 20]} />
     </mesh>
   )
 }
@@ -3159,7 +3639,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       {/* Emerald fog: starts past the island edge so zones stay crisp,
        * satellite islets and the sea disc melt into the horizon. */}
       <fog attach="fog" args={[dark ? '#0A2A1F' : '#CDEBD2', 54, 128]} />
-      <SkyDome dark={dark} />
+      <SkyDome dark={dark} quality={quality} />
       <RendererTuning dark={dark} quality={quality} effectsEnabled={effectsEnabled} />
       <StudioEnvironment dark={dark} />
       <FpsGovernor onFps={onFps} />
@@ -3222,7 +3702,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       <SkillsReactor skills={skills} lang={lang} dark={dark} quality={quality} />
       <JourneyBridge timeline={timeline} lang={lang} dark={dark} quality={quality} />
       <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
-      <BlogKiosk lang={lang} dark={dark} />
+      <BlogKiosk lang={lang} dark={dark} quality={quality} />
       <ContactTower lang={lang} dark={dark} quality={quality} />
       <Rover items={items} shared={shared} dark={dark} quality={quality} />
       {earthMode ? (
@@ -3237,7 +3717,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       {/* Medium has no shadow map, so a cheap 256px contact-shadow pass
        * grounds the rover/buildings; high uses real shadows, low neither. */}
       {quality === 'medium' && (
-        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.2, 0]} scale={78} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
+        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.26, 0]} scale={78} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
       )}
     </>
   )
