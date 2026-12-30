@@ -1,28 +1,49 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { ContactShadows, Float, RoundedBox, Sparkles } from '@react-three/drei'
+import {
+  CameraControls, ContactShadows, Environment, Float, Lightformer,
+  RoundedBox, Sparkles, useGLTF,
+} from '@react-three/drei'
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { useGameStore } from './store.js'
 
 /*
- * Emerald island campus — procedural geometry only.
- * No GLB, no HDR, no external texture/font downloads (CSP/offline safe):
- * every label/screen is a locally generated CanvasTexture (system fonts),
- * the only loaded image is the same-origin /profile.jpg (with a canvas
- * fallback), plus project thumbnails / coworker avatars when the API
- * provides them (also with canvas fallbacks if they fail or are blocked).
- * drei Html and drei Text are intentionally NOT used (Text fetches a font).
- * Realism pass (no new deps, no postprocessing): ACES tone mapping, emerald
- * fog + gradient sky dome, additive glow sprites as fake bloom, sculpted
- * displaced island rock, instanced trees/rocks/lanterns, animated waterfall
- * + mist planes, and an FPS governor that steps DPR down before frames drop.
- * Point lights are capped at 4 (high) / 2 (medium) / 1 (low); shadow maps
- * run on high only, ContactShadows grounds medium, low gets neither.
+ * Emerald island campus — earth mode is THE mode (no dual mode, no Play
+ * Mode toggle on home): a Google-Earth-style camera (left-drag pan,
+ * right/ctrl-drag tilt+orbit, wheel/pinch zoom-to-cursor, touch pan +
+ * two-finger dolly/tilt, click a landmark to fly to its zone,
+ * double-click to fly to that point, parabolic fly-to arcs cancelled
+ * instantly by grabbing the camera). The legacy zone-damped CameraRig +
+ * rover code stays only as a harmless fallback if earthMode is ever
+ * passed false; the rover is hidden and inert in earth mode.
  *
- * Default export is the full <Canvas> wrapper; the parent (GameHome) owns
- * the HUD, joystick UI and any WebGL error fallback. Touch joystick input
- * arrives as window CustomEvent 'game-joystick' with detail {x, y}
- * (x: -1 left .. 1 right, y: -1 up/forward .. 1 down/back).
+ * Rendering: ACES tone mapping (renderer, or the postprocessing
+ * ToneMapping effect when the composer is on — never both), local
+ * Lightformer Environment (no external HDR), quality-gated Bloom +
+ * Vignette, GLSL waterfall + fresnel plasma reactor core, drifting mist,
+ * sculpted displaced island rock, instanced trees/rocks/lanterns, and an
+ * FPS governor that steps DPR down before frames drop. Point lights are
+ * capped at 4 (high) / 2 (medium) / 1 (low); shadow maps run on high
+ * only, ContactShadows grounds medium, low gets neither.
+ *
+ * GLB slots (docs/GLB-ASSETS.md): drop /models/{island-base,arch-gate,
+ * monitor-pedestal,pine-tree,contact-tower}.glb into public/models/ and
+ * each replaces its procedural fallback automatically; absent files keep
+ * the procedural scene. No external downloads otherwise (CSP/offline
+ * safe): labels/screens are locally generated CanvasTextures (system
+ * fonts), the only loaded image is same-origin /profile.jpg (canvas
+ * fallback), plus project thumbnails / coworker avatars when the API
+ * provides them. drei Html and drei Text are intentionally NOT used
+ * (Text fetches a font).
+ *
+ * Default export is the full <Canvas> wrapper; the parent owns the HUD
+ * and any WebGL error fallback. Props: earthMode (default true),
+ * onUserInteract (user grabbed/wheeled the earth camera), onZoneClick
+ * (landmark click/double-click flew to that zone), onSelectProject /
+ * onSelectCoworker (monitor / coworker click, unchanged). Fly-to can
+ * also be driven from the HUD via useGameStore.requestFly(zone, point?)
+ * — Reset is requestFly('home').
  */
 
 const EMERALD = '#173B2F'
@@ -59,6 +80,44 @@ const ZONE_LABELS = {
   team: { en: 'Team Lounge', bn: 'টিম লাউঞ্জ' },
   blog: { en: 'Blog & Reviews', bn: 'ব্লগ ও রিভিউ' },
   contact: { en: 'Contact Tower', bn: 'যোগাযোগ টাওয়ার' },
+}
+
+// camera-controls ACTION bit flags (values from the library; spelled out
+// here so we don't import the transitive dependency directly).
+const ACTION = {
+  ROTATE: 1, TRUCK: 2, DOLLY: 16,
+  TOUCH_TRUCK: 128, TOUCH_DOLLY_ROTATE: 32768,
+}
+
+// Invisible earth-mode click targets per zone: a ground plane over the
+// zone pad plus a vertical back plane behind the landmark, so clicking
+// the landmark (or its pad) flies there from any orbit angle. Sizes are
+// [width, depth, backPlaneHeight] in world units around ZONE_CENTERS.
+const ZONE_HIT = {
+  home: [17, 13, 9.5],
+  projects: [19, 17, 6],
+  services: [19, 14, 7.5],
+  skills: [14, 14, 8.5],
+  journey: [23, 9, 6.5],
+  team: [19, 13, 6],
+  blog: [13, 11, 7],
+  contact: [11, 11, 14.5],
+}
+
+const smoothstep = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
+
+// True when a click ray also passes through a monitor / coworker / skill
+// node (marked userData.interactive): those keep their own click and the
+// zone hit plane behind/in front of them must not also fly.
+function hitsInteractive(event) {
+  return (event.intersections || []).some((hit) => {
+    let object = hit.object
+    while (object) {
+      if (object.userData?.interactive) return true
+      object = object.parent
+    }
+    return false
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -209,6 +268,196 @@ function InstancedMeshes({ items, castShadow = false, receiveShadow = false, chi
       {children}
     </instancedMesh>
   )
+}
+
+/* ------------------------------------------------------------------ */
+/* GLB slots: optional same-origin models replacing procedural parts.   */
+/* Each slot HEAD-probes /models/{name}.glb once (promise cached for    */
+/* the page lifetime, shared by every instance). The SPA fallback       */
+/* (_redirects /* -> index.html) answers 200 text/html for missing      */
+/* files, so a probe only counts as present when the content type is   */
+/* a binary model type — absent/corrupt models keep the procedural     */
+/* fallback, never crash, and never retry in a loop. Draco decoding    */
+/* is enabled only when a local /draco/ decoder exists (drei's default */
+/* is a CDN path, which would be an external fetch); meshopt decoding  */
+/* is bundled locally and always on. See docs/GLB-ASSETS.md.           */
+/* ------------------------------------------------------------------ */
+
+const glbProbeCache = new Map()
+function probeAsset(url, binaryTypes) {
+  if (!glbProbeCache.has(url)) {
+    glbProbeCache.set(url, fetch(url, { method: 'HEAD' })
+      .then((res) => {
+        if (!res.ok) return false
+        const type = (res.headers.get('content-type') || '').toLowerCase()
+        return binaryTypes.some((t) => type.includes(t))
+      })
+      .catch(() => false))
+  }
+  return glbProbeCache.get(url)
+}
+const probeGlb = (name) => probeAsset(`/models/${name}.glb`, ['model/gltf-binary', 'application/octet-stream'])
+const probeDraco = () => probeAsset('/draco/draco_decoder.wasm', ['application/wasm', 'application/octet-stream'])
+
+// null = still probing, false = absent, { draco } = present.
+function useGlbProbe(name) {
+  const [state, setState] = useState(null)
+  useEffect(() => {
+    let alive = true
+    probeGlb(name).then((present) => {
+      if (!alive) return
+      if (!present) { setState(false); return }
+      probeDraco().then((draco) => { if (alive) setState({ draco }) })
+    })
+    return () => { alive = false }
+  }, [name])
+  return state
+}
+
+class GlbErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { failed: false } }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { /* corrupt model: procedural fallback stays */ }
+  render() { return this.state.failed ? this.props.fallback : this.props.children }
+}
+
+function GlbModel({ name, draco }) {
+  const { scene } = useGLTF(`/models/${name}.glb`, draco ? '/draco/' : false, true)
+  // Clone per instance (monitor pedestals x12, pines x18 share one load).
+  const clone = useMemo(() => {
+    const copy = scene.clone(true)
+    copy.traverse((object) => {
+      if (object.isMesh) { object.castShadow = true; object.receiveShadow = true }
+    })
+    return copy
+  }, [scene])
+  return <primitive object={clone} />
+}
+
+/* Renders the GLB when present, otherwise (and while probing/loading)
+ * the procedural fallback children, so the scene never blanks. Extra
+ * props go to the wrapping group (position/rotation/scale). */
+function GlbSlot({ name, children, ...groupProps }) {
+  const probe = useGlbProbe(name)
+  if (!probe) return <group {...groupProps}>{children}</group>
+  return (
+    <group {...groupProps}>
+      <GlbErrorBoundary fallback={children}>
+        <Suspense fallback={children}>
+          <GlbModel name={name} draco={probe.draco} />
+        </Suspense>
+      </GlbErrorBoundary>
+    </group>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* GLSL shader materials (waterfall foam + reactor plasma). Raw        */
+/* ShaderMaterial: no tone-mapping chunk, so foam/plasma highlights    */
+/* can exceed 1.0 and feed the Bloom luminance threshold.              */
+/* ------------------------------------------------------------------ */
+
+const NOISE_GLSL = `
+  float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+               mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float fbm(vec2 p) {
+    float v = 0.0; float a = 0.55;
+    for (int i = 0; i < 3; i++) { v += a * vnoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
+    return v;
+  }
+`
+
+function makeWaterfallMaterial({ opacity, additive }) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uOpacity: { value: opacity },
+      uDeep: { value: new THREE.Color('#2E7D5B') },
+      uFoam: { value: new THREE.Color('#EFFFF4') },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uOpacity;
+      uniform vec3 uDeep;
+      uniform vec3 uFoam;
+      varying vec2 vUv;
+      ${NOISE_GLSL}
+      void main() {
+        // Streaks stretched vertically, scrolling down (uv.y 1 = top).
+        float flow = fbm(vec2(vUv.x * 16.0, vUv.y * 2.4 + uTime * 1.35));
+        float strands = fbm(vec2(vUv.x * 42.0, vUv.y * 1.2 + uTime * 2.1));
+        float foam = smoothstep(0.52, 0.85, flow * 0.65 + strands * 0.45);
+        // Fade side edges, keep the lip bright, dissolve at the plunge.
+        float edge = smoothstep(0.0, 0.28, vUv.x) * (1.0 - smoothstep(0.72, 1.0, vUv.x));
+        float vertical = smoothstep(0.0, 0.34, vUv.y) * (0.55 + 0.45 * vUv.y);
+        float alpha = edge * vertical * (0.28 + 0.72 * foam) * uOpacity;
+        vec3 color = mix(uDeep, uFoam, foam);
+        color *= 0.85 + foam * 0.9; // foam highlights cross the bloom threshold
+        gl_FragColor = vec4(color, alpha);
+      }`,
+  })
+}
+
+function makePlasmaMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uIntensity: { value: 1 },
+      uDeep: { value: new THREE.Color('#0E4A32') },
+      uMid: { value: new THREE.Color('#7ED957') },
+      uHot: { value: new THREE.Color('#F4FFE0') },
+      uRim: { value: new THREE.Color('#D6F35B') },
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      varying vec3 vLocal;
+      void main() {
+        vLocal = position;
+        vNormal = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform vec3 uDeep;
+      uniform vec3 uMid;
+      uniform vec3 uHot;
+      uniform vec3 uRim;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      varying vec3 vLocal;
+      ${NOISE_GLSL}
+      void main() {
+        vec3 n = normalize(vNormal);
+        float fresnel = pow(1.0 - abs(dot(n, normalize(vViewDir))), 2.2);
+        // Plasma churn sampled on the sphere surface, drifting over time.
+        float churn = fbm(vLocal.xy * 2.6 + vec2(uTime * 0.22, -uTime * 0.31)
+          + fbm(vLocal.zy * 2.2 - uTime * 0.18) * 1.6);
+        float veins = smoothstep(0.55, 0.92, churn);
+        vec3 color = mix(uDeep, uMid, smoothstep(0.25, 0.75, churn));
+        color = mix(color, uHot, veins * 0.85);
+        color += uRim * fresnel * 1.35; // fresnel shell feeds bloom
+        gl_FragColor = vec4(color * uIntensity, 1.0);
+      }`,
+  })
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -400,6 +649,9 @@ const ROCK_TONES = ['#5F7263', '#4C5D52', '#6E7F68', '#3E4A42', '#7A8A72']
  * unchanged, so zone layout, click targets and rover movement are untouched. */
 function Nature({ dark, quality }) {
   const high = quality === 'high'
+  // pine-tree.glb (when dropped in) replaces the instanced procedural
+  // trees with one clone per TREES entry; absent = instanced as before.
+  const pineProbe = useGlbProbe('pine-tree')
   const treeParts = useMemo(() => {
     const trunks = []
     const tierLow = []
@@ -508,22 +760,32 @@ function Nature({ dark, quality }) {
 
   return (
     <group>
-      <InstancedMeshes items={treeParts.trunks} castShadow={high}>
-        <cylinderGeometry args={[0.16, 0.26, 1.5, 7]} />
-        <meshStandardMaterial roughness={1} />
-      </InstancedMeshes>
-      <InstancedMeshes items={treeParts.tierLow} castShadow={high}>
-        <coneGeometry args={[1.3, 2.3, 9]} />
-        <meshStandardMaterial roughness={0.92} flatShading />
-      </InstancedMeshes>
-      <InstancedMeshes items={treeParts.tierMid} castShadow={high}>
-        <icosahedronGeometry args={[1.08, 0]} />
-        <meshStandardMaterial roughness={0.92} flatShading />
-      </InstancedMeshes>
-      <InstancedMeshes items={treeParts.tierTop} castShadow={high}>
-        <coneGeometry args={[0.95, 1.9, 8]} />
-        <meshStandardMaterial roughness={0.92} flatShading />
-      </InstancedMeshes>
+      {pineProbe ? TREES.map(([x, z, scale], i) => (
+        <GlbSlot key={`pine-${i}`} name="pine-tree"
+          position={[x, 0, z]} rotation={[0, hash1(i * 3 + 1) * Math.PI * 2, 0]}
+          scale={scale}>
+          {null}
+        </GlbSlot>
+      )) : (
+        <>
+          <InstancedMeshes items={treeParts.trunks} castShadow={high}>
+            <cylinderGeometry args={[0.16, 0.26, 1.5, 7]} />
+            <meshStandardMaterial roughness={1} />
+          </InstancedMeshes>
+          <InstancedMeshes items={treeParts.tierLow} castShadow={high}>
+            <coneGeometry args={[1.3, 2.3, 9]} />
+            <meshStandardMaterial roughness={0.92} flatShading />
+          </InstancedMeshes>
+          <InstancedMeshes items={treeParts.tierMid} castShadow={high}>
+            <icosahedronGeometry args={[1.08, 0]} />
+            <meshStandardMaterial roughness={0.92} flatShading />
+          </InstancedMeshes>
+          <InstancedMeshes items={treeParts.tierTop} castShadow={high}>
+            <coneGeometry args={[0.95, 1.9, 8]} />
+            <meshStandardMaterial roughness={0.92} flatShading />
+          </InstancedMeshes>
+        </>
+      )}
       <InstancedMeshes items={rocks} castShadow={high} receiveShadow={high}>
         <dodecahedronGeometry args={[1, 0]} />
         <meshStandardMaterial roughness={1} flatShading />
@@ -638,35 +900,23 @@ function PathNodes({ dark, quality }) {
   )
 }
 
-/* Animated waterfalls off the island rim + drifting mist. One scrolling
- * CanvasTexture shared by every fall; one useFrame drives falls, foam
- * rings and mist drift. Low quality keeps 2 falls and no mist. */
+/* Animated waterfalls off the island rim + drifting mist. GLSL foam
+ * shader (scrolling fbm streaks, faded edges) shared by every fall —
+ * two materials (body + additive core), one useFrame drives shader
+ * time, foam rings and mist drift. Low quality keeps 2 falls, no mist. */
 const WATERFALL_ANGLES = [-0.92, 1.12, -2.35]
 function Waterfalls({ dark, quality }) {
   const foam = useRef([])
   const mistSprites = useRef([])
-  const texture = useMemo(() => {
-    const made = makeCanvas(128, 256)
-    const { ctx } = made
-    ctx.clearRect(0, 0, 128, 256)
-    for (let i = 0; i < 52; i += 1) {
-      const x = hash1(i * 3 + 1) * 128
-      const w = 1 + hash1(i * 5 + 2) * 3.4
-      const alpha = 0.14 + hash1(i * 7 + 3) * 0.5
-      const grad = ctx.createLinearGradient(0, 0, 0, 256)
-      grad.addColorStop(0, `rgba(230,255,244,${alpha})`)
-      grad.addColorStop(0.75, `rgba(170,235,205,${alpha * 0.75})`)
-      grad.addColorStop(1, 'rgba(170,235,205,0)')
-      ctx.fillStyle = grad
-      ctx.fillRect(x, 0, w, 256)
-    }
-    made.texture.wrapS = THREE.RepeatWrapping
-    made.texture.wrapT = THREE.RepeatWrapping
-    made.texture.repeat.set(1, 1.7)
-    made.texture.needsUpdate = true
-    return made.texture
-  }, [])
-  useEffect(() => () => texture.dispose(), [texture])
+  const materials = useMemo(() => ({
+    body: makeWaterfallMaterial({ opacity: 0.85, additive: false }),
+    core: makeWaterfallMaterial({ opacity: 0.55, additive: true }),
+  }), [])
+  useEffect(() => () => { materials.body.dispose(); materials.core.dispose() }, [materials])
+  useEffect(() => {
+    materials.body.uniforms.uOpacity.value = dark ? 0.8 : 0.92
+    materials.core.uniforms.uOpacity.value = dark ? 0.5 : 0.62
+  }, [materials, dark])
 
   const falls = quality === 'low' ? WATERFALL_ANGLES.slice(0, 2) : WATERFALL_ANGLES
   const mist = useMemo(() => {
@@ -686,7 +936,8 @@ function Waterfalls({ dark, quality }) {
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
-    texture.offset.y = -((t * 0.55) % 1)
+    materials.body.uniforms.uTime.value = t
+    materials.core.uniforms.uTime.value = t * 1.18 + 4.7
     foam.current.forEach((ring, i) => {
       if (!ring) return
       const wave = 0.5 + Math.sin(t * 1.7 + i * 2.1) * 0.5
@@ -707,16 +958,11 @@ function Waterfalls({ dark, quality }) {
     <group>
       {falls.map((a, i) => (
         <group key={`fall-${i}`} position={[Math.sin(a) * 35.1, 0, Math.cos(a) * 35.1]} rotation={[0, a, 0]}>
-          <mesh position={[0, -4.75, 0]}>
+          <mesh position={[0, -4.75, 0]} material={materials.body}>
             <planeGeometry args={[2.5, 9.6]} />
-            <meshBasicMaterial map={texture} transparent opacity={dark ? 0.62 : 0.78}
-              depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
           </mesh>
-          <mesh position={[0, -4.75, 0.22]}>
+          <mesh position={[0, -4.75, 0.22]} material={materials.core}>
             <planeGeometry args={[1.25, 9.6]} />
-            <meshBasicMaterial map={texture} transparent opacity={dark ? 0.5 : 0.62}
-              depthWrite={false} side={THREE.DoubleSide} toneMapped={false}
-              blending={THREE.AdditiveBlending} />
           </mesh>
           {/* Foam lip where the water leaves the rim */}
           <mesh position={[0, 0.06, 0.1]} scale={[1.35, 0.28, 0.75]}>
@@ -829,19 +1075,23 @@ function Island({ dark, quality }) {
         <meshStandardMaterial color={dark ? '#0A3325' : '#9CC8AC'} roughness={0.32}
           metalness={0.12} emissive={dark ? '#06231B' : '#000000'} emissiveIntensity={0.55} />
       </mesh>
-      {/* Floating island body: grass top, sculpted rim, soil, rocky underside */}
-      <mesh geometry={geo.top} position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <meshStandardMaterial color={dark ? '#1E5238' : '#8FC48F'} roughness={1} vertexColors />
-      </mesh>
-      <mesh geometry={geo.rim} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <meshStandardMaterial color={dark ? '#1E5238' : '#86BC86'} roughness={1} vertexColors flatShading />
-      </mesh>
-      <mesh geometry={geo.soil} position={[0, -1.25, 0]}>
-        <meshStandardMaterial color={dark ? '#41503F' : '#6E7F68'} roughness={1} vertexColors flatShading />
-      </mesh>
-      <mesh geometry={geo.underside} position={[0, -9.5, 0]} rotation={[Math.PI, 0, 0]}>
-        <meshStandardMaterial color={dark ? '#3A4A3E' : '#5F7263'} roughness={1} vertexColors flatShading />
-      </mesh>
+      {/* Floating island body: grass top, sculpted rim, soil, rocky
+          underside. island-base.glb replaces exactly these four meshes;
+          sea disc, gold rim, paths, pads, nature and waterfalls stay. */}
+      <GlbSlot name="island-base">
+        <mesh geometry={geo.top} position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <meshStandardMaterial color={dark ? '#1E5238' : '#8FC48F'} roughness={1} vertexColors />
+        </mesh>
+        <mesh geometry={geo.rim} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <meshStandardMaterial color={dark ? '#1E5238' : '#86BC86'} roughness={1} vertexColors flatShading />
+        </mesh>
+        <mesh geometry={geo.soil} position={[0, -1.25, 0]}>
+          <meshStandardMaterial color={dark ? '#41503F' : '#6E7F68'} roughness={1} vertexColors flatShading />
+        </mesh>
+        <mesh geometry={geo.underside} position={[0, -9.5, 0]} rotation={[Math.PI, 0, 0]}>
+          <meshStandardMaterial color={dark ? '#3A4A3E' : '#5F7263'} roughness={1} vertexColors flatShading />
+        </mesh>
+      </GlbSlot>
       <mesh position={[0, 0.08, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[ISLAND_R - 0.1, 0.16, 8, 72]} />
         <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={dark ? 0.55 : 0.15} roughness={0.4} metalness={0.5} />
@@ -926,7 +1176,9 @@ function HomeGate({ lang, dark, quality }) {
   useFrame((_, dt) => { if (gem.current) gem.current.rotation.y += dt * 0.7 })
   return (
     <group position={[0, 0, 20]}>
-      {/* BW monolith arch */}
+      {/* BW monolith arch — arch-gate.glb replaces pillars + beam only;
+          the sign label, gem, portrait and cubes stay procedural. */}
+      <GlbSlot name="arch-gate">
       {[-3.4, 3.4].map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <RoundedBox args={[1.3, 7.4, 1.3]} radius={0.12} position={[0, 3.7, 0]} castShadow>
@@ -945,6 +1197,7 @@ function HomeGate({ lang, dark, quality }) {
       <RoundedBox args={[8.4, 1.5, 1.4]} radius={0.14} position={[0, 7.9, 0]} castShadow>
         <meshStandardMaterial color={EMERALD} roughness={0.5} metalness={0.3} />
       </RoundedBox>
+      </GlbSlot>
       <LabelPlane
         title="BelalWebCreation"
         sub={lang === 'bn' ? 'আপনার আইডিয়ার ডিজিটাল ঠিকানা' : 'Your Vision, Our Expertise.'}
@@ -1134,7 +1387,7 @@ function useMonitorTexture(item, lang) {
   return made.texture
 }
 
-function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, onSelect }) {
+function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, onSelect, onZoneClick }) {
   const texture = useMonitorTexture(item, lang)
   const [hovered, setHovered] = useState(false)
   const ring = useRef(null)
@@ -1156,17 +1409,32 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
           <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.9 : 0.7} transparent opacity={0.95} />
         </mesh>
       )}
-      <RoundedBox args={[1.5, 1.05, 0.9]} radius={0.08} position={[0, 0.52, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={EMERALD} roughness={0.6} metalness={0.2} />
-      </RoundedBox>
-      <mesh position={[0, 1.35, 0]}>
-        <cylinderGeometry args={[0.09, 0.09, 0.7, 8]} />
-        <meshStandardMaterial color={GOLD} roughness={0.4} metalness={0.6} />
-      </mesh>
+      {/* monitor-pedestal.glb replaces pedestal + neck; screen stays. */}
+      <GlbSlot name="monitor-pedestal">
+        <RoundedBox args={[1.5, 1.05, 0.9]} radius={0.08} position={[0, 0.52, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color={EMERALD} roughness={0.6} metalness={0.2} />
+        </RoundedBox>
+        <mesh position={[0, 1.35, 0]}>
+          <cylinderGeometry args={[0.09, 0.09, 0.7, 8]} />
+          <meshStandardMaterial color={GOLD} roughness={0.4} metalness={0.6} />
+        </mesh>
+      </GlbSlot>
       <group
         position={[0, 2.75, 0]}
         scale={scale}
-        onClick={(e) => { e.stopPropagation(); onSelect?.(item) }}
+        userData={{ interactive: true }}
+        onClick={(e) => {
+          // In earth mode a drag that ends on a monitor is a camera
+          // move, not a selection (e.delta = px travelled since down).
+          if (useGameStore.getState().earthMode && e.delta > 6) return
+          e.stopPropagation(); onSelect?.(item)
+        }}
+        onDoubleClick={(e) => {
+          if (!useGameStore.getState().earthMode) return
+          e.stopPropagation()
+          useGameStore.getState().requestFly('projects', e.point.toArray())
+          onZoneClick?.('projects')
+        }}
         onPointerOver={(e) => { e.stopPropagation(); setHovered(true); setPointer(true) }}
         onPointerOut={() => { setHovered(false); setPointer(false) }}
       >
@@ -1201,7 +1469,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
   )
 }
 
-function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject }) {
+function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, onZoneClick }) {
   const layout = useMemo(() => monitorLayout(items.length), [items.length])
   const filtering = filter && filter !== 'all'
   return (
@@ -1220,6 +1488,7 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject }) 
             position={layout[i].position}
             rotationY={layout[i].rotationY}
             onSelect={onSelectProject}
+            onZoneClick={onZoneClick}
           />
         )
       })}
@@ -1334,7 +1603,11 @@ function SkillNode({ name, angle, radius, baseY, index, dark, quality, selected,
     <group position={[Math.cos(angle) * radius, baseY, Math.sin(angle) * radius]}>
       <mesh
         scale={selected ? 1.45 : hovered ? 1.25 : 1}
-        onClick={(e) => { e.stopPropagation(); onPick(name) }}
+        userData={{ interactive: true }}
+        onClick={(e) => {
+          if (useGameStore.getState().earthMode && e.delta > 6) return
+          e.stopPropagation(); onPick(name)
+        }}
         onPointerOver={(e) => { e.stopPropagation(); setHovered(true); setPointer(true) }}
         onPointerOut={() => { setHovered(false); setPointer(false) }}
       >
@@ -1366,6 +1639,9 @@ function SkillNode({ name, angle, radius, baseY, index, dark, quality, selected,
 function SkillsReactor({ skills, lang, dark, quality }) {
   const selectedSkill = useGameStore((s) => s.selectedSkill)
   const setSelectedSkill = useGameStore((s) => s.setSelectedSkill)
+  const plasma = useMemo(() => makePlasmaMaterial(), [])
+  useEffect(() => () => plasma.dispose(), [plasma])
+  useEffect(() => { plasma.uniforms.uIntensity.value = dark ? 1.15 : 0.8 }, [plasma, dark])
   const orbit = useRef(null)
   const ringA = useRef(null)
   const ringB = useRef(null)
@@ -1381,6 +1657,7 @@ function SkillsReactor({ skills, lang, dark, quality }) {
     return flat.slice(0, 12)
   }, [skills])
   useFrame(({ clock }, dt) => {
+    plasma.uniforms.uTime.value = clock.elapsedTime
     if (orbit.current) orbit.current.rotation.y += dt * 0.22
     if (ringA.current) { ringA.current.rotation.x += dt * 0.5; ringA.current.rotation.y += dt * 0.3 }
     if (ringB.current) { ringB.current.rotation.z += dt * 0.4; ringB.current.rotation.y -= dt * 0.25 }
@@ -1400,9 +1677,9 @@ function SkillsReactor({ skills, lang, dark, quality }) {
         <meshStandardMaterial color={GOLD} roughness={0.4} metalness={0.6} />
       </mesh>
       <Float speed={1.5} rotationIntensity={0.1} floatIntensity={0.7}>
-        <mesh ref={core} position={[0, 3.6, 0]} castShadow>
-          <sphereGeometry args={[1.35, 28, 28]} />
-          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.15 : 0.45} roughness={0.25} />
+        {/* Fresnel plasma orb (GLSL churn + rim shell) */}
+        <mesh ref={core} position={[0, 3.6, 0]} castShadow material={plasma}>
+          <sphereGeometry args={[1.35, 40, 40]} />
         </mesh>
       </Float>
       <mesh ref={ringA} position={[0, 3.6, 0]}>
@@ -1551,7 +1828,7 @@ function useAvatarTexture(coworker) {
   return made.texture
 }
 
-function CoworkerOrb({ coworker, lang, dark, position, onSelect }) {
+function CoworkerOrb({ coworker, lang, dark, position, onSelect, onZoneClick }) {
   const texture = useAvatarTexture(coworker)
   const [hovered, setHovered] = useState(false)
   const role = t(coworker.role, lang) || coworker.specialty || ''
@@ -1566,7 +1843,17 @@ function CoworkerOrb({ coworker, lang, dark, position, onSelect }) {
         <group
           position={[0, 2.35, 0]}
           scale={hovered ? 1.1 : 1}
-          onClick={(e) => { e.stopPropagation(); onSelect?.(coworker) }}
+          userData={{ interactive: true }}
+          onClick={(e) => {
+            if (useGameStore.getState().earthMode && e.delta > 6) return
+            e.stopPropagation(); onSelect?.(coworker)
+          }}
+          onDoubleClick={(e) => {
+            if (!useGameStore.getState().earthMode) return
+            e.stopPropagation()
+            useGameStore.getState().requestFly('team', e.point.toArray())
+            onZoneClick?.('team')
+          }}
           onPointerOver={(e) => { e.stopPropagation(); setHovered(true); setPointer(true) }}
           onPointerOut={() => { setHovered(false); setPointer(false) }}
         >
@@ -1589,7 +1876,7 @@ function CoworkerOrb({ coworker, lang, dark, position, onSelect }) {
   )
 }
 
-function TeamLounge({ coworkers, lang, dark, onSelectCoworker }) {
+function TeamLounge({ coworkers, lang, dark, onSelectCoworker, onZoneClick }) {
   const people = (coworkers || []).slice(0, 8)
   return (
     <group>
@@ -1614,6 +1901,7 @@ function TeamLounge({ coworkers, lang, dark, onSelectCoworker }) {
             dark={dark}
             position={[15 + (col - 1.5) * 4.3, 0, -12.6 - row * 4.6]}
             onSelect={onSelectCoworker}
+            onZoneClick={onZoneClick}
           />
         )
       })}
@@ -1695,6 +1983,9 @@ function ContactTower({ lang, dark, quality }) {
   })
   return (
     <group position={[10, 0, -25]}>
+      {/* contact-tower.glb replaces base/shaft/rings/windows/beacon;
+          label, glow, point light and zone sign stay procedural. */}
+      <GlbSlot name="contact-tower">
       <mesh position={[0, 0.5, 0]} receiveShadow>
         <cylinderGeometry args={[2.6, 3.3, 1, 12]} />
         <meshStandardMaterial color={EMERALD} roughness={0.6} metalness={0.25} />
@@ -1733,6 +2024,7 @@ function ContactTower({ lang, dark, quality }) {
         <sphereGeometry args={[0.85, 18, 18]} />
         <meshBasicMaterial color={LIME} transparent opacity={0.35} depthWrite={false} />
       </mesh>
+      </GlbSlot>
       <LabelPlane
         title={t(ZONE_LABELS.contact, lang)}
         sub={lang === 'bn' ? 'আপনার আইডিয়া নিয়ে কথা বলি' : "Let's talk about your idea"}
@@ -1753,6 +2045,8 @@ function ContactTower({ lang, dark, quality }) {
 
 function Rover({ items, shared, dark, quality }) {
   const playMode = useGameStore((s) => s.playMode)
+  const earthMode = useGameStore((s) => s.earthMode)
+  const active = playMode && !earthMode // rover never shows in earth mode
   const group = useRef(null)
   const body = useRef(null)
   const wheels = useRef([])
@@ -1763,7 +2057,7 @@ function Rover({ items, shared, dark, quality }) {
   const layout = useMemo(() => monitorLayout(items.length), [items.length])
 
   useEffect(() => {
-    if (!playMode) {
+    if (!active) {
       keys.current.clear()
       joystick.current = { x: 0, y: 0 }
       useGameStore.getState().setNearProject(null)
@@ -1792,12 +2086,12 @@ function Rover({ items, shared, dark, quality }) {
       joystick.current = { x: 0, y: 0 }
       useGameStore.getState().setNearProject(null)
     }
-  }, [playMode])
+  }, [active])
 
   useFrame(({ clock }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
     const pos = shared.roverPos
-    if (playMode) {
+    if (active) {
       const k = keys.current
       let ix = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0)
       let iz = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0)
@@ -1857,7 +2151,7 @@ function Rover({ items, shared, dark, quality }) {
   })
 
   return (
-    <group ref={group} visible={playMode}>
+    <group ref={group} visible={active}>
       <group ref={body}>
         <RoundedBox args={[1.15, 0.55, 1.55]} radius={0.16} position={[0, 0.62, 0]} castShadow>
           <meshStandardMaterial color={EMERALD} roughness={0.4} metalness={0.35} />
@@ -1920,10 +2214,12 @@ function Rover({ items, shared, dark, quality }) {
 function CameraRig({ shared }) {
   const zone = useGameStore((s) => s.zone)
   const playMode = useGameStore((s) => s.playMode)
+  const earthMode = useGameStore((s) => s.earthMode)
   const look = useRef(new THREE.Vector3(...ZONE_VIEWS.home.target))
   const desiredPos = useMemo(() => new THREE.Vector3(), [])
   const desiredLook = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera }, dtRaw) => {
+    if (earthMode) return // EarthCamera owns the camera
     const dt = Math.min(dtRaw, 0.05)
     if (playMode) {
       const yaw = shared.camYaw
@@ -1985,15 +2281,17 @@ function SkyDome({ dark }) {
 
 /* Explicit renderer setup (R3F defaults are close, but day/night exposure
  * and soft shadows need to follow the toggles, not just first mount). */
-function RendererTuning({ dark, quality }) {
+function RendererTuning({ dark, quality, effectsEnabled }) {
   const gl = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
   useEffect(() => {
-    gl.toneMapping = THREE.ACESFilmicToneMapping
+    // With the composer on, ACES runs as its ToneMapping effect and the
+    // renderer must stay NoToneMapping or the image tonemaps twice.
+    gl.toneMapping = effectsEnabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping
     gl.toneMappingExposure = dark ? 1.14 : 1.02
     gl.outputColorSpace = THREE.SRGBColorSpace
     gl.setClearColor(dark ? '#0A2A1F' : '#CDEBD2')
-  }, [gl, dark])
+  }, [gl, dark, effectsEnabled])
   useEffect(() => {
     gl.shadowMap.enabled = quality === 'high'
     gl.shadowMap.type = THREE.PCFSoftShadowMap
@@ -2026,7 +2324,267 @@ function FpsGovernor({ onFps }) {
   return null
 }
 
-function Scene({ projects, demos, services, skills, timeline, coworkers, lang, dark, filter, quality, onSelectProject, onSelectCoworker, onFps }) {
+/* ------------------------------------------------------------------ */
+/* Earth camera: Google-Earth controls + parabolic fly-to.             */
+/* Left-drag pan (truck), right-drag / ctrl+left-drag tilt+orbit,      */
+/* wheel zoom-to-cursor, 1-finger pan, 2-finger pinch dolly +          */
+/* tilt/orbit. Distance/polar clamped by the controls, target clamped  */
+/* to the island in the frame loop. Fly-to arcs rise mid-flight        */
+/* (parabola over smoothstep) in ~2.2s; grabbing the camera            */
+/* (controlstart / pointer / wheel) cancels instantly.                 */
+/* ------------------------------------------------------------------ */
+
+const TARGET_BOX = { x: 34, yMin: 0, yMax: 16, z: 34 }
+
+function EarthCamera({ onUserInteract }) {
+  const controlsRef = useRef(null)
+  const flight = useRef(null)
+  const lastNonce = useRef(0)
+  const lastNotify = useRef(0)
+  const flyRequest = useGameStore((state) => state.flyRequest)
+  const camera = useThree((state) => state.camera)
+  const gl = useThree((state) => state.gl)
+  const interactRef = useRef(onUserInteract)
+  interactRef.current = onUserInteract
+
+  const notifyInteract = useCallback((throttleMs = 0) => {
+    const now = performance.now()
+    if (throttleMs && now - lastNotify.current < throttleMs) return
+    lastNotify.current = now
+    interactRef.current?.()
+  }, [])
+
+  // Configure controls + cancel-on-grab listeners.
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls) return undefined
+    controls.mouseButtons.left = ACTION.TRUCK
+    controls.mouseButtons.right = ACTION.ROTATE
+    controls.mouseButtons.middle = ACTION.DOLLY
+    controls.mouseButtons.wheel = ACTION.DOLLY
+    controls.touches.one = ACTION.TOUCH_TRUCK
+    controls.touches.two = ACTION.TOUCH_DOLLY_ROTATE
+    controls.touches.three = ACTION.TOUCH_TRUCK
+    controls.minDistance = 7
+    controls.maxDistance = 90
+    controls.minPolarAngle = 0.15
+    controls.maxPolarAngle = 1.42 // ~81deg: never under the island
+    controls.dollyToCursor = true
+    controls.infinityDolly = false
+    controls.truckSpeed = 2.2
+    controls.rotateSpeed = 0.9
+    // Start aimed at whatever the camera currently faces (home target on
+    // first mount), so enabling earth mode never snaps the view.
+    const forward = camera.getWorldDirection(new THREE.Vector3())
+    const target = camera.position.clone().addScaledVector(forward, 18)
+    target.x = clamp(target.x, -TARGET_BOX.x, TARGET_BOX.x)
+    target.y = clamp(target.y, TARGET_BOX.yMin, TARGET_BOX.yMax)
+    target.z = clamp(target.z, -TARGET_BOX.z, TARGET_BOX.z)
+    controls.setTarget(target.x, target.y, target.z, false)
+
+    const onControlStart = () => { flight.current = null; notifyInteract() }
+    controls.addEventListener('controlstart', onControlStart)
+    const dom = gl.domElement
+    // Wheel emits no controlstart; cancel + notify (throttled) ourselves.
+    const onWheel = () => { flight.current = null; notifyInteract(600) }
+    dom.addEventListener('wheel', onWheel, { passive: true })
+    // Pointer down mid-flight cancels even before a drag starts; a plain
+    // landmark click still lands afterwards and starts its own flight.
+    const onPointerDown = () => {
+      if (flight.current) { flight.current = null; notifyInteract() }
+    }
+    dom.addEventListener('pointerdown', onPointerDown)
+    // Ctrl/meta + left-drag = tilt+orbit (trackpads have no right-drag).
+    // Capture on window so the remap lands before controls read the
+    // button action on pointerdown; restored on pointerup.
+    const onKeyPointerDown = (event) => {
+      if (event.target === dom && event.button === 0 && (event.ctrlKey || event.metaKey)) {
+        controls.mouseButtons.left = ACTION.ROTATE
+      }
+    }
+    const onPointerUp = () => { controls.mouseButtons.left = ACTION.TRUCK }
+    window.addEventListener('pointerdown', onKeyPointerDown, true)
+    window.addEventListener('pointerup', onPointerUp)
+    return () => {
+      controls.removeEventListener('controlstart', onControlStart)
+      dom.removeEventListener('wheel', onWheel)
+      dom.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointerdown', onKeyPointerDown, true)
+      window.removeEventListener('pointerup', onPointerUp)
+    }
+  }, [camera, gl, notifyInteract])
+
+  // Consume fly requests (HUD pills, Reset, landmark click/double-click).
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls || !flyRequest || flyRequest.nonce === lastNonce.current) return
+    lastNonce.current = flyRequest.nonce
+    const view = ZONE_VIEWS[flyRequest.zone] || ZONE_VIEWS.home
+    const toTarget = new THREE.Vector3(...view.target)
+    const toPos = new THREE.Vector3(...view.pos)
+    if (flyRequest.point) {
+      // Frame the double-clicked point from the current viewing side.
+      toTarget.set(
+        clamp(flyRequest.point[0], -TARGET_BOX.x, TARGET_BOX.x),
+        clamp(flyRequest.point[1], 0.5, 14),
+        clamp(flyRequest.point[2], -TARGET_BOX.z, TARGET_BOX.z),
+      )
+      const dir = camera.position.clone().sub(toTarget)
+      dir.y = 0
+      if (dir.lengthSq() < 0.01) dir.set(0, 0, 1)
+      dir.normalize()
+      const dist = clamp(camera.position.distanceTo(toTarget) * 0.55, 11, 20)
+      toPos.copy(toTarget).addScaledVector(dir, dist)
+      toPos.y = Math.min(toTarget.y + dist * 0.55, 30)
+    }
+    const fromPos = camera.position.clone()
+    const fromTarget = controls.getTarget(new THREE.Vector3())
+    const travel = fromPos.distanceTo(toPos)
+    flight.current = {
+      t: 0,
+      duration: clamp(1.5 + travel * 0.018, 1.7, 2.3), // ~2.2s cross-island
+      lift: clamp(travel * 0.35, 2.5, 16),
+      fromPos, fromTarget, toPos, toTarget,
+    }
+  }, [flyRequest, camera])
+
+  const scratch = useMemo(() => ({
+    pos: new THREE.Vector3(), target: new THREE.Vector3(),
+  }), [])
+  // drei CameraControls updates at frame priority -1, so this runs after
+  // it and can override with the flight arc / target clamp.
+  useFrame((_, dtRaw) => {
+    const controls = controlsRef.current
+    if (!controls) return
+    const dt = Math.min(dtRaw, 0.05)
+    const active = flight.current
+    if (active) {
+      active.t += dt / active.duration
+      const k = smoothstep(active.t)
+      scratch.pos.lerpVectors(active.fromPos, active.toPos, k)
+      scratch.pos.y += Math.sin(k * Math.PI) * active.lift // parabolic arc
+      scratch.target.lerpVectors(active.fromTarget, active.toTarget, k)
+      controls.setLookAt(
+        scratch.pos.x, scratch.pos.y, scratch.pos.z,
+        scratch.target.x, scratch.target.y, scratch.target.z, false,
+      )
+      if (active.t >= 1) flight.current = null
+      return
+    }
+    // Clamp the pan target to the island, shifting camera + target
+    // together so the viewing offset (distance/tilt) is preserved.
+    controls.getTarget(scratch.target)
+    const cx = clamp(scratch.target.x, -TARGET_BOX.x, TARGET_BOX.x)
+    const cy = clamp(scratch.target.y, TARGET_BOX.yMin, TARGET_BOX.yMax)
+    const cz = clamp(scratch.target.z, -TARGET_BOX.z, TARGET_BOX.z)
+    if (cx !== scratch.target.x || cy !== scratch.target.y || cz !== scratch.target.z) {
+      controls.getPosition(scratch.pos)
+      controls.setLookAt(
+        scratch.pos.x + (cx - scratch.target.x),
+        scratch.pos.y + (cy - scratch.target.y),
+        scratch.pos.z + (cz - scratch.target.z),
+        cx, cy, cz, false,
+      )
+    }
+  })
+
+  return <CameraControls ref={controlsRef} makeDefault />
+}
+
+/* Invisible per-zone click targets (earth mode only). Single click
+ * flies to the zone view; double-click flies to the clicked point.
+ * Drags (e.delta > 6px) and rays through monitors/coworkers/skills
+ * are ignored so orbiting and selection keep working. */
+function ZoneHitPlanes({ onZoneClick }) {
+  const requestFly = useGameStore((state) => state.requestFly)
+  const raycaster = useThree((state) => state.raycaster)
+  // Hit planes live on layer 1: raycast-only, never rendered, and kept
+  // out of the ContactShadows depth pass (its camera sees layer 0).
+  useEffect(() => {
+    raycaster.layers.enable(1)
+    return () => raycaster.layers.disable(1)
+  }, [raycaster])
+  const handlers = (zone) => ({
+    onClick: (event) => {
+      if (event.delta > 6 || hitsInteractive(event)) return
+      event.stopPropagation()
+      requestFly(zone)
+      onZoneClick?.(zone)
+    },
+    onDoubleClick: (event) => {
+      if (hitsInteractive(event)) return
+      event.stopPropagation()
+      requestFly(zone, event.point.toArray())
+      onZoneClick?.(zone)
+    },
+  })
+  return (
+    <group>
+      {GAME_ZONES.map((zone) => {
+        const [cx, cz] = ZONE_CENTERS[zone]
+        const [width, depth, height] = ZONE_HIT[zone]
+        const material = (
+          <meshBasicMaterial transparent opacity={0} depthWrite={false}
+            colorWrite={false} side={THREE.DoubleSide} />
+        )
+        return (
+          <group key={zone} {...handlers(zone)}>
+            <mesh ref={(mesh) => mesh?.layers.set(1)}
+              position={[cx, 0.18, cz]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[width, depth]} />
+              {material}
+            </mesh>
+            <mesh ref={(mesh) => mesh?.layers.set(1)}
+              position={[cx, height / 2, cz - depth / 2 + 1]}>
+              <planeGeometry args={[width, height]} />
+              {material}
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
+}
+
+/* Cinematic post: HDR Bloom (emissive/plasma/foam highlights only,
+ * luminanceThreshold 1) + ACES ToneMapping + Vignette. The composer
+ * switches the renderer to NoToneMapping while mounted, so ACES runs
+ * exactly once — here as an effect, in RendererTuning when off. */
+function CinematicEffects({ quality, enabled }) {
+  if (!enabled) return null
+  return (
+    <EffectComposer multisampling={quality === 'high' ? 4 : 0} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={0.65} luminanceThreshold={1}
+        luminanceSmoothing={0.2} radius={0.75} />
+      {/* mode 6 = ToneMappingMode.ACES_FILMIC (default is AGX) */}
+      <ToneMapping mode={6} />
+      <Vignette offset={0.22} darkness={0.62} eskil={false} />
+    </EffectComposer>
+  )
+}
+
+/* Local image-based lighting: Lightformers baked into a tiny cubemap,
+ * no external HDR fetch. Keyed by dark so the bake refreshes on toggle. */
+function StudioEnvironment({ dark }) {
+  return (
+    <Environment key={dark ? 'dark' : 'light'} resolution={64} frames={1}
+      environmentIntensity={dark ? 0.5 : 0.35}>
+      <color attach="background" args={[dark ? '#0B241C' : '#DFF2DF']} />
+      <Lightformer form="rect" intensity={dark ? 2.4 : 3.2} color="#FFF3D6"
+        position={[0, 10, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[12, 12, 1]} />
+      <Lightformer form="rect" intensity={dark ? 1.8 : 1.1} color="#D6F35B"
+        position={[-11, 4, 0]} rotation={[0, Math.PI / 2, 0]} scale={[9, 4, 1]} />
+      <Lightformer form="rect" intensity={dark ? 1.4 : 1} color="#C9A86A"
+        position={[11, 3, -5]} rotation={[0, -Math.PI / 2.4, 0]} scale={[9, 4, 1]} />
+      <Lightformer form="circle" intensity={dark ? 1.2 : 0.8} color="#9FE870"
+        position={[0, 6, -12]} scale={[6, 6, 1]} />
+      <Lightformer form="rect" intensity={dark ? 0.7 : 1.4} color="#EFFFF2"
+        position={[0, 2, 14]} rotation={[0, Math.PI, 0]} scale={[12, 5, 1]} />
+    </Environment>
+  )
+}
+
+function Scene({ projects, demos, services, skills, timeline, coworkers, lang, dark, filter, quality, earthMode, effectsEnabled, onSelectProject, onSelectCoworker, onZoneClick, onUserInteract, onFps }) {
   const items = useMemo(() => projectItems(projects, demos), [projects, demos])
   // Mutable per-frame state shared by rover + camera (no React re-renders).
   const shared = useMemo(() => ({
@@ -2043,7 +2601,8 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
        * satellite islets and the sea disc melt into the horizon. */}
       <fog attach="fog" args={[dark ? '#0A2A1F' : '#CDEBD2', 54, 128]} />
       <SkyDome dark={dark} />
-      <RendererTuning dark={dark} quality={quality} />
+      <RendererTuning dark={dark} quality={quality} effectsEnabled={effectsEnabled} />
+      <StudioEnvironment dark={dark} />
       <FpsGovernor onFps={onFps} />
       <hemisphereLight args={[dark ? '#9FD8B4' : '#EFFFF2', dark ? '#0B241C' : '#7FAE86', dark ? 0.6 : 0.95]} />
       <ambientLight intensity={dark ? 0.16 : 0.34} />
@@ -2097,15 +2656,23 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       )}
       <Island dark={dark} quality={quality} />
       <HomeGate lang={lang} dark={dark} quality={quality} />
-      <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} />
+      <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
       <ServicesBays services={services} lang={lang} dark={dark} quality={quality} />
       <SkillsReactor skills={skills} lang={lang} dark={dark} quality={quality} />
       <JourneyBridge timeline={timeline} lang={lang} dark={dark} quality={quality} />
-      <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} />
+      <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
       <BlogKiosk lang={lang} dark={dark} />
       <ContactTower lang={lang} dark={dark} quality={quality} />
       <Rover items={items} shared={shared} dark={dark} quality={quality} />
-      <CameraRig shared={shared} />
+      {earthMode ? (
+        <>
+          <ZoneHitPlanes onZoneClick={onZoneClick} />
+          <EarthCamera onUserInteract={onUserInteract} />
+        </>
+      ) : (
+        <CameraRig shared={shared} />
+      )}
+      <CinematicEffects quality={quality} enabled={effectsEnabled} />
       {/* Medium has no shadow map, so a cheap 256px contact-shadow pass
        * grounds the rover/buildings; high uses real shadows, low neither. */}
       {quality === 'medium' && (
@@ -2125,10 +2692,33 @@ export default function World3D({
   lang = 'en',
   dark = true,
   filter = 'all',
+  earthMode = true,
   onSelectProject,
   onSelectCoworker,
+  onZoneClick,
+  onUserInteract,
 }) {
   const quality = useGameStore((s) => s.quality)
+  // Mirror earthMode into the store (scene components read it there) and
+  // fly to the current zone whenever earth mode (re)activates.
+  useEffect(() => {
+    const store = useGameStore.getState()
+    store.setEarthMode(earthMode)
+    store.setExploring(earthMode)
+    if (earthMode) store.requestFly(store.zone)
+  }, [earthMode])
+  // Postprocessing gate: high always, medium only on fine-pointer /
+  // wider screens, low never.
+  const [coarseMobile, setCoarseMobile] = useState(false)
+  useEffect(() => {
+    const check = () => setCoarseMobile(
+      window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 820,
+    )
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
+  const effectsEnabled = quality === 'high' || (quality === 'medium' && !coarseMobile)
   const dprCap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.5 : 1.25
   const [dpr, setDpr] = useState(dprCap)
   const dprRef = useRef(dprCap)
@@ -2188,9 +2778,13 @@ export default function World3D({
           dark={dark}
           filter={filter}
           quality={quality}
+          earthMode={earthMode}
+          effectsEnabled={effectsEnabled}
           onFps={handleFps}
           onSelectProject={onSelectProject}
           onSelectCoworker={onSelectCoworker}
+          onZoneClick={onZoneClick}
+          onUserInteract={onUserInteract}
         />
       </Suspense>
     </Canvas>

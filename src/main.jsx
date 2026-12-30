@@ -9,6 +9,8 @@ const AdminApp = lazy(() => import('./admin/AdminApp.jsx'))
 const path = location.pathname.replace(/\/$/, '') || '/'
 const isAdmin = path === '/admin'
 const isPortal = path === '/login' || path === '/signup' || path === '/client' || path.startsWith('/client/') || path === '/coworker' || path.startsWith('/coworker/')
+// Every other public path (including '/') is the single realistic 3D earth
+// home. There is no classic/flat mode.
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>

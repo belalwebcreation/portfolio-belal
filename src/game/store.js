@@ -1,6 +1,11 @@
 import { create } from 'zustand'
 
-// Shared state for the hybrid dual-mode 3D portfolio home.
+// Shared state for the 3D portfolio home. Earth mode is THE mode: a
+// Google-Earth-style camera (drag pan, right/ctrl-drag tilt+orbit, wheel /
+// pinch zoom, parabolic fly-to) over the emerald island. The legacy
+// zone-damped CameraRig + rover play mode remain in World3D only as a
+// harmless fallback if earthMode is ever switched off; the home UI does
+// not expose a mode toggle.
 // HUD (outside the Canvas) and the 3D scene (inside it) both read/write here.
 // Zones: 'home' | 'projects' | 'services' | 'skills' | 'journey' | 'team' | 'blog' | 'contact'
 // Quality: 'high' | 'medium' | 'low'
@@ -17,6 +22,31 @@ export const useGameStore = create((set) => ({
   setNearProject: (nearProject) => set({ nearProject }),
   selectedSkill: null,
   setSelectedSkill: (selectedSkill) => set({ selectedSkill }),
+
+  // Earth camera. earthMode mirrors the World3D prop (default true);
+  // exploring is true while the earth camera is active / a flight is
+  // running, so the HUD can fade its panels back.
+  earthMode: true,
+  setEarthMode: (earthMode) => set({ earthMode: Boolean(earthMode) }),
+  exploring: false,
+  setExploring: (exploring) => set({ exploring: Boolean(exploring) }),
+  // Fly-to request consumed by EarthCamera in World3D. `point` is an
+  // optional [x, y, z] world point (double-clicked landmark) to frame
+  // instead of the zone's preset view; nonce makes repeat requests to
+  // the same zone (e.g. Reset -> requestFly('home')) re-trigger.
+  flyRequest: null,
+  requestFly: (zone, point) => set((state) => {
+    const targetZone = zone || state.zone
+    return {
+      zone: targetZone,
+      exploring: true,
+      flyRequest: {
+        zone: targetZone,
+        point: Array.isArray(point) ? [point[0], point[1], point[2]] : null,
+        nonce: (state.flyRequest?.nonce || 0) + 1,
+      },
+    }
+  }),
 }))
 
 export default useGameStore
