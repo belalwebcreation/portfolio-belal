@@ -1,7 +1,8 @@
-/* Backdrop blur is kept only on large panels (topbar/card/drawer) at
- * reduced radius, with a more opaque glass tint: 10+ blur layers over
- * a live 60fps WebGL canvas flickered in the Windows compositor.
- * Small buttons/pills/dots use the solid translucent tint alone. */
+/* No backdrop-filter anywhere: blur layers over a live 60fps WebGL
+ * canvas flickered in the Windows compositor. Panels use a solid
+ * translucent tint (opacity raised to keep text readable); the
+ * cinematic vignette is a static CSS radial gradient, pointer-events
+ * none, replacing the old postprocessing Vignette pass. */
 /* Earth home: pure single 100dvh 3D screen. All selectors are scoped to
  * .earth-* / .earth-mode so nothing leaks into admin or portal screens. */
 
@@ -25,8 +26,8 @@
 }
 
 .earth-root {
-  --earth-glass: rgba(9, 32, 23, 0.84);
-  --earth-glass-strong: rgba(8, 28, 20, 0.88);
+  --earth-glass: rgba(9, 32, 23, 0.9);
+  --earth-glass-strong: rgba(8, 28, 20, 0.93);
   --earth-line: rgba(214, 243, 91, 0.22);
   --earth-ink: #eef6ee;
   --earth-muted: rgba(226, 240, 228, 0.74);
@@ -41,8 +42,8 @@
   font-family: "DM Sans", "Hind Siliguri", system-ui, sans-serif;
 }
 .earth-root.is-light {
-  --earth-glass: rgba(248, 252, 246, 0.88);
-  --earth-glass-strong: rgba(248, 252, 246, 0.94);
+  --earth-glass: rgba(248, 252, 246, 0.92);
+  --earth-glass-strong: rgba(248, 252, 246, 0.96);
   --earth-line: rgba(23, 59, 47, 0.2);
   --earth-ink: #14231b;
   --earth-muted: rgba(20, 35, 27, 0.72);
@@ -52,6 +53,18 @@
 }
 
 .earth-canvas { position: absolute; inset: 0; overflow: hidden; }
+/* Static vignette over the canvas, under the HUD (z 20+): lighter than
+ * the old Vignette pass (darkness 0.62) so the frame reads brighter,
+ * edges still fall off cinematically. Never intercepts input. */
+.earth-vignette {
+  position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background: radial-gradient(ellipse 90% 82% at 50% 46%,
+    transparent 58%, rgba(2, 18, 11, 0.34) 100%);
+}
+.earth-root.is-light .earth-vignette {
+  background: radial-gradient(ellipse 90% 82% at 50% 46%,
+    transparent 62%, rgba(23, 59, 47, 0.16) 100%);
+}
 .earth-canvas > div { position: absolute; inset: 0; }
 .earth-canvas canvas {
   position: absolute; inset: 0; display: block;
@@ -122,8 +135,6 @@
   border: 1px solid var(--earth-line);
   border-radius: 20px;
   background: var(--earth-glass);
-  backdrop-filter: blur(10px) saturate(1.15);
-  -webkit-backdrop-filter: blur(10px) saturate(1.15);
   box-shadow: 0 18px 50px rgba(2, 18, 11, 0.35);
 }
 
@@ -224,8 +235,6 @@
   border-radius: 16px;
   background: var(--earth-glass-strong);
   color: var(--earth-ink);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 22px 55px rgba(2, 18, 11, 0.4);
 }
 .earth-account__panel strong { font-size: 14px; overflow-wrap: anywhere; }
@@ -263,8 +272,6 @@
   border: 1px solid var(--earth-line);
   border-radius: 22px;
   background: var(--earth-glass);
-  backdrop-filter: blur(12px) saturate(1.15);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15);
   box-shadow: 0 24px 65px rgba(2, 18, 11, 0.38);
 }
 .earth-card__minimize {
@@ -478,8 +485,6 @@
   border: 1px solid var(--earth-line);
   border-radius: 22px;
   background: var(--earth-glass-strong);
-  backdrop-filter: blur(12px) saturate(1.15);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15);
   box-shadow: 0 28px 75px rgba(2, 18, 11, 0.45);
   animation: earth-drawer-in 0.24s ease-out both;
 }
@@ -777,8 +782,6 @@
   background: var(--earth-glass-strong);
   color: var(--earth-ink);
   text-align: center;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 28px 75px rgba(2, 18, 11, 0.45);
 }
 .earth-loading { pointer-events: none; }

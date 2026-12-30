@@ -5,7 +5,6 @@ import {
   CameraControls, ContactShadows, Environment, Float, Lightformer,
   RoundedBox, Sparkles, useGLTF,
 } from '@react-three/drei'
-import { Bloom, EffectComposer, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { useGameStore } from './store.js'
 
 /*
@@ -18,10 +17,13 @@ import { useGameStore } from './store.js'
  * rover code stays only as a harmless fallback if earthMode is ever
  * passed false; the rover is hidden and inert in earth mode.
  *
- * Rendering: ACES tone mapping (renderer, or the postprocessing
- * ToneMapping effect when the composer is on — never both), local
- * Lightformer Environment (no external HDR), quality-gated Bloom +
- * Vignette, GLSL waterfall + fresnel plasma reactor core, drifting mist,
+ * Rendering: renderer ACES tone mapping + true hardware MSAA
+ * (antialias:true, no EffectComposer — the HalfFloat/SMAA/Bloom
+ * pipeline flickered on Windows/Intel while Low quality, which never
+ * mounted it, was clean; fake GlowSprite halos + WarmBounce replace
+ * Bloom, a CSS radial vignette replaces the Vignette pass), local
+ * Lightformer Environment (no external HDR), GLSL waterfall +
+ * fresnel plasma reactor core, drifting mist,
  * sculpted displaced island rock, instanced trees/rocks/lanterns, and an
  * FPS governor that steps DPR down before frames drop. Point lights are
  * capped at 4 (high) / 2 (medium) / 1 (low); shadow maps run on high
@@ -189,7 +191,8 @@ function makeCanvas(w, h) {
 
 /* Fake bloom: one shared radial-gradient sprite texture, additive blending.
  * Selective (lanterns, reactor, beacon, path nodes) instead of a full-screen
- * postprocessing pass, so low-end GPUs keep their frame rate. */
+ * Bloom pass — this IS the bloom now, so halos are sized/opaqued a
+ * notch stronger than when a composer also glowed. */
 let glowTextureCache = null
 function glowTexture() {
   if (glowTextureCache) return glowTextureCache
@@ -413,17 +416,17 @@ const rockRoughTexture = () => {
   return tex
 }
 const stoneTexture = () => cachedTex('stone', 512, 512, (ctx, w, h) => {
-  ctx.fillStyle = '#9DB3A2'; ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = '#8FA695'; ctx.fillRect(0, 0, w, h)
   const rows = 6
   for (let r = 0; r < rows; r += 1) {
     const y = (r / rows) * h; const bh = h / rows
     const offset = r % 2 ? -64 : 0
     for (let x = offset; x < w; x += 128) {
-      const v = 132 + Math.floor(hash1(r * 31 + x) * 52)
+      const v = 138 + Math.floor(hash1(r * 31 + x) * 34)
       ctx.fillStyle = `rgb(${v * 0.82},${v},${v * 0.86})`
       ctx.fillRect(x + 3, y + 3, 122, bh - 6)
-      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(x + 3, y + 3, 122, 5)
-      ctx.fillStyle = 'rgba(8,30,20,0.28)'; ctx.fillRect(x + 3, y + bh - 9, 122, 6)
+      ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fillRect(x + 3, y + 3, 122, 5)
+      ctx.fillStyle = 'rgba(8,30,20,0.15)'; ctx.fillRect(x + 3, y + bh - 9, 122, 6)
     }
   }
   for (let i = 0; i < 1100; i += 1) {
@@ -548,12 +551,12 @@ function WarmBounce({ position, dark, quality, scale = 5.2 }) {
       <mesh position={[0, 0.23, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
         <circleGeometry args={[scale * 0.52, 28]} />
         <meshBasicMaterial map={aoTexture()} color="#FFBA52" transparent
-          opacity={dark ? 0.34 : 0.16} depthWrite={false}
+          opacity={dark ? 0.44 : 0.2} depthWrite={false}
           blending={THREE.AdditiveBlending}
           polygonOffset polygonOffsetFactor={-4} polygonOffsetUnits={-8} />
       </mesh>
-      <GlowSprite position={[0, 0.8, 0.6]} color="#FFBA52" scale={scale}
-        opacity={dark ? 0.34 : 0.18} dark={dark} />
+      <GlowSprite position={[0, 0.8, 0.6]} color="#FFBA52" scale={scale * 1.15}
+        opacity={dark ? 0.42 : 0.22} dark={dark} />
     </group>
   )
 }
@@ -603,10 +606,13 @@ function PulsingGlow({ position, color, scale, opacity, phase }) {
 
 // pulse=0 renders a static sprite with no per-frame callback at all.
 function GlowSprite({ position = [0, 0, 0], color = LIME, scale = 2, opacity = 0.5, dark = true, pulse = 0 }) {
-  const effective = opacity * (dark ? 1 : 0.3) // additive washes out in daylight
-  if (pulse) return <PulsingGlow position={position} color={color} scale={scale} opacity={effective} phase={pulse} />
+  // No Bloom pass anymore: halos carry the glow alone, so scale and
+  // opacity run ~20% stronger (capped, additive washes out in daylight).
+  const effective = Math.min(0.85, opacity * 1.25) * (dark ? 1 : 0.35)
+  const haloScale = scale * 1.18
+  if (pulse) return <PulsingGlow position={position} color={color} scale={haloScale} opacity={effective} phase={pulse} />
   return (
-    <sprite position={position} scale={[scale, scale, 1]} raycast={() => null} renderOrder={4}>
+    <sprite position={position} scale={[haloScale, haloScale, 1]} raycast={() => null} renderOrder={4}>
       <spriteMaterial map={glowTexture()} color={color} transparent opacity={effective}
         blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
     </sprite>
@@ -651,42 +657,46 @@ function InstancedMeshes({ items, castShadow = false, receiveShadow = false, ren
 
 /* ------------------------------------------------------------------ */
 /* GLB slots: optional same-origin models replacing procedural parts.   */
-/* Each slot HEAD-probes /models/{name}.glb once (promise cached for    */
-/* the page lifetime, shared by every instance). The SPA fallback       */
-/* (_redirects /* -> index.html) answers 200 text/html for missing      */
-/* files, so a probe only counts as present when the content type is   */
-/* a binary model type — absent/corrupt models keep the procedural     */
-/* fallback, never crash, and never retry in a loop. Draco decoding    */
-/* is enabled only when a local /draco/ decoder exists (drei's default */
-/* is a CDN path, which would be an external fetch); meshopt decoding  */
-/* is bundled locally and always on. See docs/GLB-ASSETS.md.           */
+/* Presence comes from /models/manifest.json ({"models":[...names],   */
+/* "draco":bool}), fetched once and cached for the page lifetime.     */
+/* The old per-file HEAD probes hit the SPA fallback (_redirects      */
+/* /* -> index.html answers 200 text/html for missing files) and      */
+/* logged ERR_ABORTED noise for every absent model; a manifest that   */
+/* is missing/unparseable simply means "no GLB models", procedural    */
+/* fallback stays, never a crash or retry loop. Draco decoding is     */
+/* enabled only when the manifest says a local /draco/ decoder is     */
+/* present (drei's default is a CDN path, an external fetch);         */
+/* meshopt decoding is bundled locally and always on.                 */
+/* See docs/GLB-ASSETS.md.                                            */
 /* ------------------------------------------------------------------ */
 
-const glbProbeCache = new Map()
-function probeAsset(url, binaryTypes) {
-  if (!glbProbeCache.has(url)) {
-    glbProbeCache.set(url, fetch(url, { method: 'HEAD' })
+let glbManifestPromise = null
+function loadGlbManifest() {
+  if (!glbManifestPromise) {
+    glbManifestPromise = fetch('/models/manifest.json')
       .then((res) => {
-        if (!res.ok) return false
+        if (!res.ok) return { models: [], draco: false }
         const type = (res.headers.get('content-type') || '').toLowerCase()
-        return binaryTypes.some((t) => type.includes(t))
+        if (!type.includes('json')) return { models: [], draco: false }
+        return res.json()
       })
-      .catch(() => false))
+      .then((data) => ({
+        models: Array.isArray(data?.models) ? data.models.filter((m) => typeof m === 'string') : [],
+        draco: data?.draco === true,
+      }))
+      .catch(() => ({ models: [], draco: false }))
   }
-  return glbProbeCache.get(url)
+  return glbManifestPromise
 }
-const probeGlb = (name) => probeAsset(`/models/${name}.glb`, ['model/gltf-binary', 'application/octet-stream'])
-const probeDraco = () => probeAsset('/draco/draco_decoder.wasm', ['application/wasm', 'application/octet-stream'])
 
 // null = still probing, false = absent, { draco } = present.
 function useGlbProbe(name) {
   const [state, setState] = useState(null)
   useEffect(() => {
     let alive = true
-    probeGlb(name).then((present) => {
+    loadGlbManifest().then(({ models, draco }) => {
       if (!alive) return
-      if (!present) { setState(false); return }
-      probeDraco().then((draco) => { if (alive) setState({ draco }) })
+      setState(models.includes(name) ? { draco } : false)
     })
     return () => { alive = false }
   }, [name])
@@ -1031,7 +1041,7 @@ function PathStrip({ from, to, dark, lift = 0 }) {
       </mesh>
       {[-1.08, 1.08].map((x) => (
         <mesh key={x} position={[x, 0.17, 0]}>
-          <boxGeometry args={[0.09, 0.05, length]} />
+          <boxGeometry args={[0.14, 0.06, length]} />
           <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 0.8 : 0.25} />
         </mesh>
       ))}
@@ -1048,7 +1058,7 @@ function ZonePad({ center, radius, scaleX = 1, dark, accent = LIME }) {
           polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
       </mesh>
       <mesh position={[0, 0.19, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[radius - 0.16, radius, 48]} />
+        <ringGeometry args={[radius - 0.26, radius, 48]} />
         <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={dark ? 0.7 : 0.2} transparent opacity={0.9}
           polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
       </mesh>
@@ -1932,7 +1942,7 @@ function Island({ dark, quality }) {
           </mesh>
         </group>
       ))}
-      {paths.map(([from, to], i) => <PathStrip key={`path-${i}`} from={from} to={to} dark={dark} lift={i * 0.002} />)}
+      {paths.map(([from, to], i) => <PathStrip key={`path-${i}`} from={from} to={to} dark={dark} lift={[0, 0.015, 0.03, 0.03, 0.015, 0, 0.045, 0.015][i] || 0} />)}
       <PathNodes dark={dark} quality={quality} />
       <ZonePad center={ZONE_CENTERS.home} radius={8} dark={dark} />
       <ZonePad center={ZONE_CENTERS.projects} radius={10} scaleX={1.08} dark={dark} />
@@ -2054,7 +2064,10 @@ function HomeGate({ lang, dark, quality }) {
       <Float speed={1.6} rotationIntensity={0.15} floatIntensity={0.9}>
         <mesh ref={gem} position={[0, 4.6, 0]}>
           <octahedronGeometry args={[0.95, 0]} />
-          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 0.9 : 0.35} wireframe />
+          {/* Solid faceted gem, not wireframe: GL_LINES are always 1px
+              and shimmer while rotating. */}
+          <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.1 : 0.4}
+            roughness={0.25} metalness={0.15} flatShading transparent opacity={0.92} />
         </mesh>
       </Float>
       {/* Hologram portrait */}
@@ -2206,7 +2219,7 @@ function PlazaLantern({ position, dark, quality }) {
       <mesh position={[0, 1.22, 0]}>
         <sphereGeometry args={[0.14, 12, 10]} />
         <meshStandardMaterial color="#FFBA52" emissive="#FFBA52"
-          emissiveIntensity={dark ? 2.2 : 0.7} roughness={0.4} />
+          emissiveIntensity={dark ? 1.45 : 0.7} roughness={0.4} />
       </mesh>
       <mesh position={[0, 1.42, 0]}>
         <coneGeometry args={[0.24, 0.18, 10]} />
@@ -2765,7 +2778,7 @@ function ServiceBay({ group, lang, dark, quality, position }) {
       </mesh>
       <mesh position={[0, 5.5, 0]}>
         <boxGeometry args={[4.3, 0.09, 0.09]} />
-        <meshStandardMaterial color={group.accent} emissive={group.accent} emissiveIntensity={dark ? 2 : 0.6} />
+        <meshStandardMaterial color={group.accent} emissive={group.accent} emissiveIntensity={dark ? 1.45 : 0.6} />
       </mesh>
       {/* Glowing inner panel with the service list */}
       <mesh position={[0, 2.75, -0.55]}>
@@ -2832,7 +2845,7 @@ function SkillNode({ name, angle, radius, baseY, index, dark, quality, selected,
         <meshStandardMaterial
           color={selected ? CREAM : color}
           emissive={color}
-          emissiveIntensity={selected ? 2.2 : dark ? 1.25 : 0.5}
+          emissiveIntensity={selected ? 1.5 : dark ? 1.15 : 0.5}
           roughness={0.3}
         />
       </mesh>
@@ -3213,7 +3226,7 @@ function ContactTower({ lang, dark, quality }) {
   const halo = useRef(null)
   useFrame(({ clock }) => {
     const pulse = 0.5 + Math.sin(clock.elapsedTime * 2.4) * 0.5
-    if (beacon.current) beacon.current.material.emissiveIntensity = (dark ? 1.4 : 0.6) + pulse * 1.8
+    if (beacon.current) beacon.current.material.emissiveIntensity = (dark ? 0.95 : 0.5) + pulse * 0.55
     if (halo.current) {
       const s = 1 + pulse * 0.35
       halo.current.scale.set(s, s, s)
@@ -3567,17 +3580,19 @@ function SkyDome({ dark, quality }) {
 
 /* Explicit renderer setup (R3F defaults are close, but day/night exposure
  * and soft shadows need to follow the toggles, not just first mount). */
-function RendererTuning({ dark, quality, effectsEnabled }) {
+function RendererTuning({ dark, quality }) {
   const gl = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
   useEffect(() => {
-    // With the composer on, ACES runs as its ToneMapping effect and the
-    // renderer must stay NoToneMapping or the image tonemaps twice.
-    gl.toneMapping = effectsEnabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping
-    gl.toneMappingExposure = dark ? 1.14 : 1.02
+    // Renderer ACES always (no composer ToneMapping pass). Exposure a
+    // notch up from the composer era: the Vignette pass darkened the
+    // frame and Bloom only added halos, so removing both must not
+    // leave the scene darker — centre frame ends up brighter.
+    gl.toneMapping = THREE.ACESFilmicToneMapping
+    gl.toneMappingExposure = dark ? 1.22 : 1.06
     gl.outputColorSpace = THREE.SRGBColorSpace
     gl.setClearColor(dark ? '#0A2A1F' : '#CDEBD2')
-  }, [gl, dark, effectsEnabled])
+  }, [gl, dark])
   const shadowOn = useRef(null)
   useEffect(() => {
     const enabled = quality === 'high'
@@ -3874,35 +3889,12 @@ function ZoneHitPlanes({ onZoneClick }) {
   )
 }
 
-/* Cinematic post, pass order SMAA -> Bloom -> Vignette -> ToneMapping
- * (ACES last, so SMAA/Vignette never work on LDR-clamped data and
- * highlight edges stop shimmering). multisampling 0 — MSAA in the
- * composer blinked on some Windows/Intel drivers; SMAA restores edge
- * AA. HalfFloat buffer is explicit: HDR values above 1.0 must survive
- * to the Bloom threshold (an 8-bit buffer would clamp them away).
- * Renderer stays NoToneMapping while the composer is mounted, so ACES
- * runs exactly once — here as an effect, in RendererTuning when off. */
-function CinematicEffects({ quality, enabled }) {
-  if (!enabled) return null
-  return (
-    <EffectComposer multisampling={0} enableNormalPass={false}
-      frameBufferType={THREE.HalfFloatType}>
-      <SMAA />
-      <Bloom mipmapBlur intensity={0.5} luminanceThreshold={1.6}
-        luminanceSmoothing={0.45} radius={0.75} />
-      <Vignette offset={0.22} darkness={0.62} eskil={false} />
-      {/* mode 6 = ToneMappingMode.ACES_FILMIC (default is AGX) */}
-      <ToneMapping mode={6} />
-    </EffectComposer>
-  )
-}
-
 /* Local image-based lighting: Lightformers baked into a tiny cubemap,
  * no external HDR fetch. Keyed by dark so the bake refreshes on toggle. */
 function StudioEnvironment({ dark }) {
   return (
     <Environment key={dark ? 'dark' : 'light'} resolution={128} frames={1}
-      environmentIntensity={dark ? 0.5 : 0.35}>
+      environmentIntensity={dark ? 0.58 : 0.4}>
       <color attach="background" args={[dark ? '#0B241C' : '#DFF2DF']} />
       <Lightformer form="rect" intensity={dark ? 1.7 : 2.2} color="#FFF3D6"
         position={[0, 10, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[12, 12, 1]} />
@@ -3918,7 +3910,7 @@ function StudioEnvironment({ dark }) {
   )
 }
 
-function Scene({ projects, demos, services, skills, timeline, coworkers, lang, dark, filter, quality, earthMode, effectsEnabled, onSelectProject, onSelectCoworker, onZoneClick, onUserInteract, onFps }) {
+function Scene({ projects, demos, services, skills, timeline, coworkers, lang, dark, filter, quality, earthMode, onSelectProject, onSelectCoworker, onZoneClick, onUserInteract, onFps }) {
   const items = useMemo(() => projectItems(projects, demos), [projects, demos])
   // Mutable per-frame state shared by rover + camera (no React re-renders).
   const shared = useMemo(() => ({
@@ -3935,11 +3927,11 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
        * satellite islets and the sea disc melt into the horizon. */}
       <fog attach="fog" args={[dark ? '#0A2A1F' : '#CDEBD2', 54, 128]} />
       <SkyDome dark={dark} quality={quality} />
-      <RendererTuning dark={dark} quality={quality} effectsEnabled={effectsEnabled} />
+      <RendererTuning dark={dark} quality={quality} />
       <StudioEnvironment dark={dark} />
       <FpsGovernor onFps={onFps} />
-      <hemisphereLight args={[dark ? '#9FD8B4' : '#EFFFF2', dark ? '#0D2C20' : '#7FAE86', dark ? 0.6 : 0.95]} />
-      <ambientLight intensity={dark ? 0.16 : 0.34} />
+      <hemisphereLight args={[dark ? '#9FD8B4' : '#EFFFF2', dark ? '#0D2C20' : '#7FAE86', dark ? 0.68 : 1.0]} />
+      <ambientLight intensity={dark ? 0.2 : 0.36} />
       {/* Key light — the only shadow caster, high quality only, small map,
        * tight frustum; casters are the big forms (trees instanced, towers,
        * monitors, rover), never labels/glow/sprites. */}
@@ -4008,7 +4000,6 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       ) : (
         <CameraRig shared={shared} />
       )}
-      <CinematicEffects quality={quality} enabled={effectsEnabled} />
       {/* Medium has no shadow map, so a cheap 256px contact-shadow pass
        * grounds the rover/buildings; high uses real shadows, low neither. */}
       {quality === 'medium' && (
@@ -4043,24 +4034,17 @@ export default function World3D({
     store.setExploring(earthMode)
     if (earthMode) store.requestFly(store.zone)
   }, [earthMode])
-  // Postprocessing gate: high always, medium only on fine-pointer /
-  // wider screens, low never.
-  // Synchronous first value so effectsEnabled (and therefore the
-  // Canvas antialias/toneMapping creation flags) is right frame 1.
-  const [coarseMobile, setCoarseMobile] = useState(() => (
-    typeof window !== 'undefined'
-    && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 820)
-  ))
-  useEffect(() => {
-    const check = () => setCoarseMobile(
-      window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 820,
-    )
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
-  }, [])
-  const effectsEnabled = quality === 'high' || (quality === 'medium' && !coarseMobile)
-  const dprCap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.5 : 1.25
+  // Integer DPR only: fractional buffer ratios (1.75/1.5/1.25) made
+  // the browser resample every pixel and thin lines crawled while
+  // dragging. High supersamples 2x on hidpi displays, medium 2x only
+  // on true 2x displays, low always 1x. The FPS governor steps
+  // between the same integers (2 <-> 1), idle-only.
+  const nativeDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1
+  const dprCap = quality === 'high'
+    ? (nativeDpr > 1 ? 2 : 1)
+    : quality === 'medium'
+      ? (nativeDpr >= 2 ? 2 : 1)
+      : 1
   const [dpr, setDpr] = useState(dprCap)
   const dprRef = useRef(dprCap)
   const fpsState = useRef({ low: 0, high: 0, lastChange: 0 })
@@ -4069,8 +4053,8 @@ export default function World3D({
     setDpr(dprCap)
     fpsState.current = { low: 0, high: 0, lastChange: 0 }
   }, [dprCap])
-  // Adaptive DPR: step down 0.25 after two slow 2s windows, step back up
-  // only after three fast ones, never above the quality cap or below 1.
+  // Adaptive DPR: step 2 -> 1 after two slow 2s windows, back up only
+  // after three fast ones, never above the quality cap or below 1.
   const lastInteract = useRef(0)
   const wrapRef = useRef(null)
   useEffect(() => {
@@ -4107,12 +4091,12 @@ export default function World3D({
     if (now - state.lastChange < 4000) return
     if (fps < 45) { state.low += 1; state.high = 0 } else if (fps > 58) { state.high += 1; state.low = 0 } else { state.low = 0; state.high = 0 }
     if (state.low >= 2 && dprRef.current > 1) {
-      dprRef.current = Math.max(1, dprRef.current - 0.25)
+      dprRef.current = 1
       state.low = 0
       state.lastChange = now
       setDpr(dprRef.current)
     } else if (state.high >= 3 && dprRef.current < dprCap) {
-      dprRef.current = Math.min(dprCap, dprRef.current + 0.25)
+      dprRef.current = dprCap
       state.high = 0
       state.lastChange = now
       setDpr(dprRef.current)
@@ -4123,21 +4107,20 @@ export default function World3D({
     <Canvas
       dpr={dpr}
       gl={{
-        // Canvas MSAA only helps when the composer is off (SMAA covers
-        // edges when it is on); both together flickered on some
-        // Windows/Intel drivers. Tone mapping likewise starts in its
-        // final mode — no frame-1 double-tonemap switch.
-        antialias: !effectsEnabled,
+        // True hardware MSAA at every quality (creation-time flag, so
+        // it must never depend on quality) + renderer ACES from
+        // frame 1. No EffectComposer anywhere.
+        antialias: true,
         powerPreference: 'high-performance',
-        toneMapping: effectsEnabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping,
+        toneMapping: THREE.ACESFilmicToneMapping,
         outputColorSpace: THREE.SRGBColorSpace,
       }}
       camera={{ position: ZONE_VIEWS.home.pos, fov: 45, near: 0.7, far: 240 }}
       shadows={quality === 'high' ? 'soft' : false}
       onCreated={({ gl }) => {
         maxAnisotropy = gl.capabilities.getMaxAnisotropy()
-        gl.toneMapping = effectsEnabled ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping
-        gl.toneMappingExposure = dark ? 1.14 : 1.02
+        gl.toneMapping = THREE.ACESFilmicToneMapping
+        gl.toneMappingExposure = dark ? 1.22 : 1.06
         gl.outputColorSpace = THREE.SRGBColorSpace
         gl.setClearColor(dark ? '#0A2A1F' : '#CDEBD2')
       }}
@@ -4156,7 +4139,6 @@ export default function World3D({
           filter={filter}
           quality={quality}
           earthMode={earthMode}
-          effectsEnabled={effectsEnabled}
           onFps={handleFps}
           onSelectProject={onSelectProject}
           onSelectCoworker={onSelectCoworker}

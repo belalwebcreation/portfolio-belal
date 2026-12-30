@@ -1,6 +1,6 @@
 # GLB asset slots — BelalWebCreation earth island
 
-Drop a `.glb` into `public/models/` with the exact filename below and it
+Drop a `.glb` into `public/models/` with the exact filename below, add its name (without `.glb`) to `public/models/manifest.json` (`{"models": ["pine-tree"], "draco": false}`; set `"draco": true` only when the local decoder is in `public/draco/`), and it
 replaces its procedural counterpart automatically on next page load. No
 code change, no registration. If the file is absent (or corrupt), the
 procedural version renders exactly as today.

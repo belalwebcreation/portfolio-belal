@@ -915,6 +915,7 @@ export default function EarthHome({
 
   return (
     <div className={`earth-root${dark ? ' is-dark' : ' is-light'}${drawerZone ? ' has-drawer' : ''}`}>
+      <div className="earth-vignette" aria-hidden="true" />
       <div className="earth-canvas" ref={canvasWrapRef} aria-hidden={worldUnavailable || undefined}>
         {!worldUnavailable && webglOk && (
           <CanvasBoundary key={attempt} onError={() => setWorldFailed(true)}>
