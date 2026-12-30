@@ -77,6 +77,20 @@ const isMobileLike = () => {
   return window.innerWidth < 760 || (coarse && window.innerWidth < 1024)
 }
 
+// Stylized preview artwork (public/previews/*.webp, generated illustrations —
+// not screenshots) matched to real projects/demos by slug, title or live URL.
+const PREVIEW_ART = [
+  { needles: ['royal'], src: '/previews/royal-bangla.webp' },
+  { needles: ['business-demo', 'sonar', 'সোনার বাংলা'], src: '/previews/business-demo.webp' },
+  { needles: ['rajshahi', 'রাজশাহী বাজার'], src: '/previews/rajshahi-bazar.webp' },
+  { needles: ['swad', 'স্বাদ ঘর'], src: '/previews/swad-ghor.webp' },
+]
+const previewFor = (item) => {
+  if (!item) return null
+  const hay = `${item?.slug || ''} ${t(item?.title, 'en')} ${t(item?.title, 'bn')} ${item?.liveUrl || item?.live || ''}`.toLowerCase()
+  return PREVIEW_ART.find((art) => art.needles.some((needle) => hay.includes(needle)))?.src || null
+}
+
 const initials = (name) => String(name || 'C').trim().split(/\s+/)
   .slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'C'
 
@@ -256,14 +270,37 @@ export default function GameHome({
   }, [projects, demos])
 
   const heroRef = useRef(null)
+  const setParallax = useCallback((x, y) => {
+    if (!heroRef.current) return
+    const clamp = (value) => Math.max(-1, Math.min(1, value))
+    heroRef.current.style.setProperty('--gw-px', clamp(x).toFixed(3))
+    heroRef.current.style.setProperty('--gw-py', clamp(y).toFixed(3))
+  }, [])
   const onHeroPointer = (event) => {
-    if (lite || !heroRef.current) return
+    if (lite || playMode || !heroRef.current) return
     const rect = heroRef.current.getBoundingClientRect()
-    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2
-    const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2
-    heroRef.current.style.setProperty('--gw-px', x.toFixed(3))
-    heroRef.current.style.setProperty('--gw-py', y.toFixed(3))
+    setParallax(
+      ((event.clientX - rect.left) / rect.width - 0.5) * 2,
+      ((event.clientY - rect.top) / rect.height - 0.5) * 2,
+    )
   }
+  const onHeroPointerLeave = () => setParallax(0, 0)
+
+  // Optional device-tilt parallax (no permission prompt is requested; on
+  // platforms that require one this simply never fires). Off in Lite mode
+  // and when the visitor prefers reduced motion.
+  useEffect(() => {
+    if (lite || typeof window === 'undefined') return undefined
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
+    let baseBeta = null
+    const onTilt = (event) => {
+      if (event.gamma == null || event.beta == null) return
+      if (baseBeta == null) baseBeta = event.beta
+      setParallax(event.gamma / 28, (event.beta - baseBeta) / 28)
+    }
+    window.addEventListener('deviceorientation', onTilt)
+    return () => window.removeEventListener('deviceorientation', onTilt)
+  }, [lite, setParallax])
 
   const serviceGroups = useMemo(() => {
     const groups = [
@@ -490,6 +527,7 @@ export default function GameHome({
 
   const renderDemoRow = (demo, index) => {
     const title = t(demo?.title, lang) || (bn ? 'লাইভ ওয়েবসাইট ডেমো' : 'Live website demo')
+    const art = previewFor(demo)
     return (
       <button
         type="button"
@@ -498,6 +536,11 @@ export default function GameHome({
         onClick={() => { beep(sound, 880); if (onPreview) onPreview(demo) }}
         aria-label={bn ? `ডেমো দেখুন: ${title}` : `Preview demo: ${title}`}
       >
+        {art && (
+          <span className="gw-demo-thumb" aria-hidden="true">
+            <img src={art} alt="" width="800" height="500" loading="lazy" />
+          </span>
+        )}
         <span className="gw-demo-copy">
           <strong>{title}</strong>
           <small>{t(demo?.category, lang) || (bn ? 'লাইভ ডেমো' : 'Live demo')}</small>
@@ -932,9 +975,9 @@ export default function GameHome({
   /* ------------------------------------------------- 2.5D hero + Play 3D */
 
   const hotspotPos = [
-    { left: '58%', top: '64%' },
-    { left: '72%', top: '60%' },
-    { left: '84%', top: '56%' },
+    { left: '60%', top: '66%' },
+    { left: '74%', top: '61%' },
+    { left: '85%', top: '57%' },
   ]
   const particles = Array.from({ length: 22 }, (_, i) => ({
     left: `${(i * 37) % 100}%`,
@@ -949,42 +992,74 @@ export default function GameHome({
       className={`gw-root gw-root--2d5${dark ? ' gw-root--dark' : ''}${lite ? ' gw-root--lite' : ''}`}
       aria-label={bn ? 'BelalWebCreation পরিচিতি' : 'BelalWebCreation introduction'}
       onPointerMove={onHeroPointer}
+      onPointerLeave={onHeroPointerLeave}
     >
+      {/* Layered 2.5D scene: artwork (slowest) -> gate/reactor glow ->
+          light sweep -> water shimmer -> mist -> fireflies (fastest).
+          Every layer reads --gw-px/--gw-py at a different rate in CSS;
+          Lite mode and prefers-reduced-motion disable the whole stack. */}
       <div className="gw-art" aria-hidden="true">
         <img src="/diorama-hero.webp" alt="" width="1600" height="900" fetchPriority="high" />
         <div className="gw-art-glow" />
-        {!lite && particles.map((particle, i) => (
-          <span
-            key={i}
-            className="gw-firefly"
-            style={{
-              left: particle.left, top: particle.top,
-              width: particle.size, height: particle.size,
-              animationDelay: particle.delay,
-            }}
-          />
-        ))}
+        {!lite && (
+          <>
+            <div className="gw-layer gw-layer--gate-glow" />
+            <div className="gw-layer gw-layer--sweep" />
+            <div className="gw-layer gw-layer--water" />
+            <div className="gw-layer gw-layer--mist gw-layer--mist-back" />
+            <div className="gw-layer gw-layer--mist gw-layer--mist-front" />
+            <div className="gw-layer gw-layer--fireflies">
+              {particles.map((particle, i) => (
+                <span
+                  key={i}
+                  className="gw-firefly"
+                  style={{
+                    left: particle.left, top: particle.top,
+                    width: particle.size, height: particle.size,
+                    animationDelay: particle.delay,
+                  }}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </div>
       <div className="gw-vignette" aria-hidden="true" />
+      {!lite && <div className="gw-grain" aria-hidden="true" />}
 
       {/* Interactive monitor hotspots over the diorama artwork */}
       {!playMode && hotspots.map((item, index) => {
         const title = t(item?.title, lang)
         const category = t(item?.category, lang)
+        const art = previewFor(item)
         return (
           <button
             type="button"
             key={item?.slug || item?.liveUrl || item?.live || index}
-            className="gw-hotspot"
+            className={`gw-hotspot${index === hotspots.length - 1 ? ' gw-hotspot--edge' : ''}`}
             style={hotspotPos[index]}
             aria-label={bn ? `লাইভ প্রিভিউ দেখুন: ${title}` : `Open live preview: ${title}`}
             onClick={() => { beep(sound, 880); if (onPreview) onPreview(item) }}
           >
+            {art && (
+              <span className="gw-hotspot-screen" aria-hidden="true">
+                <img src={art} alt="" width="800" height="500" loading="lazy" />
+              </span>
+            )}
             <span className="gw-hotspot-num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-            <span className="gw-hotspot-label">
+            <span className="gw-hotspot-label" aria-hidden="true">
+              {art && (
+                <span className="gw-hotspot-preview">
+                  <img src={art} alt="" width="800" height="500" loading="lazy" />
+                </span>
+              )}
               <strong>{title}</strong>
               {category && <small>{category}</small>}
-              <small>{bn ? 'লাইভ প্রিভিউ খুলুন' : 'Open live preview'}</small>
+              <small>
+                {art
+                  ? (bn ? 'স্টাইলাইজড প্রিভিউ · লাইভ সাইট খুলতে চাপুন' : 'Stylized preview · tap to open the live site')
+                  : (bn ? 'লাইভ প্রিভিউ খুলুন' : 'Open live preview')}
+              </small>
             </span>
           </button>
         )

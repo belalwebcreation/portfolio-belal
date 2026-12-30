@@ -559,3 +559,71 @@ textarea.input { min-height: 103px; resize: vertical; }
 .is-dark .editorial-card, .is-dark .demo-card, .is-dark .contact-form-card,
 .is-dark .card { background: rgba(23,59,47,.55); border-color: rgba(214,243,91,.16); backdrop-filter: blur(8px); }
 .is-dark .hero-stack { background: #0a1f16; }
+
+/* ===== Realism cohesion: hero glow/particles continue down the page =====
+   Additive, dark-mode only, and scoped to .portfolio-theme (the public
+   home) so light mode, admin and the client portal are untouched. */
+.portfolio-theme.is-dark .content-section,
+.portfolio-theme.is-dark .work-section,
+.portfolio-theme.is-dark .services-section,
+.portfolio-theme.is-dark .about-section,
+.portfolio-theme.is-dark .journey-section,
+.portfolio-theme.is-dark .editorial-section {
+  background:
+    radial-gradient(circle, rgba(214, 243, 91, .16) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(201, 168, 106, .13) 1px, transparent 1.6px),
+    radial-gradient(720px 360px at 88% -6%, rgba(214, 243, 91, .07), transparent 62%),
+    radial-gradient(640px 340px at -8% 104%, rgba(201, 168, 106, .07), transparent 60%),
+    linear-gradient(180deg, #0a1f16, #0d271b);
+  background-size: 190px 190px, 270px 270px, auto, auto, auto;
+  background-position: 24px 40px, 120px 150px, 0 0, 0 0, 0 0;
+}
+.portfolio-theme.is-dark .skills-section,
+.portfolio-theme.is-dark .contact-section {
+  background:
+    radial-gradient(circle, rgba(214, 243, 91, .15) 1px, transparent 1.6px),
+    radial-gradient(760px 380px at 82% -8%, rgba(214, 243, 91, .1), transparent 62%),
+    radial-gradient(600px 320px at 4% 108%, rgba(201, 168, 106, .09), transparent 60%),
+    linear-gradient(165deg, #123126, #0a1f16 72%);
+  background-size: 210px 210px, auto, auto, auto;
+  background-position: 60px 30px, 0 0, 0 0, 0 0;
+}
+/* Gold/lime accents echoing the gate, reactor and monitor frames */
+.portfolio-theme.is-dark .content-section .eyebrow { color: #c9a86a; }
+.portfolio-theme.is-dark .skills-section .eyebrow,
+.portfolio-theme.is-dark .contact-section .eyebrow { color: var(--lime); }
+.portfolio-theme.is-dark .section-heading h2 em,
+.portfolio-theme.is-dark .about-intro h2 em,
+.portfolio-theme.is-dark .contact-heading h2 em { color: #d9bd85; }
+.portfolio-theme.is-dark .project-card:hover,
+.portfolio-theme.is-dark .demo-card:hover {
+  border-color: rgba(201, 168, 106, .5);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, .34), 0 0 0 1px rgba(214, 243, 91, .08), 0 0 34px -12px rgba(214, 243, 91, .35);
+}
+.portfolio-theme.is-dark .demo-card { transition: border-color .24s ease, box-shadow .24s ease, transform .24s ease; }
+.portfolio-theme.is-dark .demo-card:hover { transform: translateY(-3px); }
+.portfolio-theme.is-dark .project-filters button.is-selected {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: #142019;
+}
+.portfolio-theme.is-dark .tech-list span { border-color: rgba(214, 243, 91, .22); }
+.portfolio-theme.is-dark .service-card__icon {
+  border-color: rgba(201, 168, 106, .45);
+  color: #d9bd85;
+  box-shadow: 0 0 20px -8px rgba(201, 168, 106, .7);
+}
+.portfolio-theme.is-dark .skill-card { border-color: rgba(214, 243, 91, .16); }
+.portfolio-theme.is-dark .skill-card:hover { border-color: rgba(201, 168, 106, .5); }
+.portfolio-theme.is-dark .timeline-dot { border-color: #c9a86a; box-shadow: 0 0 12px -2px rgba(214, 243, 91, .65); }
+.portfolio-theme.is-dark .editorial-card blockquote { border-left-color: #c9a86a; }
+.portfolio-theme.is-dark .site-footer {
+  border-top: 1px solid rgba(201, 168, 106, .32);
+  background:
+    radial-gradient(640px 260px at 84% -10%, rgba(214, 243, 91, .07), transparent 62%),
+    #08170f;
+}
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-theme.is-dark .demo-card { transition: none; }
+  .portfolio-theme.is-dark .demo-card:hover { transform: none; }
+}
