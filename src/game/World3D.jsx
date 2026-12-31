@@ -2502,9 +2502,9 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
     const dz = 0.35 - Math.abs(dx) * 0.055
     return {
       position: [
-        -23 + dx * Math.cos(rot) + dz * Math.sin(rot),
+        -30 + dx * Math.cos(rot) + dz * Math.sin(rot),
         dy - 2.75,
-        -4 - dx * Math.sin(rot) + dz * Math.cos(rot),
+        -6 - dx * Math.sin(rot) + dz * Math.cos(rot),
       ],
       rotationY: rot - dx * 0.022,
       tilt: 0,
@@ -2536,10 +2536,10 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
       {items.length === 0 && (
         <LabelPlane
           title={lang === 'bn' ? 'প্রজেক্ট আসছে শীঘ্রই' : 'Projects coming soon'}
-          width={5} height={1.6} position={[-23, 6, -3.4]} rotation={[0, 0.38, 0]}
+          width={5} height={1.6} position={[-30, 6, -5.4]} rotation={[0, 0.38, 0]}
         />
       )}
-      <WarmBounce position={[-20, 0, 4]} dark={dark} quality={quality} scale={10} />
+      <WarmBounce position={[-27, 0, 2]} dark={dark} quality={quality} scale={10} />
     </group>
   )
 }
@@ -3819,10 +3819,10 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       {/* Phase 1 sci-fi showroom: no buildings/trees/roads/campus. */}
       <Showroom lang={lang} dark={dark} quality={quality} services={services} skills={skills} timeline={timeline} onZoneClick={onZoneClick} />
       <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
-      <group position={[30, 0, 14]} scale={0.72}>
+      <group position={[27.2, 0, 25.4]} scale={0.72}>
         <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
       </group>
-      <group position={[-30, 0, 14]}>
+      <group position={[-28, 0, 41]}>
         <BlogKiosk lang={lang} dark={dark} quality={quality} />
       </group>
       {earthMode ? (

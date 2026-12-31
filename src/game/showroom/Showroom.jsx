@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGameStore } from '../store.js'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { Float, RoundedBox } from '@react-three/drei'
+import { Billboard, Float, RoundedBox } from '@react-three/drei'
 
 /* Phase 1 futuristic sci-fi showroom foundation (Belal reference):
  * dark reflective floor, central holographic brand core with floating
@@ -117,9 +117,9 @@ function HoverOutline({ w, h, y, label }) {
   </group>)
 }
 const DISPLAYS = [
-  { zone: 'projects', at: [-23, -4], r: 11 }, { zone: 'services', at: [23, -4], r: 11 },
-  { zone: 'skills', at: [29, -16], r: 7 }, { zone: 'journey', at: [16, 18], r: 7 },
-  { zone: 'team', at: [30, 14], r: 8 }, { zone: 'blog', at: [-30, 14], r: 7 },
+  { zone: 'projects', at: [-30, -6], r: 11 }, { zone: 'services', at: [30, -6], r: 11 },
+  { zone: 'skills', at: [40, -24], r: 8 }, { zone: 'journey', at: [20, 22], r: 7 },
+  { zone: 'team', at: [38, 16], r: 8 }, { zone: 'blog', at: [-38, 16], r: 7 },
 ]
 function LightLines() {
   const pulses = useRef([])
@@ -261,14 +261,16 @@ function SkillLabel({ name, on }) {
     x.beginPath(); x.roundRect(6, 22, w - 12, h - 44, 42); x.fill()
     x.strokeStyle = on ? LIME : CYAN; x.lineWidth = 5; x.stroke()
     x.fillStyle = on ? '#0A1A08' : WHITE; x.textAlign = 'center'; x.textBaseline = 'middle'
-    x.font = '700 58px system-ui,sans-serif'; x.fillText(String(name).slice(0, 18), w / 2, h / 2 + 2)
+    x.font = '800 64px system-ui,sans-serif'; x.fillText(String(name).slice(0, 18), w / 2, h / 2 + 2)
   }, 512, 128), [name, on])
   useDispose(tex)
   return (
-    <mesh position={[0, 0.95, 0]} renderOrder={8}>
-      <planeGeometry args={[2.9, 0.72]} />
-      <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
-    </mesh>
+    <Billboard position={[0, 1.15, 0]}>
+      <mesh renderOrder={12}>
+        <planeGeometry args={[3.7, 0.92]} />
+        <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} depthTest={false} />
+      </mesh>
+    </Billboard>
   )
 }
 /* Skills galaxy: spiral orbit rings + glowing labeled nodes around a
@@ -296,7 +298,7 @@ function SkillsGalaxy({ skills, lang, quality, onZoneClick }) {
   }, 1024, 140), [lang])
   useDispose(titleTex)
   return (
-    <group position={[27.5, 7.6, -13]} rotation={[-0.18, -0.5, 0]}>
+    <group position={[40, 10.5, -24]} rotation={[-0.12, -0.42, 0]}>
       <mesh position={[0, 6.1, 0]} renderOrder={8}>
         <planeGeometry args={[9.5, 1.3]} />
         <meshBasicMaterial map={titleTex} transparent toneMapped={false} depthWrite={false} />
@@ -380,8 +382,8 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
         </mesh>
       ))}
       <Streak position={[0, 0.03, 9]} color={LIME} scale={[3.2, 17]} opacity={0.5} />
-      <Streak position={[-20, 0.03, 7]} rotationY={0.38} color={CYAN} scale={[13, 15]} opacity={0.15} />
-      <Streak position={[20, 0.03, 7]} rotationY={-0.38} color={LIME} scale={[13, 15]} opacity={0.13} />
+      <Streak position={[-26, 0.03, 5]} rotationY={0.38} color={CYAN} scale={[13, 15]} opacity={0.15} />
+      <Streak position={[26, 0.03, 5]} rotationY={-0.38} color={LIME} scale={[13, 15]} opacity={0.13} />
       {/* central circular platform */}
       {[8.6, 7.2, 5.7].map((r, i) => (
         <mesh key={r} position={[0, 0.28 + i * 0.42, 0]} receiveShadow castShadow>
@@ -431,9 +433,9 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       ))}
       {/* curved display frames: projects left (screens added by
           World3D ProjectsPlaza in front), services right with list */}
-      <CurvedFrame position={[-23, 0, -4]} rotationY={0.38} accent={LIME} zone="projects" onClick={() => onZoneClick?.('projects')}
+      <CurvedFrame position={[-30, 0, -6]} rotationY={0.38} accent={LIME} zone="projects" onClick={() => onZoneClick?.('projects')}
         title={lang === 'bn' ? 'আমাদের প্রজেক্ট' : 'Our Projects'} />
-      <CurvedFrame position={[23, 0, -4]} rotationY={-0.38} accent={CYAN} zone="services" onClick={() => onZoneClick?.('services')}
+      <CurvedFrame position={[30, 0, -6]} rotationY={-0.38} accent={CYAN} zone="services" onClick={() => onZoneClick?.('services')}
         title={lang === 'bn' ? 'আমাদের সার্ভিস' : 'Our Services'}>
         {(services || []).slice(0, 3).map((sv, i) => (
           <ServiceCard key={sv._id || sv.id || i} service={sv} lang={lang}
@@ -448,10 +450,10 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
           in the home overview (old panel hid behind services frame) */}
       <SkillsGalaxy skills={skills} lang={lang} quality={quality} onZoneClick={onZoneClick} />
       {/* innovation + journey front installations */}
-      <FrontPanel position={[-16, 0, 18]} rotationY={0.42} accent={LIME}
+      <FrontPanel position={[-20, 0, 22]} rotationY={0.42} accent={LIME}
         zone="services" title={lang === 'bn' ? 'ইনোভেশন প্রদর্শনী' : 'Innovation Exhibition'}
         lines={[lang === 'bn' ? 'Explore • Learn • Innovate' : 'Explore • Learn • Innovate']} onClick={() => onZoneClick?.('services')} />
-      <FrontPanel position={[16, 0, 18]} rotationY={-0.42} accent={CYAN}
+      <FrontPanel position={[20, 0, 22]} rotationY={-0.42} accent={CYAN}
         zone="journey" title={lang === 'bn' ? 'আমাদের যাত্রা' : 'Our Journey'}
         lines={journeyLines.length ? journeyLines : ['2016 Start', '2019 Growth', '2022 Expansion', '2025 Beyond']} onClick={() => onZoneClick?.('journey')} />
       {quality !== 'low' && <pointLight position={[0, 9, 7]} intensity={dark ? 55 : 18} color={CYAN} distance={42} decay={1.8} />}
