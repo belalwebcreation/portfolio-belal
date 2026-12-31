@@ -52,7 +52,7 @@ import { CAMPUS_ZONE_CENTERS, CAMPUS_ZONE_HIT, CAMPUS_ZONE_VIEWS } from './campu
  * — Reset is requestFly('home').
  */
 
-const EMERALD = '#173B2F'
+const EMERALD = '#1B2A3D'
 const DEEP = '#0B241C'
 const LIME = '#D6F35B'
 const GOLD = '#C9A86A'
@@ -2452,7 +2452,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     if (!plaque) return null
     const made = makeCanvas(192, 104)
     const { ctx } = made
-    ctx.fillStyle = '#173B2F'; ctx.fillRect(0, 0, 192, 104)
+    ctx.fillStyle = '#1B2A3D'; ctx.fillRect(0, 0, 192, 104)
     ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.strokeRect(5, 5, 182, 94)
     ctx.fillStyle = GOLD
     ctx.font = `800 56px ${FONT}`
@@ -2519,7 +2519,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       headRef.current.scale.setScalar(next)
     }
     if (bezelMat.current) {
-      bezelTarget.set(hoverTarget ? '#245C46' : EMERALD)
+      bezelTarget.set(hoverTarget ? '#2E4A66' : EMERALD)
       bezelMat.current.color.lerp(bezelTarget, 1 - Math.exp(-10 * dt))
       bezelMat.current.emissiveIntensity = THREE.MathUtils.damp(
         bezelMat.current.emissiveIntensity, hoverTarget ? 0.22 : 0.04, 10, dt,
@@ -3489,7 +3489,7 @@ function CameraRig({ shared }) {
 /* ------------------------------------------------------------------ */
 
 /* Cinematic sky dome: gradient + hash starfield + soft moon glow +
- * emerald nebula drift (GLSL, fog-exempt, one draw call). Low quality
+ * midnight-navy nebula drift (GLSL, fog-exempt, one draw call). Low quality
  * keeps the gradient + moon only (uDetail 0 skips stars/nebula). */
 function SkyDome({ dark, quality }) {
   const material = useMemo(() => new THREE.ShaderMaterial({
@@ -3515,25 +3515,25 @@ function SkyDome({ dark, quality }) {
       }
       void main() {
         float y = vDir.y;
-        vec3 top = mix(vec3(0.56, 0.82, 0.68), vec3(0.016, 0.082, 0.055), uDark);
-        vec3 horizon = mix(vec3(0.89, 0.96, 0.86), vec3(0.078, 0.31, 0.23), uDark);
-        vec3 bottom = mix(vec3(0.61, 0.78, 0.66), vec3(0.024, 0.14, 0.106), uDark);
+        vec3 top = mix(vec3(0.45, 0.62, 0.82), vec3(0.031, 0.067, 0.122), uDark);
+        vec3 horizon = mix(vec3(0.94, 0.92, 0.85), vec3(0.102, 0.169, 0.259), uDark);
+        vec3 bottom = mix(vec3(0.72, 0.80, 0.88), vec3(0.043, 0.078, 0.133), uDark);
         vec3 col = y >= 0.0
           ? mix(horizon, top, pow(y, 0.62))
           : mix(horizon, bottom, pow(-y, 0.7));
         // Soft moon glow (north-west, matching the rim light)
         vec3 moonDir = normalize(vec3(-0.45, 0.55, -0.7));
         float moonDot = max(dot(vDir, moonDir), 0.0);
-        col += vec3(0.92, 0.98, 0.88) * pow(moonDot, 220.0) * mix(0.25, 0.9, uDark);
-        col += vec3(0.55, 0.85, 0.68) * pow(moonDot, 10.0) * mix(0.05, 0.16, uDark);
+        col += vec3(0.92, 0.96, 1.0) * pow(moonDot, 220.0) * mix(0.25, 0.9, uDark);
+        col += vec3(0.45, 0.62, 0.85) * pow(moonDot, 10.0) * mix(0.05, 0.16, uDark);
         if (uDetail > 0.5) {
-          // Emerald nebula drift, strongest overhead at night
+          // Midnight-blue nebula drift, strongest overhead at night
           float neb = sin(vDir.x * 4.2 + uTime * 0.014)
             * sin(vDir.z * 3.6 - uTime * 0.011)
             * sin((vDir.x + vDir.z) * 2.4 + 1.7);
           neb = smoothstep(0.25, 0.95, neb) * smoothstep(0.02, 0.45, y);
-          col += vec3(0.05, 0.32, 0.2) * neb * mix(0.05, 0.34, uDark);
-          col += vec3(0.35, 0.5, 0.18) * neb * neb * mix(0.0, 0.12, uDark);
+          col += vec3(0.05, 0.14, 0.32) * neb * mix(0.05, 0.34, uDark);
+          col += vec3(0.18, 0.3, 0.5) * neb * neb * mix(0.0, 0.12, uDark);
           // Soft radial stars: jittered point per cell with smooth
           // falloff (hard step() cells popped/blinked while orbiting).
           vec3 sp = vDir * 70.0;
@@ -3542,7 +3542,7 @@ function SkyDome({ dark, quality }) {
           float starDist = length(fract(sp) - 0.5 - jitter * 0.55);
           float star = smoothstep(0.22, 0.0, starDist) * step(0.992, hash(cell));
           float twinkle = 0.8 + 0.2 * sin(uTime * 1.6 + hash(cell + 7.0) * 40.0);
-          col += vec3(0.9, 1.0, 0.94) * star * twinkle
+          col += vec3(0.9, 0.95, 1.0) * star * twinkle
             * smoothstep(0.04, 0.35, y) * mix(0.06, 0.85, uDark);
         }
         gl_FragColor = vec4(col, 1.0);
@@ -3574,7 +3574,7 @@ function RendererTuning({ dark, quality }) {
     gl.toneMapping = THREE.ACESFilmicToneMapping
     gl.toneMappingExposure = dark ? 1.22 : 1.06
     gl.outputColorSpace = THREE.SRGBColorSpace
-    gl.setClearColor(dark ? '#0A2A1F' : '#CDEBD2')
+    gl.setClearColor(dark ? '#0B1422' : '#DCE8F2')
   }, [gl, dark])
   const shadowOn = useRef(null)
   useEffect(() => {
@@ -3883,16 +3883,16 @@ function StudioEnvironment({ dark }) {
   return (
     <Environment key={dark ? 'dark' : 'light'} resolution={128} frames={1}
       environmentIntensity={dark ? 0.58 : 0.4}>
-      <color attach="background" args={[dark ? '#0B241C' : '#DFF2DF']} />
+      <color attach="background" args={[dark ? '#0B1422' : '#E4EEF8']} />
       <Lightformer form="rect" intensity={dark ? 1.7 : 2.2} color="#FFF3D6"
         position={[0, 10, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[12, 12, 1]} />
-      <Lightformer form="rect" intensity={dark ? 1.3 : 0.9} color="#D6F35B"
+      <Lightformer form="rect" intensity={dark ? 1.3 : 0.9} color="#BFD8F2"
         position={[-11, 4, 0]} rotation={[0, Math.PI / 2, 0]} scale={[9, 4, 1]} />
       <Lightformer form="rect" intensity={dark ? 1.05 : 0.8} color="#C9A86A"
         position={[11, 3, -5]} rotation={[0, -Math.PI / 2.4, 0]} scale={[9, 4, 1]} />
-      <Lightformer form="circle" intensity={dark ? 0.9 : 0.65} color="#9FE870"
+      <Lightformer form="circle" intensity={dark ? 0.9 : 0.65} color="#8FB4E0"
         position={[0, 6, -12]} scale={[6, 6, 1]} />
-      <Lightformer form="rect" intensity={dark ? 0.55 : 1.0} color="#EFFFF2"
+      <Lightformer form="rect" intensity={dark ? 0.55 : 1.0} color="#F2F6FC"
         position={[0, 2, 14]} rotation={[0, Math.PI, 0]} scale={[12, 5, 1]} />
     </Environment>
   )
@@ -3910,14 +3910,14 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
   const goldCount = quality === 'high' ? 55 : quality === 'medium' ? 28 : 0
   return (
     <>
-      <color attach="background" args={[dark ? '#0E1A24' : '#D8E4DC']} />
+      <color attach="background" args={[dark ? '#0B1422' : '#DCE8F2']} />
       {/* Blue-hour fog: campus stays crisp, skyline melts to horizon. */}
-      <fog attach="fog" args={[dark ? '#0E1A24' : '#D8E4DC', 78, 210]} />
+      <fog attach="fog" args={[dark ? '#0B1422' : '#DCE8F2', 78, 210]} />
       <SkyDome dark={dark} quality={quality} />
       <RendererTuning dark={dark} quality={quality} />
       <StudioEnvironment dark={dark} />
       <FpsGovernor onFps={onFps} />
-      <hemisphereLight args={[dark ? '#9FD8B4' : '#EFFFF2', dark ? '#0D2C20' : '#7FAE86', dark ? 0.68 : 1.0]} />
+      <hemisphereLight args={[dark ? '#8FB4E0' : '#EFF5FC', dark ? '#2B2620' : '#B8AE9C', dark ? 0.68 : 1.0]} />
       <ambientLight intensity={dark ? 0.2 : 0.36} />
       {/* Key light — the only shadow caster, high quality only, small map,
        * tight frustum; casters are the big forms (trees instanced, towers,
@@ -3943,7 +3943,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         <directionalLight
           position={[-26, 15, -28]}
           intensity={dark ? 0.9 : 0.55}
-          color={dark ? '#9FE870' : GOLD}
+          color={dark ? '#8FB4E0' : GOLD}
         />
       )}
       {/* Floating particles: fine lime motes + slower gold dust */}
@@ -4135,7 +4135,7 @@ export default function World3D({
         gl.toneMapping = THREE.ACESFilmicToneMapping
         gl.toneMappingExposure = dark ? 1.22 : 1.06
         gl.outputColorSpace = THREE.SRGBColorSpace
-        gl.setClearColor(dark ? '#0A2A1F' : '#CDEBD2')
+        gl.setClearColor(dark ? '#0B1422' : '#DCE8F2')
       }}
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
     >

@@ -20,7 +20,7 @@ export function signTexture(title, sub, accent = PALETTE.lime, icon = '') {
   const canvas = document.createElement('canvas')
   canvas.width = 1024; canvas.height = 384
   const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#101613'; ctx.fillRect(0, 0, 1024, 384)
+  ctx.fillStyle = '#101826'; ctx.fillRect(0, 0, 1024, 384)
   ctx.fillStyle = accent
   ctx.font = '700 150px system-ui, "Segoe UI", sans-serif'
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
@@ -46,11 +46,11 @@ function ledWallTexture() {
   canvas.width = 1024; canvas.height = 384
   const ctx = canvas.getContext('2d')
   const grad = ctx.createLinearGradient(0, 0, 1024, 384)
-  grad.addColorStop(0, '#EAF2EA'); grad.addColorStop(1, '#C9DCD2')
+  grad.addColorStop(0, '#F4F9FF'); grad.addColorStop(1, '#CFE4F8')
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 1024, 384)
   const cards = [
     ['Royal Bangla', '#7A1F1F'], ['Rajshahi Bazar', '#1E5C3A'],
-    ['Swad Ghor', '#8A4B12'], ['Pathshala CBS', '#173B2F'],
+    ['Swad Ghor', '#8A4B12'], ['Pathshala CBS', '#1B2A3D'],
     ['Sojib Auto GPS', '#14424E'], ['Business Demo', '#3A3A6E'],
   ]
   cards.forEach(([name, color], i) => {
@@ -65,6 +65,58 @@ function ledWallTexture() {
   const tex = new THREE.CanvasTexture(canvas)
   tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace
   return tex
+}
+
+
+/* Existing project preview images shown on the Projects LED wall
+ * (same files the monitor screens use; live iframe unchanged). */
+const LED_PREVIEWS = ['royal-bangla', 'rajshahi-bazar', 'swad-ghor', 'business-demo']
+  .map((name) => {
+    const tex = new THREE.TextureLoader().load(`/previews/${name}.webp`)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 8
+    return tex
+  })
+
+/* Glass skybridge Main HQ <-> Development Center (reference). */
+function Skybridge({ dark, quality }) {
+  const high = quality === 'high'
+  return (
+    <group position={[15.6, 8.4, -17]} rotation={[0, -Math.atan2(6, 7.2), 0]}>
+      <mesh castShadow={high}>
+        <boxGeometry args={[10.4, 2.5, 2.6]} />
+        <meshPhysicalMaterial {...MAT.smokedGlass(dark)} />
+      </mesh>
+      <mesh position={[0, 0, 1.24]}>
+        <planeGeometry args={[9.8, 1.9]} />
+        <meshBasicMaterial map={interiorTexture(2)} toneMapped={false}
+          transparent opacity={dark ? 0.95 : 0.5} />
+      </mesh>
+      <mesh position={[0, 0, -1.24]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[9.8, 1.9]} />
+        <meshBasicMaterial map={interiorTexture(3)} toneMapped={false}
+          transparent opacity={dark ? 0.95 : 0.5} />
+      </mesh>
+      {[1.42, -1.42].map((y) => (
+        <mesh key={`deck${y}`} position={[0, y, 0]} castShadow={high}>
+          <boxGeometry args={[10.8, 0.34, 3]} />
+          <meshStandardMaterial {...MAT.charcoalMetal} />
+        </mesh>
+      ))}
+      {[-4.8, -2.4, 0, 2.4, 4.8].map((x) => (
+        <mesh key={`post${x}`} position={[x, 0, 1.36]}>
+          <boxGeometry args={[0.14, 2.5, 0.14]} />
+          <meshStandardMaterial {...MAT.charcoalMetal} />
+        </mesh>
+      ))}
+      {/* warm under-bridge wash */}
+      <mesh position={[0, -1.62, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[10, 2.6]} />
+        <meshBasicMaterial color={PALETTE.interiorWarm} transparent
+          opacity={dark ? 0.28 : 0.08} depthWrite={false} />
+      </mesh>
+    </group>
+  )
 }
 
 export function Instanced({ items, castShadow = false, receiveShadow = false, children }) {
@@ -106,16 +158,16 @@ function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome
   const mullions = useMemo(() => {
     const items = []
     for (let x = -W / 2; x <= W / 2 + 0.01; x += 1.55) {
-      items.push({ position: [x, H / 2, D / 2 + 0.05], scale: [0.1, H, 0.1] })
-      items.push({ position: [x, H / 2, -D / 2 - 0.05], scale: [0.1, H, 0.1] })
+      items.push({ position: [x, H / 2, D / 2 + 0.14], scale: [0.1, H, 0.1] })
+      items.push({ position: [x, H / 2, -D / 2 - 0.14], scale: [0.1, H, 0.1] })
     }
     for (let f = 0; f <= floors; f += 1) {
-      items.push({ position: [0, f * fh, D / 2 + 0.05], scale: [W, 0.16, 0.1] })
-      items.push({ position: [0, f * fh, -D / 2 - 0.05], scale: [W, 0.16, 0.1] })
+      items.push({ position: [0, f * fh, D / 2 + 0.14], scale: [W, 0.16, 0.1] })
+      items.push({ position: [0, f * fh, -D / 2 - 0.14], scale: [W, 0.16, 0.1] })
     }
     for (const side of [-1, 1]) {
       for (let z = -D / 2; z <= D / 2 + 0.01; z += 1.6) {
-        items.push({ position: [side * (W / 2 + 0.05), H / 2, z], scale: [0.1, H, 0.1] })
+        items.push({ position: [side * (W / 2 + 0.14), H / 2, z], scale: [0.1, H, 0.1] })
       }
     }
     return items
@@ -127,43 +179,92 @@ function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome
         <boxGeometry args={[W, H, D]} />
         <meshStandardMaterial {...MAT.concrete([4, 2])} />
       </mesh>
-      {[D / 2 + 0.03, -D / 2 - 0.03].map((z) => (
+      {[D / 2 + 0.07, -D / 2 - 0.07].map((z) => (
         <mesh key={`glass${z}`} position={[0, H / 2, z]}>
           <boxGeometry args={[W - 0.7, H - 0.5, 0.07]} />
           <meshPhysicalMaterial {...MAT.smokedGlass(dark)} />
         </mesh>
       ))}
       {[-1, 1].map((side) => (
-        <mesh key={`side${side}`} position={[side * (W / 2 + 0.03), H / 2, 0]}>
+        <mesh key={`side${side}`} position={[side * (W / 2 + 0.07), H / 2, 0]}>
           <boxGeometry args={[0.07, H - 0.5, D - 0.7]} />
           <meshPhysicalMaterial {...MAT.smokedGlass(dark)} />
         </mesh>
       ))}
+      {/* Interior cards OUTSIDE the concrete core, behind glass
+          (core face D/2, card D/2+0.02, glass D/2+0.07) on all
+          four faces — inside the core they were hidden/black. */}
       {Array.from({ length: floors }, (_, f) => (
-        <mesh key={`int${f}`} position={[0, f * fh + fh / 2, D / 2 - 0.6]}>
-          <planeGeometry args={[W - 1.6, fh - 0.55]} />
-          <meshBasicMaterial map={interiors[f % 3]} toneMapped={false}
-            transparent opacity={dark ? 0.95 : 0.5} />
-        </mesh>
+        <group key={`int${f}`}>
+          <mesh position={[0, f * fh + fh / 2, D / 2 + 0.02]}>
+            <planeGeometry args={[W - 1.6, fh - 0.55]} />
+            <meshBasicMaterial map={interiors[f % 3]} toneMapped={false}
+              transparent opacity={dark ? 0.98 : 0.55} />
+          </mesh>
+          <mesh position={[0, f * fh + fh / 2, -D / 2 - 0.02]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[W - 1.6, fh - 0.55]} />
+            <meshBasicMaterial map={interiors[(f + 1) % 3]} toneMapped={false}
+              transparent opacity={dark ? 0.98 : 0.55} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={`side-int${side}`}
+              position={[side * (W / 2 + 0.02), f * fh + fh / 2, 0]}
+              rotation={[0, side * Math.PI / 2, 0]}>
+              <planeGeometry args={[D - 1.6, fh - 0.55]} />
+              <meshBasicMaterial map={interiors[(f + 2) % 3]} toneMapped={false}
+                transparent opacity={dark ? 0.98 : 0.55} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* Warm uplights / column washes on the front corners */}
+      {[-1, 1].map((side) => (
+        <group key={`uplight${side}`}>
+          <mesh position={[side * (W / 2 - 0.7), H / 2, D / 2 + 0.2]}>
+            <planeGeometry args={[1.3, H]} />
+            <meshBasicMaterial color={PALETTE.interiorWarm} transparent
+              opacity={dark ? 0.15 : 0.05} depthWrite={false} />
+          </mesh>
+          <mesh position={[side * (W / 2 - 0.7), 0.22, D / 2 + 0.6]}>
+            <boxGeometry args={[0.55, 0.22, 0.32]} />
+            <meshStandardMaterial color={PALETTE.interiorWarm}
+              emissive={PALETTE.interiorWarm} emissiveIntensity={dark ? 1.4 : 0.3} />
+          </mesh>
+        </group>
       ))}
       <Instanced items={mullions}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial {...MAT.charcoalMetal} />
       </Instanced>
       {/* Sign panel on the facade (architectural, not floating) */}
-      <mesh position={[-W / 4, H - 1.9, D / 2 + 0.16]}>
+      <mesh position={[-W / 4, H - 1.9, D / 2 + 0.24]}>
         <boxGeometry args={[W / 2 - 0.6, 3.1, 0.18]} />
         <meshStandardMaterial {...MAT.charcoalMetal} />
       </mesh>
-      <mesh position={[-W / 4, H - 1.9, D / 2 + 0.27]}>
+      <mesh position={[-W / 4, H - 1.9, D / 2 + 0.35]}>
         <planeGeometry args={[W / 2 - 1, 2.9]} />
         <meshBasicMaterial map={signTex} toneMapped={false} />
       </mesh>
       {ledWall && (
-        <mesh position={[W / 4 + 0.4, H - 3.4, D / 2 + 0.55]} rotation={[0, -0.1, 0]}>
-          <cylinderGeometry args={[9.5, 9.5, 3.6, 24, 1, true, Math.PI * 0.82, Math.PI * 0.36]} />
-          <meshBasicMaterial map={ledTex} toneMapped={false} side={THREE.DoubleSide} />
-        </mesh>
+        <group position={[W / 4 + 0.4, H - 3.4, D / 2 + 0.55]} rotation={[0, -0.1, 0]}>
+          {/* Bright white-blue curved LED backing */}
+          <mesh>
+            <cylinderGeometry args={[9.5, 9.5, 3.6, 24, 1, true, Math.PI * 0.82, Math.PI * 0.36]} />
+            <meshBasicMaterial map={ledTex} toneMapped={false} side={THREE.DoubleSide} />
+          </mesh>
+          {/* Existing project preview images on the LED wall */}
+          {LED_PREVIEWS.map((tex, i) => {
+            const a = -0.42 + i * 0.28
+            return (
+              <mesh key={`led-preview-${i}`}
+                position={[Math.sin(a) * 9.62, 0, Math.cos(a) * 9.62 - 9.5]}
+                rotation={[0, a, 0]}>
+                <planeGeometry args={[2.45, 1.95]} />
+                <meshBasicMaterial map={tex} toneMapped={false} />
+              </mesh>
+            )
+          })}
+        </group>
       )}
       {/* Entrance canopy + warm wash */}
       <mesh position={[0, 3.1, D / 2 + 1.1]} castShadow={high}>
@@ -183,7 +284,7 @@ function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome
       {greenRoof && (
         <mesh position={[0, H + 0.56, 0]} receiveShadow>
           <boxGeometry args={[W - 2, 0.14, D - 2]} />
-          <meshStandardMaterial color="#2E4A38" roughness={1} />
+          <meshStandardMaterial color="#33523C" roughness={1} />
         </mesh>
       )}
       {[-W / 4, 0, W / 4].map((x, i) => (
@@ -253,15 +354,30 @@ function Fountain({ dark, quality }) {
   })
   return (
     <group position={[cx, 0, cz]}>
-      <mesh position={[0, 0.16, 0]} receiveShadow>
-        <cylinderGeometry args={[5.6, 5.9, 0.32, 40]} />
-        <meshStandardMaterial color="#2E4A38" roughness={1} />
+      {/* Stepped plaza rings down to the basin */}
+      {[[7.4, 0.1], [6.6, 0.24], [5.9, 0.38]].map(([r, y]) => (
+        <mesh key={`step-${r}`} position={[0, y, 0]} receiveShadow>
+          <cylinderGeometry args={[r, r + 0.18, 0.2, 44]} />
+          <meshStandardMaterial {...MAT.limestoneTrim} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.52, 0]} receiveShadow>
+        <cylinderGeometry args={[5.2, 5.5, 0.24, 44]} />
+        <meshStandardMaterial color="#33523C" roughness={1} />
       </mesh>
-      <mesh position={[0, 0.42, 0]} castShadow={quality === 'high'}>
+      {/* Basin rim — torus must lie flat (rotation x = PI/2) */}
+      <mesh position={[0, 0.72, 0]} rotation={[Math.PI / 2, 0, 0]}
+        castShadow={quality === 'high'}>
         <torusGeometry args={[3.9, 0.32, 10, 44]} />
         <meshStandardMaterial {...MAT.limestoneTrim} />
       </mesh>
-      <mesh position={[0, 0.5, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      {/* Warm rim light ring inside the basin edge */}
+      <mesh position={[0, 0.78, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[3.62, 0.055, 8, 44]} />
+        <meshStandardMaterial color={PALETTE.interiorWarm}
+          emissive={PALETTE.interiorWarm} emissiveIntensity={dark ? 1.45 : 0.3} />
+      </mesh>
+      <mesh position={[0, 0.74, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[3.85, 40]} />
         <meshPhysicalMaterial color="#1B4A5E" roughness={0.06} metalness={0.1}
           envMapIntensity={1.7} transparent opacity={0.92} />
@@ -313,11 +429,11 @@ function EntranceGate({ lang, dark, quality }) {
             <boxGeometry args={[3.6, 5.2, 3.2]} />
             <meshStandardMaterial {...MAT.concrete([2, 2])} />
           </mesh>
-          <mesh position={[0, 2.6, 1.64]}>
+          <mesh position={[0, 2.6, 1.69]}>
             <boxGeometry args={[2.6, 4.2, 0.07]} />
             <meshPhysicalMaterial {...MAT.smokedGlass(dark)} />
           </mesh>
-          <mesh position={[0, 2.6, 1.1]}>
+          <mesh position={[0, 2.6, 1.62]}>
             <planeGeometry args={[2.3, 3.9]} />
             <meshBasicMaterial map={interiorTexture(side > 0 ? 1 : 2)}
               toneMapped={false} transparent opacity={dark ? 0.9 : 0.45} />
@@ -496,6 +612,7 @@ export default function CampusBuildings({ lang, dark, quality }) {
         sign={bn ? 'টিম কোলাবোরেশন' : 'Team Collaboration'} icon="◉" />
       <GlassBuilding spec={BUILDINGS.skills} dark={dark} quality={quality} variant={3} dome
         sign={bn ? 'ইনোভেশন ল্যাব' : 'Innovation Lab'} icon="✦" />
+      <Skybridge dark={dark} quality={quality} />
       <Fountain dark={dark} quality={quality} />
       <EntranceGate lang={lang} dark={dark} quality={quality} />
       <Perimeter dark={dark} quality={quality} />

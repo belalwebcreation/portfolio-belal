@@ -14,15 +14,15 @@ import * as THREE from 'three'
  */
 
 export const PALETTE = {
-  concrete: '#8E948F',
-  charcoal: '#1B2320',
-  smokedGlass: '#10211C',
-  asphalt: '#1F2422',
-  limestone: '#B4B6AE',
+  concrete: '#C9C4B8',
+  charcoal: '#1B2029',
+  smokedGlass: '#112030',
+  asphalt: '#1F2329',
+  limestone: '#D8D4C9',
   interiorWarm: '#FFD8A0',
   lime: '#D6F35B',
   gold: '#C9A86A',
-  shrub: '#2E4A38',
+  shrub: '#2C4634',
   trunk: '#4A3B2E',
 }
 
@@ -58,9 +58,9 @@ function speckle(ctx, w, h, count, tones, seed = 7) {
 export const concreteTexture = () => canvasTexture('campus-concrete', 512, 512, (ctx, w, h) => {
   ctx.fillStyle = PALETTE.concrete
   ctx.fillRect(0, 0, w, h)
-  speckle(ctx, w, h, 5200, ['#7C837E', '#9EA49E', '#868D87', '#A8AEA6'])
+  speckle(ctx, w, h, 5200, ['#B8B2A4', '#D8D4C9', '#C2BCAE', '#E2DED2'])
   /* formwork panel seams */
-  ctx.strokeStyle = 'rgba(27,35,32,0.28)'
+  ctx.strokeStyle = 'rgba(27,32,41,0.28)'
   ctx.lineWidth = 2
   ctx.strokeRect(1, 1, w - 2, h - 2)
   ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke()
@@ -69,15 +69,15 @@ export const concreteTexture = () => canvasTexture('campus-concrete', 512, 512, 
 export const asphaltTexture = () => canvasTexture('campus-asphalt', 512, 512, (ctx, w, h) => {
   ctx.fillStyle = PALETTE.asphalt
   ctx.fillRect(0, 0, w, h)
-  speckle(ctx, w, h, 9000, ['#2A302D', '#171C1A', '#333A36', '#232926'], 13)
+  speckle(ctx, w, h, 9000, ['#2A2F36', '#171B21', '#333943', '#232830'], 13)
 }, [10, 10])
 
 export const paversTexture = () => canvasTexture('campus-pavers', 512, 512, (ctx, w, h) => {
   ctx.fillStyle = PALETTE.limestone
   ctx.fillRect(0, 0, w, h)
-  speckle(ctx, w, h, 4200, ['#A6A89E', '#C2C4BA', '#9FA196', '#BABCAE'], 21)
+  speckle(ctx, w, h, 4200, ['#C4BFAF', '#E6E2D6', '#BDB7A6', '#DCD8CA'], 21)
   /* 2x2 large-format paver joints, soft contrast (no moire grout) */
-  ctx.strokeStyle = 'rgba(70,76,70,0.35)'
+  ctx.strokeStyle = 'rgba(90,88,80,0.35)'
   ctx.lineWidth = 3
   ctx.strokeRect(1, 1, w - 2, h - 2)
   ctx.beginPath()
@@ -120,9 +120,9 @@ export const interiorTexture = (variant = 0) => canvasTexture(
       ctx.fillRect(x, deskY, 78, 7)
       ctx.fillRect(x + 6, deskY + 7, 6, h - deskY)
       ctx.fillRect(x + 66, deskY + 7, 6, h - deskY)
-      ctx.fillStyle = rnd() > 0.35 ? 'rgba(190,225,205,0.9)' : 'rgba(255,216,160,0.85)'
+      ctx.fillStyle = rnd() > 0.35 ? 'rgba(190,218,240,0.9)' : 'rgba(255,216,160,0.85)'
       ctx.fillRect(x + 16, deskY - 34, 44, 28)
-      ctx.fillStyle = 'rgba(16,33,28,0.85)'
+      ctx.fillStyle = 'rgba(17,32,48,0.85)'
       ctx.fillRect(x + 19, deskY - 31, 38, 22)
     }
     /* floor sheen */
@@ -131,6 +131,38 @@ export const interiorTexture = (variant = 0) => canvasTexture(
   },
 )
 
+
+
+/* Soft layered leaf-cluster card (alpha) for tree canopies/shrubs —
+ * replaces faceted icosahedron balls. Overlapping radial leaf blobs
+ * with warm rim flecks; alphaTest keeps it flicker-free. */
+export const leafClusterTexture = () => canvasTexture('campus-leaf-cluster', 256, 256, (ctx, w, h) => {
+  ctx.clearRect(0, 0, w, h)
+  let s = 53
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+  const tones = ['#24402E', '#2E5238', '#3A6544', '#4A7A50', '#5E8A58']
+  for (let i = 0; i < 260; i += 1) {
+    const a = rnd() * Math.PI * 2
+    const r = Math.pow(rnd(), 0.6) * 104
+    const x = 128 + Math.cos(a) * r
+    const y = 128 + Math.sin(a) * r * 0.92
+    const rad = 9 + rnd() * 20
+    const g = ctx.createRadialGradient(x, y, 1, x, y, rad)
+    const tone = tones[Math.floor(rnd() * tones.length)]
+    g.addColorStop(0, tone)
+    g.addColorStop(1, 'rgba(36,64,46,0)')
+    ctx.fillStyle = g
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill()
+  }
+  for (let i = 0; i < 90; i += 1) {
+    const a = rnd() * Math.PI * 2
+    const r = 40 + rnd() * 78
+    ctx.fillStyle = rnd() > 0.6 ? 'rgba(255,216,160,0.5)' : 'rgba(160,200,150,0.55)'
+    ctx.beginPath()
+    ctx.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r * 0.9, 3 + rnd() * 5, 2 + rnd() * 3, a, 0, Math.PI * 2)
+    ctx.fill()
+  }
+})
 
 /* CC0 PBR maps (docs/CAMPUS-ASSETS.md). Cloned per repeat scale;
  * image data is shared, so clones cost no extra download. */
@@ -166,20 +198,20 @@ function pbrSet(set, repeat, fallback, tint, roughness = 1) {
 
 /* Shared material props (spread onto meshStandard/PhysicalMaterial). */
 export const MAT = {
-  concrete: (repeat = [3, 2]) => pbrSet('concrete', repeat, concreteTexture, '#B9BEB6', 0.92),
+  concrete: (repeat = [3, 2]) => pbrSet('concrete', repeat, concreteTexture, '#D8D4C9', 0.92),
   charcoalMetal: { color: PALETTE.charcoal, roughness: 0.42, metalness: 0.72 },
   smokedGlass: (dark) => ({
     color: PALETTE.smokedGlass,
     roughness: 0.1, metalness: 0.15,
     envMapIntensity: dark ? 1.5 : 1.1,
-    transparent: true, opacity: dark ? 0.82 : 0.68,
+    transparent: true, opacity: dark ? 0.44 : 0.4,
   }),
-  asphalt: (repeat = [14, 14]) => pbrSet('asphalt', repeat, asphaltTexture, '#8B938C', 0.98),
-  pavers: (repeat = [18, 18]) => pbrSet('pavers', repeat, paversTexture, '#CFCFC2', 0.94),
+  asphalt: (repeat = [14, 14]) => pbrSet('asphalt', repeat, asphaltTexture, '#9AA3AE', 0.98),
+  pavers: (repeat = [18, 18]) => pbrSet('pavers', repeat, paversTexture, '#E4E0D2', 0.94),
   limestoneTrim: { color: PALETTE.limestone, roughness: 0.8, metalness: 0.02 },
   goldTrim: { color: PALETTE.gold, roughness: 0.38, metalness: 0.8 },
-  shrub: { color: PALETTE.shrub, roughness: 0.95, metalness: 0, flatShading: true },
+  shrub: { color: PALETTE.shrub, roughness: 0.95, metalness: 0 },
   trunk: { color: PALETTE.trunk, roughness: 0.92, metalness: 0 },
-  solarPanel: { color: '#16262E', roughness: 0.22, metalness: 0.55, envMapIntensity: 1.2 },
-  hvac: { color: '#6E7672', roughness: 0.6, metalness: 0.45 },
+  solarPanel: { color: '#16283C', roughness: 0.22, metalness: 0.55, envMapIntensity: 1.2 },
+  hvac: { color: '#767C84', roughness: 0.6, metalness: 0.45 },
 }

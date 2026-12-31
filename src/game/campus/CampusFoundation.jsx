@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { CAMPUS } from './config/campusLayout.js'
-import { MAT, PALETTE } from './config/campusMaterials.js'
+import { MAT, PALETTE, leafClusterTexture } from './config/campusMaterials.js'
 import { Instanced } from './buildings/CampusBuildings.jsx'
 
 /*
@@ -33,13 +33,13 @@ function skylineTexture() {
   const canvas = document.createElement('canvas')
   canvas.width = 256; canvas.height = 512
   const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#0D1512'; ctx.fillRect(0, 0, 256, 512)
+  ctx.fillStyle = '#0B1422'; ctx.fillRect(0, 0, 256, 512)
   let s = 41
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
   for (let y = 14; y < 500; y += 22) {
     for (let x = 12; x < 244; x += 20) {
       if (rnd() > 0.45) {
-        ctx.fillStyle = rnd() > 0.3 ? 'rgba(255,216,160,0.9)' : 'rgba(190,225,205,0.8)'
+        ctx.fillStyle = rnd() > 0.3 ? 'rgba(255,216,160,0.9)' : 'rgba(190,218,240,0.85)'
         ctx.fillRect(x, y, 10, 13)
       }
     }
@@ -63,6 +63,7 @@ export default function CampusFoundation({ dark, quality }) {
   const high = quality === 'high'
   const skyline = useMemo(skylineItems, [])
   const skyTex = useMemo(skylineTexture, [])
+  const leafTex = useMemo(leafClusterTexture, [])
   const [rbx, rbz] = CAMPUS.roundabout
   const dashes = useMemo(() => {
     const items = []
@@ -90,7 +91,7 @@ export default function CampusFoundation({ dark, quality }) {
       {/* City-block ground + tree canopy mass to horizon */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow>
         <circleGeometry args={[280, 48]} />
-        <meshStandardMaterial color={dark ? '#101711' : '#4E624F'} roughness={1} />
+        <meshStandardMaterial color={dark ? '#101A26' : '#93A8BC'} roughness={1} />
       </mesh>
       {/* Limestone campus slab */}
       <mesh position={[CAMPUS.slabCenter[0], 0.01, CAMPUS.slabCenter[1]]} receiveShadow>
@@ -101,7 +102,7 @@ export default function CampusFoundation({ dark, quality }) {
       {[[-30, 6], [30, 6], [0, -29], [-30, 31], [30, 31]].map(([x, z], i) => (
         <mesh key={`lawn${i}`} position={[x, 0.07, z]} receiveShadow>
           <boxGeometry args={[20, 0.06, 7]} />
-          <meshStandardMaterial color={dark ? '#1C3325' : '#5E8A5E'} roughness={1} />
+          <meshStandardMaterial color={dark ? '#1E3628' : '#6E9A6E'} roughness={1} />
         </mesh>
       ))}
       {/* Roundabout asphalt + entrance drive + main road */}
@@ -111,7 +112,7 @@ export default function CampusFoundation({ dark, quality }) {
       </mesh>
       <mesh position={[rbx, 0.1, rbz]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[11.2, 11.55, 48]} />
-        <meshStandardMaterial color="#CFCFC2" roughness={0.9} />
+        <meshStandardMaterial color="#E4E0D2" roughness={0.9} />
       </mesh>
       <mesh position={[0, 0.08, 27]} receiveShadow>
         <boxGeometry args={[10, 0.07, 30]} />
@@ -130,17 +131,17 @@ export default function CampusFoundation({ dark, quality }) {
       ))}
       <Instanced items={dashes}>
         <boxGeometry args={[2.4, 0.02, 0.24]} />
-        <meshStandardMaterial color="#D8D8C8" roughness={0.9} />
+        <meshStandardMaterial color="#E8E4D4" roughness={0.9} />
       </Instanced>
       <Instanced items={crosswalk}>
         <boxGeometry args={[0.8, 0.02, 3.4]} />
-        <meshStandardMaterial color="#E4E4D8" roughness={0.9} />
+        <meshStandardMaterial color="#F0EEE2" roughness={0.9} />
       </Instanced>
       {/* Distant skyline with lit windows */}
       <Instanced items={skyline}>
         <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial map={skyTex} toneMapped={false}
-          color={dark ? '#8FA398' : '#B9C9BC'} fog />
+          color={dark ? '#AFC4DE' : '#C4D4E6'} fog />
       </Instanced>
       {/* Planters + shrubs + hedges */}
       <Instanced items={PLANTERS.map(([x, z]) => ({ position: [x, 0.32, z] }))}
@@ -148,13 +149,17 @@ export default function CampusFoundation({ dark, quality }) {
         <boxGeometry args={[6.4, 0.64, 1.9]} />
         <meshStandardMaterial {...MAT.concrete([3, 1])} />
       </Instanced>
-      <Instanced items={shrubs} castShadow={high}>
-        <icosahedronGeometry args={[0.62, 1]} />
-        <meshStandardMaterial {...MAT.shrub} />
-      </Instanced>
+      {[0, Math.PI / 2].map((ry) => (
+        <Instanced key={`shrub-${ry}`}
+          items={shrubs.map((s) => ({ ...s, rotation: [0, ry, 0] }))}>
+          <planeGeometry args={[1.7, 1.25]} />
+          <meshStandardMaterial map={leafTex} alphaTest={0.32}
+            side={THREE.DoubleSide} roughness={0.95} />
+        </Instanced>
+      ))}
       <Instanced items={HEDGES.map(([x, z]) => ({ position: [x, 0.55, z] }))} castShadow={high}>
         <boxGeometry args={[4.6, 1.1, 1.1]} />
-        <meshStandardMaterial color="#23402E" roughness={1} flatShading />
+        <meshStandardMaterial color="#2A4A34" roughness={1} />
       </Instanced>
       {/* Roundabout bollards */}
       <Instanced items={bollards} castShadow={high}>
@@ -171,16 +176,29 @@ export default function CampusFoundation({ dark, quality }) {
         <cylinderGeometry args={[0.15, 0.22, 3.2, 8]} />
         <meshStandardMaterial {...MAT.trunk} />
       </Instanced>
-      <Instanced items={TREES.map(([x, z], i) => ({
-        position: [x, 4.1, z], scale: [1 + (i % 3) * 0.18, 1.15, 1 + (i % 2) * 0.2],
-      }))} castShadow={high}>
-        <icosahedronGeometry args={[1.7, 1]} />
-        <meshStandardMaterial color="#2A4A34" roughness={0.95} flatShading />
-      </Instanced>
-      <Instanced items={TREES.map(([x, z]) => ({ position: [x + 0.9, 3.3, z + 0.4] }))} castShadow={high}>
-        <icosahedronGeometry args={[1.05, 1]} />
-        <meshStandardMaterial color="#37573F" roughness={0.95} flatShading />
-      </Instanced>
+      {/* Layered alpha leaf-cluster canopies (3 crossed cards per
+          tree, two heights) — soft silhouette, no faceted balls. */}
+      {[0, Math.PI / 3, (2 * Math.PI) / 3].map((ry) => (
+        <Instanced key={`canopy-${ry}`} castShadow={high}
+          items={TREES.map(([x, z], i) => ({
+            position: [x, 4.3, z], rotation: [0, ry + (i % 5) * 0.3, 0],
+            scale: [1 + (i % 3) * 0.16, 1.05, 1],
+          }))}>
+          <planeGeometry args={[4.3, 3.6]} />
+          <meshStandardMaterial map={leafTex} alphaTest={0.32}
+            side={THREE.DoubleSide} roughness={0.95} />
+        </Instanced>
+      ))}
+      {[Math.PI / 6, Math.PI / 2].map((ry) => (
+        <Instanced key={`canopy-low-${ry}`}
+          items={TREES.map(([x, z]) => ({
+            position: [x + 0.9, 3.2, z + 0.4], rotation: [0, ry, 0],
+          }))}>
+          <planeGeometry args={[2.7, 2.3]} />
+          <meshStandardMaterial map={leafTex} alphaTest={0.32}
+            side={THREE.DoubleSide} roughness={0.95} />
+        </Instanced>
+      ))}
     </group>
   )
 }

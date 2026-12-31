@@ -90,12 +90,12 @@ export default function MainHQ({ lang, dark, quality }) {
   const mullions = useMemo(() => {
     const items = []
     for (let x = -W / 2; x <= W / 2 + 0.01; x += 1.5) {
-      items.push({ position: [x, H / 2, D / 2 + 0.04], scale: [0.09, H, 0.09] })
-      items.push({ position: [x, H / 2, -D / 2 - 0.04], scale: [0.09, H, 0.09] })
+      items.push({ position: [x, H / 2, D / 2 + 0.13], scale: [0.09, H, 0.09] })
+      items.push({ position: [x, H / 2, -D / 2 - 0.13], scale: [0.09, H, 0.09] })
     }
     for (let f = 0; f <= floors; f += 1) {
-      items.push({ position: [0, f * FH, D / 2 + 0.04], scale: [W, 0.14, 0.09] })
-      items.push({ position: [0, f * FH, -D / 2 - 0.04], scale: [W, 0.14, 0.09] })
+      items.push({ position: [0, f * FH, D / 2 + 0.13], scale: [W, 0.14, 0.09] })
+      items.push({ position: [0, f * FH, -D / 2 - 0.13], scale: [W, 0.14, 0.09] })
     }
     for (const side of [-1, 1]) {
       for (let z = -D / 2; z <= D / 2 + 0.01; z += 1.6) {
@@ -115,7 +115,7 @@ export default function MainHQ({ lang, dark, quality }) {
         <meshStandardMaterial {...MAT.concrete()} />
       </mesh>
       {/* Smoked-glass curtain walls, front and back */}
-      {[D / 2 + 0.02, -D / 2 - 0.02].map((z) => (
+      {[D / 2 + 0.07, -D / 2 - 0.07].map((z) => (
         <mesh key={`glass-${z}`} position={[0, H / 2, z]}>
           <boxGeometry args={[W - 0.6, H - 0.4, 0.06]} />
           <meshPhysicalMaterial {...MAT.smokedGlass(dark)} />
@@ -134,16 +134,37 @@ export default function MainHQ({ lang, dark, quality }) {
         </mesh>
       ))}
       {/* Warm lit interior room cards behind the front glass */}
+      {/* Interior cards OUTSIDE the concrete core (D/2+0.02), glass
+          in front of them (D/2+0.07) — inside the core they were
+          hidden and the facade rendered black. */}
       {interiors.map((tex, f) => (
-        <mesh key={`interior-${f}`} position={[0, f * FH + FH / 2, D / 2 - 0.55]}>
-          <planeGeometry args={[W - 1.4, FH - 0.5]} />
-          <meshBasicMaterial
-            map={tex}
-            toneMapped={false}
-            transparent
-            opacity={dark ? 0.95 : 0.55}
-          />
-        </mesh>
+        <group key={`interior-${f}`}>
+          <mesh position={[0, f * FH + FH / 2, D / 2 + 0.02]}>
+            <planeGeometry args={[W - 1.4, FH - 0.5]} />
+            <meshBasicMaterial map={tex} toneMapped={false} transparent
+              opacity={dark ? 0.98 : 0.6} />
+          </mesh>
+          <mesh position={[0, f * FH + FH / 2, -D / 2 - 0.02]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[W - 1.4, FH - 0.5]} />
+            <meshBasicMaterial map={tex} toneMapped={false} transparent
+              opacity={dark ? 0.98 : 0.6} />
+          </mesh>
+        </group>
+      ))}
+      {/* Warm architectural uplights washing the corner fins */}
+      {[-1, 1].map((side) => (
+        <group key={`uplight-${side}`}>
+          <mesh position={[side * (W / 2 + 0.18), H / 2, D / 2 + 0.22]}>
+            <planeGeometry args={[1.1, H]} />
+            <meshBasicMaterial color={PALETTE.interiorWarm} transparent
+              opacity={dark ? 0.16 : 0.05} depthWrite={false} />
+          </mesh>
+          <mesh position={[side * (W / 2 + 0.18), 0.22, D / 2 + 0.55]}>
+            <boxGeometry args={[0.5, 0.22, 0.3]} />
+            <meshStandardMaterial color={PALETTE.interiorWarm}
+              emissive={PALETTE.interiorWarm} emissiveIntensity={dark ? 1.4 : 0.3} />
+          </mesh>
+        </group>
       ))}
       <InstancedBoxes items={mullions}>
         <boxGeometry args={[1, 1, 1]} />
@@ -173,14 +194,14 @@ export default function MainHQ({ lang, dark, quality }) {
       </mesh>
 
       {/* Recessed entrance: dark inset, glass doors, canopy */}
-      <mesh position={[0, 1.55, D / 2 + 0.06]}>
+      <mesh position={[0, 1.55, D / 2 + 0.13]}>
         <boxGeometry args={[5.6, 3.1, 0.12]} />
-        <meshStandardMaterial color="#0A120E" roughness={0.9} />
+        <meshStandardMaterial color="#0B1422" roughness={0.9} />
       </mesh>
       {[-1.35, 1.35].map((x) => (
-        <mesh key={`door-${x}`} position={[x, 1.45, D / 2 + 0.14]}>
+        <mesh key={`door-${x}`} position={[x, 1.45, D / 2 + 0.2]}>
           <planeGeometry args={[2.4, 2.9]} />
-          <meshPhysicalMaterial {...MAT.smokedGlass(dark)} opacity={0.55} />
+          <meshPhysicalMaterial {...MAT.smokedGlass(dark)} opacity={0.42} />
         </mesh>
       ))}
       <mesh position={[0, 3.35, D / 2 + 1.15]} castShadow={high}>
@@ -250,11 +271,11 @@ export default function MainHQ({ lang, dark, quality }) {
           <boxGeometry args={[r.width, r.height, r.depth]} />
           <meshStandardMaterial {...MAT.concrete()} />
         </mesh>
-        <mesh position={[0, r.height / 2, r.depth / 2 + 0.02]}>
+        <mesh position={[0, r.height / 2, r.depth / 2 + 0.07]}>
           <boxGeometry args={[r.width - 0.5, r.height - 0.7, 0.06]} />
           <meshPhysicalMaterial {...MAT.smokedGlass(dark)} />
         </mesh>
-        <mesh position={[0, r.height / 2, r.depth / 2 - 0.5]}>
+        <mesh position={[0, r.height / 2, r.depth / 2 + 0.02]}>
           <planeGeometry args={[r.width - 1, r.height - 1]} />
           <meshBasicMaterial
             map={interiors[1]}
@@ -267,7 +288,7 @@ export default function MainHQ({ lang, dark, quality }) {
           <boxGeometry args={[r.width + 0.7, 0.42, r.depth + 0.7]} />
           <meshStandardMaterial {...MAT.charcoalMetal} />
         </mesh>
-        <mesh position={[0, r.height - 0.32, r.depth / 2 + 0.08]}>
+        <mesh position={[0, r.height - 0.32, r.depth / 2 + 0.14]}>
           <planeGeometry args={[r.width - 0.6, 0.62]} />
           <meshBasicMaterial map={receptionSign} toneMapped={false} />
         </mesh>
