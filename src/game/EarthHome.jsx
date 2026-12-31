@@ -146,8 +146,12 @@ function beep(enabled, frequency = 660) {
 function detectWebGL() {
   try {
     const canvas = document.createElement('canvas')
-    return Boolean(window.WebGLRenderingContext
-      && (canvas.getContext('webgl2') || canvas.getContext('webgl')))
+    const ctx = window.WebGLRenderingContext
+      && (canvas.getContext('webgl2') || canvas.getContext('webgl'))
+    // Release the probe context immediately: browsers cap live WebGL
+    // contexts and the real Canvas needs its slot (mobile especially).
+    ctx?.getExtension('WEBGL_lose_context')?.loseContext()
+    return Boolean(ctx)
   } catch {
     return false
   }

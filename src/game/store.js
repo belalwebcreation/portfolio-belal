@@ -9,13 +9,29 @@ import { create } from 'zustand'
 // HUD (outside the Canvas) and the 3D scene (inside it) both read/write here.
 // Zones: 'home' | 'projects' | 'services' | 'skills' | 'journey' | 'team' | 'blog' | 'contact'
 // Quality: 'high' | 'medium' | 'low'
+// Auto initial quality: saved choice wins; otherwise data-saver / very
+// weak hardware -> low, phones/tablets -> medium, desktop -> high.
+// The FPS governor still steps integer DPR down if frames struggle.
+function detectQuality() {
+  try {
+    const saved = window.localStorage.getItem('bw-quality')
+    if (saved === 'high' || saved === 'medium' || saved === 'low') return saved
+    const nav = window.navigator
+    if (nav.connection?.saveData || /2g/.test(nav.connection?.effectiveType || '')) return 'low'
+    if ((nav.deviceMemory && nav.deviceMemory <= 2) || (nav.hardwareConcurrency && nav.hardwareConcurrency <= 2)) return 'low'
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches
+    if (coarse || Math.min(window.innerWidth, window.innerHeight) < 820) return 'medium'
+  } catch { /* SSR / privacy mode: fall through */ }
+  return 'high'
+}
+
 export const useGameStore = create((set) => ({
   zone: 'home',
   setZone: (zone) => set({ zone }),
   playMode: false,
   setPlayMode: (playMode) => set({ playMode: Boolean(playMode) }),
-  quality: 'high',
-  setQuality: (quality) => set({ quality }),
+  quality: typeof window !== 'undefined' ? detectQuality() : 'high',
+  setQuality: (quality) => { try { window.localStorage.setItem('bw-quality', quality) } catch { /* ignore */ } set({ quality }) },
   sound: false,
   setSound: (sound) => set({ sound: Boolean(sound) }),
   nearProject: null,

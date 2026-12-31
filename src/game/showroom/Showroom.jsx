@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGameStore } from '../store.js'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
@@ -12,6 +12,9 @@ import { Float, RoundedBox } from '@react-three/drei'
  * (project screens, drawers, data) stays in World3D / EarthHome. */
 const NAVY = '#050D18'; const CYAN = '#00CFFF'; const LIME = '#D6F35B'
 const GOLD = '#C9A86A'; const WHITE = '#EAF3F8'
+// Canvas textures / extruded geometry are GPU resources R3F does not
+// free for us when created imperatively: dispose on unmount/replace.
+const useDispose = (obj) => useEffect(() => () => obj?.dispose?.(), [obj])
 const t = (v, lang) => (typeof v === 'string' ? v : v?.[lang] ?? v?.en ?? v?.bn ?? '')
 
 function textTexture(draw, w = 1024, h = 512) {
@@ -71,6 +74,7 @@ function BEmblem() {
     const g = new THREE.ExtrudeGeometry(outer, { depth: 0.55, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.09, bevelSegments: 2, curveSegments: 24 })
     g.center(); return g
   }, [])
+  useDispose(geo)
   const ref = useRef()
   useFrame(({ clock }) => { if (ref.current) ref.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.22 })
   return (
@@ -97,6 +101,7 @@ function CurvedFrame({ position, rotationY, accent, title, children }) {
     x.fillStyle = accent; x.fillText('◆', 10, 96)
     x.fillStyle = WHITE; x.fillText(title, 110, 96)
   }, 1024, 140), [title, accent])
+  useDispose(titleTex)
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
       <RoundedBox args={[18.4, 11.6, 0.7]} radius={0.55} position={[0, 6, -0.55]} castShadow receiveShadow>
@@ -128,6 +133,7 @@ function CurvedFrame({ position, rotationY, accent, title, children }) {
 function FrontPanel({ position, rotationY, title, lines, accent, onClick }) {
   const [hov, setHov] = useState(false)
   const tex = useMemo(() => panelTexture(title, lines, accent), [title, lines, accent])
+  useDispose(tex)
   return (
     <group position={position} rotation={[0, rotationY, 0]} scale={hov ? 1.04 : 1} onClick={(e) => { e.stopPropagation(); onClick?.() }} onPointerOver={(e) => { e.stopPropagation(); setHov(true); document.body.style.cursor = 'pointer' }} onPointerOut={() => { setHov(false); document.body.style.cursor = '' }}>
       <RoundedBox args={[10.5, 3.6, 0.55]} radius={0.28} position={[0, 1.9, 0]} rotation={[-0.1, 0, 0]} castShadow>
@@ -149,14 +155,15 @@ function FrontPanel({ position, rotationY, title, lines, accent, onClick }) {
 function ServiceCard({ service, lang, position, onClick }) {
   const [hov, setHov] = useState(false)
   const tex = useMemo(() => textTexture((x, w, h) => {
-    x.fillStyle = hov ? 'rgba(10,38,52,0.97)' : 'rgba(5,16,28,0.94)'; x.fillRect(0, 0, w, h)
-    x.strokeStyle = hov ? LIME : CYAN; x.lineWidth = hov ? 10 : 5; x.strokeRect(10, 10, w - 20, h - 20)
+    x.fillStyle = 'rgba(5,16,28,0.94)'; x.fillRect(0, 0, w, h)
+    x.strokeStyle = CYAN; x.lineWidth = 5; x.strokeRect(10, 10, w - 20, h - 20)
     x.fillStyle = LIME; x.font = '800 54px system-ui,sans-serif'; x.fillText('◆', 42, 92)
     x.fillStyle = WHITE; x.font = '700 52px system-ui,sans-serif'
     const title = t(service.title, lang); x.fillText(title.slice(0, 30), 118, 92)
     x.font = '400 38px system-ui,sans-serif'; x.fillStyle = '#B9D2DE'
     x.fillText(t(service.description || service.summary, lang).slice(0, 52), 48, 168)
-  }, 1024, 224), [service, lang, hov])
+  }, 1024, 224), [service, lang])
+  useDispose(tex)
   return (
     <mesh position={position} scale={hov ? 1.05 : 1} renderOrder={7}
       onClick={(e) => { e.stopPropagation(); onClick?.() }}
@@ -194,11 +201,7 @@ function SkillNodes({ skills, lang, onZoneClick }) {
 
 export default function Showroom({ lang, dark, quality, services = [], skills = [], timeline = [], onZoneClick }) {
   const brand = useMemo(brandTexture, [])
-  const serviceTex = useMemo(() => panelTexture(
-    lang === 'bn' ? 'আমাদের সার্ভিস' : 'Our Services',
-    (services.length ? services : []).map((s) => t(s.title, lang)),
-    LIME,
-  ), [services, lang])
+  useDispose(brand)
   const skillLines = useMemo(() => (skills || []).slice(0, 6).map((s) => t(s.name || s.title, lang)), [skills])
   const journeyLines = useMemo(() => (timeline || []).slice(0, 5)
     .map((e) => `${e.year || e.period || ''} ${t(e.title, lang)}`.trim()), [timeline, lang])
@@ -208,7 +211,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
     <group>
       {/* seamless dark reflective floor + fake reflection streaks */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 2]} receiveShadow>
-        <circleGeometry args={[78, 64]} />
+        <circleGeometry args={[78, quality === 'low' ? 40 : 64]} />
         <meshStandardMaterial color={dark ? '#071120' : '#B9CBD8'} metalness={0.92} roughness={0.1} envMapIntensity={2.3} />
       </mesh>
       {[13, 24, 38, 54].map((r, i) => (
@@ -237,18 +240,24 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       {/* transparent holographic cylinder + brand */}
       <group ref={holo} position={[0, 8.6, 0]}>
         <mesh renderOrder={4}>
-          <cylinderGeometry args={[5.4, 5.4, 10.5, 48, 1, true]} />
+          <cylinderGeometry args={[5.4, 5.4, 10.5, quality === 'low' ? 28 : 48, 1, true]} />
           <meshBasicMaterial color={CYAN} transparent opacity={dark ? 0.16 : 0.08} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
         </mesh>
-        {Array.from({ length: 24 }, (_, i) => {
-          const a = (i / 24) * Math.PI * 2
-          return (
-            <mesh key={i} position={[Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4]}>
-              <boxGeometry args={[0.035, 10.5, 0.035]} />
-              <meshBasicMaterial color={CYAN} transparent opacity={0.32} depthWrite={false} />
-            </mesh>
-          )
-        })}
+        {/* 24 holo lines as ONE instanced draw call (was 24 meshes) */}
+        <instancedMesh key={quality} args={[undefined, undefined, quality === 'low' ? 12 : 24]}
+          ref={(mesh) => {
+            if (!mesh) return
+            const m = new THREE.Matrix4(); const count = quality === 'low' ? 12 : 24
+            for (let i = 0; i < count; i++) {
+              const a = (i / count) * Math.PI * 2
+              m.makeTranslation(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4)
+              mesh.setMatrixAt(i, m)
+            }
+            mesh.instanceMatrix.needsUpdate = true
+          }}>
+          <boxGeometry args={[0.035, 10.5, 0.035]} />
+          <meshBasicMaterial color={CYAN} transparent opacity={0.32} depthWrite={false} />
+        </instancedMesh>
       </group>
       <mesh position={[0, 10.4, 5.55]} renderOrder={7} onClick={(e) => { e.stopPropagation(); onZoneClick?.('home') }}>
         <planeGeometry args={[12.4, 3.39]} />
@@ -280,7 +289,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       <FrontPanel position={[29, 0, -16]} rotationY={-0.55} accent={CYAN}
         title={lang === 'bn' ? 'স্কিলস' : 'Skills'}
         lines={skillLines.length ? skillLines : ['React', 'Node.js', 'MongoDB', 'Express']} onClick={() => onZoneClick?.('skills')} />
-      <SkillNodes skills={skills} lang={lang} onZoneClick={onZoneClick} />
+      {quality !== 'low' && <SkillNodes skills={skills} lang={lang} onZoneClick={onZoneClick} />}
       {/* innovation + journey front installations */}
       <FrontPanel position={[-16, 0, 18]} rotationY={0.42} accent={LIME}
         title={lang === 'bn' ? 'ইনোভেশন প্রদর্শনী' : 'Innovation Exhibition'}

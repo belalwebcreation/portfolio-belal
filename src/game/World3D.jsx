@@ -3719,8 +3719,10 @@ function ZoneHitPlanes({ onZoneClick }) {
 
 /* Local image-based lighting: Lightformers baked into a tiny cubemap,
  * no external HDR fetch. Keyed by dark so the bake refreshes on toggle. */
-function StudioEnvironment({ dark }) {
-  if (dark) {
+function StudioEnvironment({ dark, quality }) {
+  // Low quality skips the 1.4 MB dusk HDR download entirely and uses
+  // the tiny baked Lightformer cubemap instead.
+  if (dark && quality !== 'low') {
     // Real dusk HDRI (CC0, docs/CAMPUS-ASSETS.md) — glass reflections
     // pick up the blue-hour sky; background stays the scene colour.
     return <Environment files="/env/dusk.hdr" environmentIntensity={0.9} />
@@ -3751,8 +3753,8 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
     heading: Math.PI, // facing -z, into the island
     camYaw: Math.PI,
   }), [])
-  const sparkleCount = quality === 'high' ? 150 : quality === 'medium' ? 85 : 36
-  const goldCount = quality === 'high' ? 55 : quality === 'medium' ? 28 : 0
+  const sparkleCount = quality === 'high' ? 150 : quality === 'medium' ? 70 : 0
+  const goldCount = quality === 'high' ? 55 : quality === 'medium' ? 20 : 0
   return (
     <>
       <color attach="background" args={[dark ? '#050D18' : '#DCE8F2']} />
@@ -3760,7 +3762,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       <fog attach="fog" args={[dark ? '#050D18' : '#DCE8F2', 70, 190]} />
       <SkyDome dark={dark} quality={quality} />
       <RendererTuning dark={dark} quality={quality} />
-      <StudioEnvironment dark={dark} />
+      <StudioEnvironment dark={dark} quality={quality} />
       <FpsGovernor onFps={onFps} />
       <hemisphereLight args={[dark ? '#8FB4E0' : '#EFF5FC', dark ? '#2B2620' : '#B8AE9C', dark ? 0.9 : 1.05]} />
       <ambientLight intensity={dark ? 0.3 : 0.38} />
@@ -3773,10 +3775,10 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         color={dark ? '#FFE9BE' : '#FFF6E0'}
         castShadow={quality === 'high'}
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-56}
-        shadow-camera-right={56}
-        shadow-camera-top={56}
-        shadow-camera-bottom={-56}
+        shadow-camera-left={-44}
+        shadow-camera-right={44}
+        shadow-camera-top={44}
+        shadow-camera-bottom={-44}
         shadow-camera-near={6}
         shadow-camera-far={95}
         shadow-bias={-0.0002}
@@ -3833,7 +3835,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       )}
       {/* Medium has no shadow map, so a cheap 256px contact-shadow pass
        * grounds the rover/buildings; high uses real shadows, low neither. */}
-      {quality !== 'low' && (
+      {quality === 'medium' && (
         <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.025, 0]} scale={112} far={18} blur={2.6} opacity={dark ? 0.45 : 0.3} resolution={256} color="#040A14" />
       )}
     </>
