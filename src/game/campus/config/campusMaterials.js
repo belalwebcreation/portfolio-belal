@@ -6,11 +6,11 @@ import * as THREE from 'three'
  * fascia logo, active/selected states and a hairline canopy edge).
  * No neon strips anywhere.
  *
- * Textures are procedural CanvasTextures for now, generated at the
- * same repeat scale the future CC0 1K PBR maps will use
- * (public/textures/{concrete,asphalt,pavers,interior}/ albedo +
- * normal + roughness WebP). Swapping in real maps later means
- * replacing the maker functions below — call sites do not change.
+ * Ground/architecture maps are real CC0 1K PBR sets (Poly Haven,
+ * see docs/CAMPUS-ASSETS.md) in public/textures/{concrete,asphalt,
+ * pavers}/ albedo+normal+roughness WebP, loaded same-origin. If a
+ * file is missing the procedural canvas texture below is swapped in
+ * on load error, so the campus never renders black.
  */
 
 export const PALETTE = {
@@ -131,11 +131,42 @@ export const interiorTexture = (variant = 0) => canvasTexture(
   },
 )
 
+
+/* CC0 PBR maps (docs/CAMPUS-ASSETS.md). Cloned per repeat scale;
+ * image data is shared, so clones cost no extra download. */
+const pbrCache = {}
+function pbrTexture(set, kind, repeat, srgb, fallback) {
+  const key = `${set}-${kind}-${repeat[0]}x${repeat[1]}`
+  if (pbrCache[key]) return pbrCache[key]
+  const tex = new THREE.TextureLoader().load(
+    `/textures/${set}/${kind}.webp`,
+    undefined,
+    undefined,
+    () => { // missing asset -> procedural fallback, never black
+      const fb = fallback()
+      tex.image = fb.image
+      tex.needsUpdate = true
+    },
+  )
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(repeat[0], repeat[1])
+  tex.anisotropy = 8
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace
+  pbrCache[key] = tex
+  return tex
+}
+function pbrSet(set, repeat, fallback, tint, roughness = 1) {
+  return {
+    map: pbrTexture(set, 'albedo', repeat, true, fallback),
+    normalMap: pbrTexture(set, 'normal', repeat, false, fallback),
+    roughnessMap: pbrTexture(set, 'roughness', repeat, false, fallback),
+    color: tint, roughness, metalness: 0.02,
+  }
+}
+
 /* Shared material props (spread onto meshStandard/PhysicalMaterial). */
 export const MAT = {
-  concrete: () => ({
-    map: concreteTexture(), color: '#C9CDC6', roughness: 0.86, metalness: 0.02,
-  }),
+  concrete: (repeat = [3, 2]) => pbrSet('concrete', repeat, concreteTexture, '#B9BEB6', 0.92),
   charcoalMetal: { color: PALETTE.charcoal, roughness: 0.42, metalness: 0.72 },
   smokedGlass: (dark) => ({
     color: PALETTE.smokedGlass,
@@ -143,8 +174,8 @@ export const MAT = {
     envMapIntensity: dark ? 1.5 : 1.1,
     transparent: true, opacity: dark ? 0.82 : 0.68,
   }),
-  asphalt: () => ({ map: asphaltTexture(), color: '#9AA39C', roughness: 0.96, metalness: 0 }),
-  pavers: () => ({ map: paversTexture(), color: '#D8DAD0', roughness: 0.9, metalness: 0.01 }),
+  asphalt: (repeat = [14, 14]) => pbrSet('asphalt', repeat, asphaltTexture, '#8B938C', 0.98),
+  pavers: (repeat = [18, 18]) => pbrSet('pavers', repeat, paversTexture, '#CFCFC2', 0.94),
   limestoneTrim: { color: PALETTE.limestone, roughness: 0.8, metalness: 0.02 },
   goldTrim: { color: PALETTE.gold, roughness: 0.38, metalness: 0.8 },
   shrub: { color: PALETTE.shrub, roughness: 0.95, metalness: 0, flatShading: true },

@@ -1,182 +1,186 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
 import { CAMPUS } from './config/campusLayout.js'
 import { MAT, PALETTE } from './config/campusMaterials.js'
+import { Instanced } from './buildings/CampusBuildings.jsx'
 
 /*
- * Campus foundation (Phase 1): no floating island — a city-block
- * ground plane running to the horizon, a limestone campus slab the
- * zones stand on, an asphalt entrance drive, distant skyline
- * silhouette, and minimal landscaping (planter beds, trimmed shrubs,
- * warm bollards, a few clean trees). Everything repeated is
- * instanced; the whole foundation is ~12 draw calls.
+ * Campus foundation (full campus): city-block ground to horizon,
+ * limestone plaza slab, asphalt roundabout + entrance drive + main
+ * road with lane markings and crosswalks, distant skyline with lit
+ * windows, trees/hedges/planters/bollards. CC0 PBR maps via MAT.
+ * Repeated elements instanced (~16 draw calls).
  */
 
-function Instanced({ items, castShadow = false, receiveShadow = false, children }) {
-  const ref = useRef(null)
-  useLayoutEffect(() => {
-    const mesh = ref.current
-    if (!mesh) return
-    const m = new THREE.Matrix4()
-    const q = new THREE.Quaternion()
-    const e = new THREE.Euler()
-    items.forEach((item, i) => {
-      e.set(item.rotation?.[0] || 0, item.rotation?.[1] || 0, item.rotation?.[2] || 0)
-      q.setFromEuler(e)
-      m.compose(
-        new THREE.Vector3(...item.position),
-        q,
-        new THREE.Vector3(...(item.scale || [1, 1, 1])),
-      )
-      mesh.setMatrixAt(i, m)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.count = items.length
-  }, [items])
-  return (
-    <instancedMesh
-      ref={ref}
-      args={[undefined, undefined, items.length]}
-      castShadow={castShadow}
-      receiveShadow={receiveShadow}
-      frustumCulled={false}
-    >
-      {children}
-    </instancedMesh>
-  )
-}
-
-/* Deterministic skyline ring — dark silhouettes in the blue-hour fog. */
 function skylineItems() {
   let s = 97
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
   const items = []
-  for (let i = 0; i < 90; i += 1) {
-    const angle = (i / 90) * Math.PI * 2 + rnd() * 0.05
+  for (let i = 0; i < 110; i += 1) {
+    const angle = (i / 110) * Math.PI * 2 + rnd() * 0.05
     const radius = CAMPUS.skylineRadius[0] + rnd() * (CAMPUS.skylineRadius[1] - CAMPUS.skylineRadius[0])
-    const height = 9 + rnd() * 30
+    const height = 10 + rnd() * 34
     items.push({
       position: [Math.cos(angle) * radius, height / 2 - 0.5, Math.sin(angle) * radius],
       rotation: [0, -angle, 0],
-      scale: [7 + rnd() * 9, height, 7 + rnd() * 9],
+      scale: [8 + rnd() * 10, height, 8 + rnd() * 10],
     })
   }
   return items
 }
 
-const PLANTERS = [
-  [-13, 24], [13, 24], [-13, 2], [13, 2], [-24, -8], [24, -8],
-]
-const TREES = [
-  [-19, 26, 1.1], [19, 26, 0.95], [-27, 12, 1.2], [27, 12, 1.05], [0, -33, 1.15],
-]
-const BOLLARDS = []
-for (let x = -21; x <= 21; x += 6) {
-  if (Math.abs(x) > 3) BOLLARDS.push([x, 25.6])
+function skylineTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256; canvas.height = 512
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#0D1512'; ctx.fillRect(0, 0, 256, 512)
+  let s = 41
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+  for (let y = 14; y < 500; y += 22) {
+    for (let x = 12; x < 244; x += 20) {
+      if (rnd() > 0.45) {
+        ctx.fillStyle = rnd() > 0.3 ? 'rgba(255,216,160,0.9)' : 'rgba(190,225,205,0.8)'
+        ctx.fillRect(x, y, 10, 13)
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
 }
 
+const TREES = [
+  [-40, 30], [-38, 8], [-40, -22], [40, 30], [40, -22], [-18, 32], [20, 32],
+  [-18, -28], [18, -28], [-42, 42], [42, 42], [-24, 42], [26, 42],
+  [-14, 16], [14, 16], [-14, -4], [14, -4],
+]
+const HEDGES = []
+for (let x = -42; x <= 42; x += 6) { if (Math.abs(x) > 10) HEDGES.push([x, 34.5]) }
+for (let z = -26; z <= 28; z += 6) { HEDGES.push([-43.5, z]); HEDGES.push([43.5, z]) }
+const PLANTERS = [[-13, 24], [13, 24], [-13, -12], [13, -12], [-40, 14], [40, 14]]
+
 export default function CampusFoundation({ dark, quality }) {
-  const skyline = useMemo(skylineItems, [])
-  const shrubs = useMemo(() => PLANTERS.flatMap(([x, z]) => (
-    [-1.7, 0, 1.7].map((dx) => ({
-      position: [x + dx, 0.78, z],
-      scale: [1.5, 0.85, 1.15],
-    }))
-  )), [])
-  const bollards = useMemo(() => BOLLARDS.map(([x, z]) => ({ position: [x, 0.42, z] })), [])
-  const bollardCaps = useMemo(() => BOLLARDS.map(([x, z]) => ({ position: [x, 0.88, z] })), [])
   const high = quality === 'high'
+  const skyline = useMemo(skylineItems, [])
+  const skyTex = useMemo(skylineTexture, [])
+  const [rbx, rbz] = CAMPUS.roundabout
+  const dashes = useMemo(() => {
+    const items = []
+    for (let x = -60; x <= 60; x += 6) items.push({ position: [x, 0.14, CAMPUS.roadZ] })
+    for (let z = 20; z <= 40; z += 5) items.push({ position: [0, 0.14, z], rotation: [0, Math.PI / 2, 0] })
+    return items
+  }, [])
+  const crosswalk = useMemo(() => Array.from({ length: 7 }, (_, i) => ({
+    position: [-4.2 + i * 1.4, 0.145, CAMPUS.roadZ - 6.4],
+  })), [])
+  const shrubs = useMemo(() => PLANTERS.flatMap(([x, z]) => (
+    [-1.7, 0, 1.7].map((dx) => ({ position: [x + dx, 0.78, z], scale: [1.5, 0.85, 1.15] }))
+  )), [])
+  const bollards = useMemo(() => {
+    const items = []
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2
+      items.push({ position: [rbx + Math.cos(a) * 12.6, 0.42, rbz + Math.sin(a) * 12.6] })
+    }
+    return items
+  }, [rbx, rbz])
 
   return (
     <group>
-      {/* City-block ground to the horizon */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.06, 0]} receiveShadow>
-        <circleGeometry args={[240, 48]} />
-        <meshStandardMaterial color={dark ? '#141A17' : '#5E6B60'} roughness={1} />
+      {/* City-block ground + tree canopy mass to horizon */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow>
+        <circleGeometry args={[280, 48]} />
+        <meshStandardMaterial color={dark ? '#101711' : '#4E624F'} roughness={1} />
       </mesh>
-
-      {/* Limestone campus slab — every zone stands on this */}
-      <mesh position={[0, 0.01, -2]} receiveShadow>
-        <boxGeometry args={[CAMPUS.slab, 0.08, CAMPUS.slab]} />
-        <meshStandardMaterial {...MAT.pavers()} />
+      {/* Limestone campus slab */}
+      <mesh position={[CAMPUS.slabCenter[0], 0.01, CAMPUS.slabCenter[1]]} receiveShadow>
+        <boxGeometry args={[CAMPUS.slab[0], 0.08, CAMPUS.slab[1]]} />
+        <meshStandardMaterial {...MAT.pavers([22, 20])} />
       </mesh>
-
-      {/* Asphalt entrance drive (south) + drop-off apron in front of HQ */}
-      <mesh position={[0, 0.07, CAMPUS.driveZ]} receiveShadow>
-        <boxGeometry args={[CAMPUS.slab, 0.06, 9]} />
-        <meshStandardMaterial {...MAT.asphalt()} />
+      {/* Lawn panels between buildings */}
+      {[[-30, 6], [30, 6], [0, -29], [-30, 31], [30, 31]].map(([x, z], i) => (
+        <mesh key={`lawn${i}`} position={[x, 0.07, z]} receiveShadow>
+          <boxGeometry args={[20, 0.06, 7]} />
+          <meshStandardMaterial color={dark ? '#1C3325' : '#5E8A5E'} roughness={1} />
+        </mesh>
+      ))}
+      {/* Roundabout asphalt + entrance drive + main road */}
+      <mesh position={[rbx, 0.08, rbz]} receiveShadow>
+        <cylinderGeometry args={[CAMPUS.roundaboutR, CAMPUS.roundaboutR, 0.07, 48]} />
+        <meshStandardMaterial {...MAT.asphalt([8, 8])} />
       </mesh>
-      <mesh position={[0, 0.07, 23.4]} receiveShadow>
-        <boxGeometry args={[26, 0.06, 4.4]} />
-        <meshStandardMaterial {...MAT.asphalt()} />
-      </mesh>
-      {/* Drive centre dashes — painted, not neon */}
-      <Instanced
-        items={Array.from({ length: 13 }, (_, i) => ({
-          position: [-36 + i * 6, 0.115, CAMPUS.driveZ],
-        }))}
-      >
-        <boxGeometry args={[2.2, 0.02, 0.22]} />
+      <mesh position={[rbx, 0.1, rbz]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[11.2, 11.55, 48]} />
         <meshStandardMaterial color="#CFCFC2" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.08, 27]} receiveShadow>
+        <boxGeometry args={[10, 0.07, 30]} />
+        <meshStandardMaterial {...MAT.asphalt([3, 10])} />
+      </mesh>
+      <mesh position={[0, 0.08, CAMPUS.roadZ]} receiveShadow>
+        <boxGeometry args={[170, 0.07, 11]} />
+        <meshStandardMaterial {...MAT.asphalt([30, 3])} />
+      </mesh>
+      {/* Sidewalks */}
+      {[CAMPUS.roadZ - 6.2, CAMPUS.roadZ + 6.2].map((z) => (
+        <mesh key={`walk${z}`} position={[0, 0.09, z]} receiveShadow>
+          <boxGeometry args={[170, 0.09, 1.6]} />
+          <meshStandardMaterial {...MAT.pavers([40, 1])} />
+        </mesh>
+      ))}
+      <Instanced items={dashes}>
+        <boxGeometry args={[2.4, 0.02, 0.24]} />
+        <meshStandardMaterial color="#D8D8C8" roughness={0.9} />
       </Instanced>
-
-      {/* Distant skyline silhouette */}
+      <Instanced items={crosswalk}>
+        <boxGeometry args={[0.8, 0.02, 3.4]} />
+        <meshStandardMaterial color="#E4E4D8" roughness={0.9} />
+      </Instanced>
+      {/* Distant skyline with lit windows */}
       <Instanced items={skyline}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color={dark ? '#0D1B16' : '#7E9484'} roughness={1} />
+        <meshBasicMaterial map={skyTex} toneMapped={false}
+          color={dark ? '#8FA398' : '#B9C9BC'} fog />
       </Instanced>
-
-      {/* Concrete planter beds + trimmed shrubs */}
-      <Instanced
-        items={PLANTERS.map(([x, z]) => ({ position: [x, 0.32, z] }))}
-        castShadow={high}
-        receiveShadow
-      >
+      {/* Planters + shrubs + hedges */}
+      <Instanced items={PLANTERS.map(([x, z]) => ({ position: [x, 0.32, z] }))}
+        castShadow={high} receiveShadow>
         <boxGeometry args={[6.4, 0.64, 1.9]} />
-        <meshStandardMaterial {...MAT.concrete()} />
+        <meshStandardMaterial {...MAT.concrete([3, 1])} />
       </Instanced>
       <Instanced items={shrubs} castShadow={high}>
         <icosahedronGeometry args={[0.62, 1]} />
         <meshStandardMaterial {...MAT.shrub} />
       </Instanced>
-
-      {/* Warm bollards along the plaza edge */}
+      <Instanced items={HEDGES.map(([x, z]) => ({ position: [x, 0.55, z] }))} castShadow={high}>
+        <boxGeometry args={[4.6, 1.1, 1.1]} />
+        <meshStandardMaterial color="#23402E" roughness={1} flatShading />
+      </Instanced>
+      {/* Roundabout bollards */}
       <Instanced items={bollards} castShadow={high}>
         <cylinderGeometry args={[0.09, 0.11, 0.84, 10]} />
         <meshStandardMaterial {...MAT.charcoalMetal} />
       </Instanced>
-      <Instanced items={bollardCaps}>
+      <Instanced items={bollards.map((b) => ({ position: [b.position[0], 0.9, b.position[2]] }))}>
         <cylinderGeometry args={[0.1, 0.1, 0.1, 10]} />
-        <meshStandardMaterial
-          color={PALETTE.interiorWarm}
-          emissive={PALETTE.interiorWarm}
-          emissiveIntensity={dark ? 1.25 : 0.25}
-          roughness={0.5}
-        />
+        <meshStandardMaterial color={PALETTE.interiorWarm} emissive={PALETTE.interiorWarm}
+          emissiveIntensity={dark ? 1.25 : 0.25} roughness={0.5} />
       </Instanced>
-
-      {/* Clean campus trees: trunk + two trimmed canopy blobs */}
-      {TREES.map(([x, z, s], i) => (
-        <group key={`tree-${i}`} position={[x, 0, z]} scale={s}>
-          <mesh position={[0, 1.5, 0]} castShadow={high}>
-            <cylinderGeometry args={[0.14, 0.2, 3, 8]} />
-            <meshStandardMaterial {...MAT.trunk} />
-          </mesh>
-          <mesh position={[0, 3.9, 0]} castShadow={high}>
-            <icosahedronGeometry args={[1.55, 1]} />
-            <meshStandardMaterial {...MAT.shrub} />
-          </mesh>
-          <mesh position={[0.85, 3.15, 0.4]} castShadow={high}>
-            <icosahedronGeometry args={[1.0, 1]} />
-            <meshStandardMaterial color="#37573F" roughness={0.95} flatShading />
-          </mesh>
-          {/* planter ring */}
-          <mesh position={[0, 0.14, 0]} receiveShadow>
-            <cylinderGeometry args={[1.25, 1.35, 0.28, 20]} />
-            <meshStandardMaterial {...MAT.limestoneTrim} />
-          </mesh>
-        </group>
-      ))}
+      {/* Trees: instanced trunks + canopies */}
+      <Instanced items={TREES.map(([x, z]) => ({ position: [x, 1.6, z] }))} castShadow={high}>
+        <cylinderGeometry args={[0.15, 0.22, 3.2, 8]} />
+        <meshStandardMaterial {...MAT.trunk} />
+      </Instanced>
+      <Instanced items={TREES.map(([x, z], i) => ({
+        position: [x, 4.1, z], scale: [1 + (i % 3) * 0.18, 1.15, 1 + (i % 2) * 0.2],
+      }))} castShadow={high}>
+        <icosahedronGeometry args={[1.7, 1]} />
+        <meshStandardMaterial color="#2A4A34" roughness={0.95} flatShading />
+      </Instanced>
+      <Instanced items={TREES.map(([x, z]) => ({ position: [x + 0.9, 3.3, z + 0.4] }))} castShadow={high}>
+        <icosahedronGeometry args={[1.05, 1]} />
+        <meshStandardMaterial color="#37573F" roughness={0.95} flatShading />
+      </Instanced>
     </group>
   )
 }

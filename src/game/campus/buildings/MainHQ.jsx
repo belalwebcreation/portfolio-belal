@@ -4,7 +4,7 @@ import { MAIN_HQ } from '../config/campusLayout.js'
 import { MAT, PALETTE, interiorTexture } from '../config/campusMaterials.js'
 
 /*
- * Main HQ (Phase 1) — 4-storey dark smoked-glass + concrete hero
+ * Main HQ — 5-storey curved dark smoked-glass + concrete hero
  * building for the home + contact zones. Recessed entrance with
  * canopy, BelalWebCreation fascia sign (architectural signage, no
  * floating billboard), instanced mullions, warm lit interior room
@@ -119,6 +119,18 @@ export default function MainHQ({ lang, dark, quality }) {
         <mesh key={`glass-${z}`} position={[0, H / 2, z]}>
           <boxGeometry args={[W - 0.6, H - 0.4, 0.06]} />
           <meshPhysicalMaterial {...MAT.smokedGlass(dark)} />
+        </mesh>
+      ))}
+      {/* Curved glass centre bay (reference HQ silhouette) */}
+      <mesh position={[0, H / 2, D / 2 - 7.6]}>
+        <cylinderGeometry args={[8.6, 8.6, H - 0.4, 36, 1, true, Math.PI * 0.32, Math.PI * 0.36]} />
+        <meshPhysicalMaterial {...MAT.smokedGlass(dark)} side={THREE.DoubleSide} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={`wing${side}`} position={[side * (W / 2 - 1.6), H / 2 - 1.2, -0.6]}
+          castShadow={high} receiveShadow>
+          <boxGeometry args={[3.4, H - 2.4, D - 1.4]} />
+          <meshStandardMaterial {...MAT.concrete([2, 3])} />
         </mesh>
       ))}
       {/* Warm lit interior room cards behind the front glass */}

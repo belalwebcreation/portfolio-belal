@@ -8,7 +8,8 @@ import {
 import { useGameStore } from './store.js'
 import CampusFoundation from './campus/CampusFoundation.jsx'
 import MainHQ from './campus/buildings/MainHQ.jsx'
-import { CAMPUS_ZONE_HIT, CAMPUS_ZONE_VIEWS } from './campus/config/campusLayout.js'
+import CampusBuildings from './campus/buildings/CampusBuildings.jsx'
+import { CAMPUS_ZONE_CENTERS, CAMPUS_ZONE_HIT, CAMPUS_ZONE_VIEWS } from './campus/config/campusLayout.js'
 
 /*
  * Emerald island campus — earth mode is THE mode (no dual mode, no Play
@@ -60,31 +61,19 @@ const ISLAND_R = 36
 
 export const GAME_ZONES = ['home', 'projects', 'services', 'skills', 'journey', 'team', 'blog', 'contact']
 
-const ZONE_VIEWS = {
-  ...CAMPUS_ZONE_VIEWS,
-  projects: { pos: [-15, 11.8, 30.5], target: [-15, 3.0, 9.0] },
-  services: { pos: [15, 9.5, 26], target: [15, 2.6, 7] },
-  skills: { pos: [0, 10, 17], target: [0, 3, -2] },
-  journey: { pos: [-15, 9.5, 3], target: [-15, 2.4, -15] },
-  team: { pos: [15, 9.5, 3], target: [15, 2, -14] },
-  blog: { pos: [-10, 7.5, -11], target: [-10, 2, -25] },
-  contact: { pos: [10, 9.5, -9], target: [10, 5, -25] },
-}
+const ZONE_VIEWS = CAMPUS_ZONE_VIEWS
 
-const ZONE_CENTERS = {
-  home: [0, 20], projects: [-15, 8], services: [15, 8], skills: [0, -2],
-  journey: [-15, -15], team: [15, -14], blog: [-10, -25], contact: [10, -25],
-}
+const ZONE_CENTERS = CAMPUS_ZONE_CENTERS
 
 const ZONE_LABELS = {
-  home: { en: 'Home Gate', bn: 'হোম গেট' },
-  projects: { en: 'Projects Plaza', bn: 'প্রজেক্ট প্লাজা' },
-  services: { en: 'Services', bn: 'সেবাসমূহ' },
-  skills: { en: 'Skills Reactor', bn: 'দক্ষতা রিঅ্যাক্টর' },
-  journey: { en: 'Journey Bridge', bn: 'যাত্রার সেতু' },
-  team: { en: 'Team Lounge', bn: 'টিম লাউঞ্জ' },
+  home: { en: 'Main HQ', bn: 'মেইন HQ' },
+  projects: { en: 'Projects Pavilion', bn: 'প্রজেক্ট প্যাভিলিয়ন' },
+  services: { en: 'Development Center', bn: 'ডেভেলপমেন্ট সেন্টার' },
+  skills: { en: 'Innovation Lab', bn: 'ইনোভেশন ল্যাব' },
+  journey: { en: 'Journey Monoliths', bn: 'যাত্রার মনোলিথ' },
+  team: { en: 'Team Collaboration', bn: 'টিম কোলাবোরেশন' },
   blog: { en: 'Blog & Reviews', bn: 'ব্লগ ও রিভিউ' },
-  contact: { en: 'Contact Tower', bn: 'যোগাযোগ টাওয়ার' },
+  contact: { en: 'Client Reception', bn: 'ক্লায়েন্ট রিসেপশন' },
 }
 
 // camera-controls ACTION bit flags (values from the library; spelled out
@@ -98,16 +87,7 @@ const ACTION = {
 // zone pad plus a vertical back plane behind the landmark, so clicking
 // the landmark (or its pad) flies there from any orbit angle. Sizes are
 // [width, depth, backPlaneHeight] in world units around ZONE_CENTERS.
-const ZONE_HIT = {
-  ...CAMPUS_ZONE_HIT,
-  projects: [19, 17, 6],
-  services: [19, 14, 7.5],
-  skills: [14, 14, 8.5],
-  journey: [23, 9, 6.5],
-  team: [19, 13, 6],
-  blog: [13, 11, 7],
-  contact: [11, 11, 14.5],
-}
+const ZONE_HIT = CAMPUS_ZONE_HIT
 
 const smoothstep = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 
@@ -3644,7 +3624,7 @@ function FpsGovernor({ onFps }) {
 /* (controlstart / pointer / wheel) cancels instantly.                 */
 /* ------------------------------------------------------------------ */
 
-const TARGET_BOX = { x: 34, yMin: 0, yMax: 16, z: 34 }
+const TARGET_BOX = { x: 46, yMin: 0, yMax: 20, z: 48 }
 
 function EarthCamera({ onUserInteract }) {
   const controlsRef = useRef(null)
@@ -3688,7 +3668,7 @@ function EarthCamera({ onUserInteract }) {
     controls.touches.two = ACTION.TOUCH_DOLLY_ROTATE
     controls.touches.three = ACTION.TOUCH_TRUCK
     controls.minDistance = 7
-    controls.maxDistance = 90
+    controls.maxDistance = 118
     controls.minPolarAngle = 0.15
     controls.maxPolarAngle = 1.42 // ~81deg: never under the island
     // Library boundary clamp (no per-frame setLookAt fighting damping).
@@ -3895,6 +3875,11 @@ function ZoneHitPlanes({ onZoneClick }) {
 /* Local image-based lighting: Lightformers baked into a tiny cubemap,
  * no external HDR fetch. Keyed by dark so the bake refreshes on toggle. */
 function StudioEnvironment({ dark }) {
+  if (dark) {
+    // Real dusk HDRI (CC0, docs/CAMPUS-ASSETS.md) — glass reflections
+    // pick up the blue-hour sky; background stays the scene colour.
+    return <Environment files="/env/dusk.hdr" environmentIntensity={0.55} />
+  }
   return (
     <Environment key={dark ? 'dark' : 'light'} resolution={128} frames={1}
       environmentIntensity={dark ? 0.58 : 0.4}>
@@ -3927,7 +3912,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
     <>
       <color attach="background" args={[dark ? '#0E1A24' : '#D8E4DC']} />
       {/* Blue-hour fog: campus stays crisp, skyline melts to horizon. */}
-      <fog attach="fog" args={[dark ? '#0E1A24' : '#D8E4DC', 58, 165]} />
+      <fog attach="fog" args={[dark ? '#0E1A24' : '#D8E4DC', 78, 210]} />
       <SkyDome dark={dark} quality={quality} />
       <RendererTuning dark={dark} quality={quality} />
       <StudioEnvironment dark={dark} />
@@ -3943,10 +3928,10 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         color={dark ? '#FFE9BE' : '#FFF6E0'}
         castShadow={quality === 'high'}
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-36}
-        shadow-camera-right={36}
-        shadow-camera-top={36}
-        shadow-camera-bottom={-36}
+        shadow-camera-left={-56}
+        shadow-camera-right={56}
+        shadow-camera-top={56}
+        shadow-camera-bottom={-56}
         shadow-camera-near={6}
         shadow-camera-far={95}
         shadow-bias={-0.0002}
@@ -3992,13 +3977,33 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       <GlbSlot name="main-hq">
         <MainHQ lang={lang} dark={dark} quality={quality} />
       </GlbSlot>
-      <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
-      <ServicesBays services={services} lang={lang} dark={dark} quality={quality} />
-      <SkillsReactor skills={skills} lang={lang} dark={dark} quality={quality} />
-      <JourneyBridge timeline={timeline} lang={lang} dark={dark} quality={quality} />
-      <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
-      <BlogKiosk lang={lang} dark={dark} quality={quality} />
-      <ContactTower lang={lang} dark={dark} quality={quality} />
+      <CampusBuildings lang={lang} dark={dark} quality={quality} />
+      {/* Interactive zone objects relocated onto the campus plan
+          (wrapper transform maps each legacy centre to its building;
+          live bezel iframe corners ride group.matrixWorld). */}
+      <group position={[-17.25, 0, -8.8]} scale={0.85}>
+        <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
+      </group>
+      <group position={[16.5, 0, -9.2]} scale={0.9}>
+        <ServicesBays services={services} lang={lang} dark={dark} quality={quality} />
+      </group>
+      <group position={[30, 0, 19.5]} scale={0.75}>
+        <SkillsReactor skills={skills} lang={lang} dark={dark} quality={quality} />
+      </group>
+      <group position={[38, 0, 6]} rotation={[0, -Math.PI / 2, 0]} scale={0.6}>
+        <group position={[15, 0, 15]}>
+          <JourneyBridge timeline={timeline} lang={lang} dark={dark} quality={quality} />
+        </group>
+      </group>
+      <group position={[-42, 0, 29.2]} scale={0.8}>
+        <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
+      </group>
+      <group position={[-5, 0, 54]}>
+        <BlogKiosk lang={lang} dark={dark} quality={quality} />
+      </group>
+      <group position={[10, 0, 3]} scale={0.6}>
+        <ContactTower lang={lang} dark={dark} quality={quality} />
+      </group>
       <Rover items={items} shared={shared} dark={dark} quality={quality} />
       {earthMode ? (
         <>
@@ -4011,7 +4016,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       {/* Medium has no shadow map, so a cheap 256px contact-shadow pass
        * grounds the rover/buildings; high uses real shadows, low neither. */}
       {quality === 'medium' && (
-        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.025, 0]} scale={78} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
+        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.025, 0]} scale={104} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
       )}
     </>
   )
@@ -4123,7 +4128,7 @@ export default function World3D({
         toneMapping: THREE.ACESFilmicToneMapping,
         outputColorSpace: THREE.SRGBColorSpace,
       }}
-      camera={{ position: ZONE_VIEWS.home.pos, fov: 45, near: 0.7, far: 240 }}
+      camera={{ position: ZONE_VIEWS.home.pos, fov: 45, near: 0.7, far: 340 }}
       shadows={quality === 'high' ? 'soft' : false}
       onCreated={({ gl }) => {
         maxAnisotropy = gl.capabilities.getMaxAnisotropy()
