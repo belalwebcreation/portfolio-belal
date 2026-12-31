@@ -1,4 +1,5 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useGameStore } from '../store.js'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Float, RoundedBox } from '@react-three/drei'
@@ -34,13 +35,18 @@ function panelTexture(title, lines, accent) {
   })
 }
 const brandTexture = () => textTexture((x, w, h) => {
-  x.clearRect(0, 0, w, h); x.textAlign = 'center'
-  x.font = '800 92px system-ui,sans-serif'
-  x.fillStyle = WHITE; x.fillText('BelalWeb', w / 2 - 118, 150)
-  x.fillStyle = LIME; x.fillText('Creation', w / 2 + 252, 150)
-  x.font = '500 46px system-ui,sans-serif'; x.fillStyle = WHITE
-  x.fillText('Your Vision, Our Expertise.', w / 2, 228)
-}, 1024, 288)
+  x.clearRect(0, 0, w, h); x.textBaseline = 'middle'
+  x.font = '800 185px system-ui,sans-serif'
+  const a = x.measureText('BelalWeb').width; const b = x.measureText('Creation').width
+  const start = (w - a - b) / 2; x.textAlign = 'left'
+  x.shadowColor = 'rgba(0,207,255,0.55)'; x.shadowBlur = 26
+  x.fillStyle = WHITE; x.fillText('BelalWeb', start, 150)
+  x.shadowColor = 'rgba(214,243,91,0.6)'
+  x.fillStyle = LIME; x.fillText('Creation', start + a, 150)
+  x.shadowBlur = 0; x.textAlign = 'center'
+  x.font = '500 88px system-ui,sans-serif'; x.fillStyle = WHITE
+  x.fillText('Your Vision, Our Expertise.', w / 2, 370)
+}, 2048, 560)
 
 function BEmblem() {
   const geo = useMemo(() => {
@@ -70,7 +76,7 @@ function BEmblem() {
   return (
     <Float speed={1.4} floatIntensity={0.55} rotationIntensity={0.12}>
       <mesh ref={ref} geometry={geo} position={[0, 4.6, 0]} rotation={[0, 0, -0.06]} castShadow>
-        <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={0.55} metalness={0.35} roughness={0.28} />
+        <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={0.85} metalness={0.45} roughness={0.2} envMapIntensity={1.8} />
       </mesh>
     </Float>
   )
@@ -119,10 +125,11 @@ function CurvedFrame({ position, rotationY, accent, title, children }) {
   )
 }
 
-function FrontPanel({ position, rotationY, title, lines, accent }) {
+function FrontPanel({ position, rotationY, title, lines, accent, onClick }) {
+  const [hov, setHov] = useState(false)
   const tex = useMemo(() => panelTexture(title, lines, accent), [title, lines, accent])
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group position={position} rotation={[0, rotationY, 0]} scale={hov ? 1.04 : 1} onClick={(e) => { e.stopPropagation(); onClick?.() }} onPointerOver={(e) => { e.stopPropagation(); setHov(true); document.body.style.cursor = 'pointer' }} onPointerOut={() => { setHov(false); document.body.style.cursor = '' }}>
       <RoundedBox args={[10.5, 3.6, 0.55]} radius={0.28} position={[0, 1.9, 0]} rotation={[-0.1, 0, 0]} castShadow>
         <meshStandardMaterial color="#0A1A28" metalness={0.65} roughness={0.3} envMapIntensity={1.4} />
       </RoundedBox>
@@ -138,7 +145,54 @@ function FrontPanel({ position, rotationY, title, lines, accent }) {
   )
 }
 
-export default function Showroom({ lang, dark, quality, services = [], skills = [], timeline = [] }) {
+
+function ServiceCard({ service, lang, position, onClick }) {
+  const [hov, setHov] = useState(false)
+  const tex = useMemo(() => textTexture((x, w, h) => {
+    x.fillStyle = hov ? 'rgba(10,38,52,0.97)' : 'rgba(5,16,28,0.94)'; x.fillRect(0, 0, w, h)
+    x.strokeStyle = hov ? LIME : CYAN; x.lineWidth = hov ? 10 : 5; x.strokeRect(10, 10, w - 20, h - 20)
+    x.fillStyle = LIME; x.font = '800 54px system-ui,sans-serif'; x.fillText('◆', 42, 92)
+    x.fillStyle = WHITE; x.font = '700 52px system-ui,sans-serif'
+    const title = t(service.title, lang); x.fillText(title.slice(0, 30), 118, 92)
+    x.font = '400 38px system-ui,sans-serif'; x.fillStyle = '#B9D2DE'
+    x.fillText(t(service.description || service.summary, lang).slice(0, 52), 48, 168)
+  }, 1024, 224), [service, lang, hov])
+  return (
+    <mesh position={position} scale={hov ? 1.05 : 1} renderOrder={7}
+      onClick={(e) => { e.stopPropagation(); onClick?.() }}
+      onPointerOver={(e) => { e.stopPropagation(); setHov(true); document.body.style.cursor = 'pointer' }}
+      onPointerOut={() => { setHov(false); document.body.style.cursor = '' }}>
+      <planeGeometry args={[11.8, 2.58]} />
+      <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
+    </mesh>
+  )
+}
+function SkillNodes({ skills, lang, onZoneClick }) {
+  const setSelectedSkill = useGameStore((s) => s.setSelectedSkill)
+  const selected = useGameStore((s) => s.selectedSkill)
+  const list = (skills || []).slice(0, 10)
+  return (
+    <group position={[29, 4.6, -13.4]} rotation={[0, -0.55, 0]}>
+      {list.map((sk, i) => {
+        const name = t(sk.name || sk.title, lang); const on = selected === name
+        const x = (i % 5 - 2) * 2.1; const y = i < 5 ? 1.2 : -1.2
+        return (
+          <group key={name + i} position={[x, y, 0]}>
+            <mesh scale={on ? 1.35 : 1}
+              onClick={(e) => { e.stopPropagation(); setSelectedSkill(on ? null : name); onZoneClick?.('skills') }}
+              onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+              onPointerOut={() => { document.body.style.cursor = '' }}>
+              <icosahedronGeometry args={[0.55, 1]} />
+              <meshStandardMaterial color={on ? LIME : CYAN} emissive={on ? LIME : CYAN} emissiveIntensity={on ? 1.6 : 0.8} metalness={0.4} roughness={0.25} />
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
+}
+
+export default function Showroom({ lang, dark, quality, services = [], skills = [], timeline = [], onZoneClick }) {
   const brand = useMemo(brandTexture, [])
   const serviceTex = useMemo(() => panelTexture(
     lang === 'bn' ? 'আমাদের সার্ভিস' : 'Our Services',
@@ -155,7 +209,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       {/* seamless dark reflective floor + fake reflection streaks */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 2]} receiveShadow>
         <circleGeometry args={[78, 64]} />
-        <meshStandardMaterial color={dark ? '#071120' : '#B9CBD8'} metalness={0.85} roughness={0.18} envMapIntensity={1.7} />
+        <meshStandardMaterial color={dark ? '#071120' : '#B9CBD8'} metalness={0.92} roughness={0.1} envMapIntensity={2.3} />
       </mesh>
       {[13, 24, 38, 54].map((r, i) => (
         <mesh key={r} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015 + i * 0.004, 0]}>
@@ -163,7 +217,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
           <meshStandardMaterial color={i % 2 ? GOLD : CYAN} emissive={i % 2 ? GOLD : CYAN} emissiveIntensity={dark ? 0.85 : 0.3} transparent opacity={0.75} />
         </mesh>
       ))}
-      <Streak position={[0, 0.03, 9]} color={LIME} scale={[3.2, 17]} opacity={0.34} />
+      <Streak position={[0, 0.03, 9]} color={LIME} scale={[3.2, 17]} opacity={0.5} />
       <Streak position={[-20, 0.03, 7]} rotationY={0.38} color={CYAN} scale={[13, 15]} opacity={0.15} />
       <Streak position={[20, 0.03, 7]} rotationY={-0.38} color={LIME} scale={[13, 15]} opacity={0.13} />
       {/* central circular platform */}
@@ -184,7 +238,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       <group ref={holo} position={[0, 8.6, 0]}>
         <mesh renderOrder={4}>
           <cylinderGeometry args={[5.4, 5.4, 10.5, 48, 1, true]} />
-          <meshBasicMaterial color={CYAN} transparent opacity={dark ? 0.1 : 0.06} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
+          <meshBasicMaterial color={CYAN} transparent opacity={dark ? 0.16 : 0.08} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
         </mesh>
         {Array.from({ length: 24 }, (_, i) => {
           const a = (i / 24) * Math.PI * 2
@@ -196,8 +250,8 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
           )
         })}
       </group>
-      <mesh position={[0, 10.6, 5.55]} renderOrder={7}>
-        <planeGeometry args={[10.5, 2.95]} />
+      <mesh position={[0, 10.4, 5.55]} renderOrder={7} onClick={(e) => { e.stopPropagation(); onZoneClick?.('home') }}>
+        <planeGeometry args={[12.4, 3.39]} />
         <meshBasicMaterial map={brand} transparent toneMapped={false} depthWrite={false} />
       </mesh>
       {/* ceiling light rings */}
@@ -213,10 +267,10 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
         title={lang === 'bn' ? 'আমাদের প্রজেক্ট' : 'Our Projects'} />
       <CurvedFrame position={[23, 0, -4]} rotationY={-0.38} accent={CYAN}
         title={lang === 'bn' ? 'আমাদের সার্ভিস' : 'Our Services'}>
-        <mesh position={[-2.2, 5.1, 0.02]} renderOrder={7}>
-          <planeGeometry args={[12.6, 8.6]} />
-          <meshBasicMaterial map={serviceTex} transparent toneMapped={false} depthWrite={false} />
-        </mesh>
+        {(services || []).slice(0, 3).map((sv, i) => (
+          <ServiceCard key={sv._id || sv.id || i} service={sv} lang={lang}
+            position={[-2.2, 8.1 - i * 2.95, 0.06]} onClick={() => onZoneClick?.('services')} />
+        ))}
         <mesh position={[6.4, 5.1, 0.02]} renderOrder={7}>
           <planeGeometry args={[3.6, 8.6]} />
           <meshBasicMaterial color="#04101E" transparent opacity={0.88} depthWrite={false} />
@@ -225,14 +279,15 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       {/* skills rear-right floating nodes panel */}
       <FrontPanel position={[29, 0, -16]} rotationY={-0.55} accent={CYAN}
         title={lang === 'bn' ? 'স্কিলস' : 'Skills'}
-        lines={skillLines.length ? skillLines : ['React', 'Node.js', 'MongoDB', 'Express']} />
+        lines={skillLines.length ? skillLines : ['React', 'Node.js', 'MongoDB', 'Express']} onClick={() => onZoneClick?.('skills')} />
+      <SkillNodes skills={skills} lang={lang} onZoneClick={onZoneClick} />
       {/* innovation + journey front installations */}
       <FrontPanel position={[-16, 0, 18]} rotationY={0.42} accent={LIME}
         title={lang === 'bn' ? 'ইনোভেশন প্রদর্শনী' : 'Innovation Exhibition'}
-        lines={[lang === 'bn' ? 'Explore • Learn • Innovate' : 'Explore • Learn • Innovate']} />
+        lines={[lang === 'bn' ? 'Explore • Learn • Innovate' : 'Explore • Learn • Innovate']} onClick={() => onZoneClick?.('services')} />
       <FrontPanel position={[16, 0, 18]} rotationY={-0.42} accent={CYAN}
         title={lang === 'bn' ? 'আমাদের যাত্রা' : 'Our Journey'}
-        lines={journeyLines.length ? journeyLines : ['2016 Start', '2019 Growth', '2022 Expansion', '2025 Beyond']} />
+        lines={journeyLines.length ? journeyLines : ['2016 Start', '2019 Growth', '2022 Expansion', '2025 Beyond']} onClick={() => onZoneClick?.('journey')} />
       {quality !== 'low' && <pointLight position={[0, 9, 7]} intensity={dark ? 55 : 18} color={CYAN} distance={42} decay={1.8} />}
       <pointLight position={[0, 5, 3]} intensity={dark ? 30 : 10} color={LIME} distance={26} decay={1.8} />
       <color attach="background" args={[dark ? NAVY : '#DCE8F2']} />

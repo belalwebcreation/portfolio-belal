@@ -3811,7 +3811,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         />
       )}
       {/* Phase 1 sci-fi showroom: no buildings/trees/roads/campus. */}
-      <Showroom lang={lang} dark={dark} quality={quality} services={services} skills={skills} timeline={timeline} />
+      <Showroom lang={lang} dark={dark} quality={quality} services={services} skills={skills} timeline={timeline} onZoneClick={onZoneClick} />
       <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
       <group position={[30, 0, 14]} scale={0.72}>
         <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
