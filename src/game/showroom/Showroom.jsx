@@ -255,27 +255,106 @@ function ServiceCard({ service, lang, position, onClick }) {
     </mesh>
   )
 }
-function SkillNodes({ skills, lang, onZoneClick }) {
+function SkillLabel({ name, on }) {
+  const tex = useMemo(() => textTexture((x, w, h) => {
+    x.fillStyle = on ? 'rgba(214,243,91,0.95)' : 'rgba(4,16,30,0.88)'
+    x.beginPath(); x.roundRect(6, 22, w - 12, h - 44, 42); x.fill()
+    x.strokeStyle = on ? LIME : CYAN; x.lineWidth = 5; x.stroke()
+    x.fillStyle = on ? '#0A1A08' : WHITE; x.textAlign = 'center'; x.textBaseline = 'middle'
+    x.font = '700 58px system-ui,sans-serif'; x.fillText(String(name).slice(0, 18), w / 2, h / 2 + 2)
+  }, 512, 128), [name, on])
+  useDispose(tex)
+  return (
+    <mesh position={[0, 0.95, 0]} renderOrder={8}>
+      <planeGeometry args={[2.9, 0.72]} />
+      <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
+    </mesh>
+  )
+}
+/* Skills galaxy: spiral orbit rings + glowing labeled nodes around a
+ * bright core, tilted toward the overview camera so it reads from
+ * home (the old small panel hid behind the services frame). */
+function SkillsGalaxy({ skills, lang, quality, onZoneClick }) {
   const setSelectedSkill = useGameStore((s) => s.setSelectedSkill)
   const selected = useGameStore((s) => s.selectedSkill)
-  const list = (skills || []).slice(0, 10)
+  const spin = useRef(); const core = useRef()
+  useFrame(({ clock }, dt) => {
+    if (spin.current) spin.current.rotation.z += dt * 0.06
+    if (core.current) { const s = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.08; core.current.scale.setScalar(s) }
+  })
+  const list = (skills || []).slice(0, 14)
+  const rings = [3.1, 5.0, 6.9]
+  const nodes = list.map((sk, i) => {
+    const ring = i % 3; const r = rings[ring]
+    const a = (i / Math.max(list.length, 1)) * Math.PI * 2 * 1.7 + ring * 0.9
+    return { sk, name: t(sk.name || sk.title, lang), x: Math.cos(a) * r, y: Math.sin(a) * r * 0.62, r, a }
+  })
+  const titleTex = useMemo(() => textTexture((x, w, h) => {
+    x.clearRect(0, 0, w, h); x.font = '800 92px system-ui,sans-serif'; x.textAlign = 'center'
+    x.fillStyle = CYAN; x.fillText('✦', w / 2 - 190, 104)
+    x.fillStyle = WHITE; x.fillText(lang === 'bn' ? 'স্কিলস গ্যালাক্সি' : 'Skills Galaxy', w / 2 + 40, 104)
+  }, 1024, 140), [lang])
+  useDispose(titleTex)
   return (
-    <group position={[29, 4.6, -13.4]} rotation={[0, -0.55, 0]}>
-      {list.map((sk, i) => {
-        const name = t(sk.name || sk.title, lang); const on = selected === name
-        const x = (i % 5 - 2) * 2.1; const y = i < 5 ? 1.2 : -1.2
-        return (
-          <group key={name + i} position={[x, y, 0]}>
-            <mesh scale={on ? 1.35 : 1}
-              onClick={(e) => { e.stopPropagation(); setSelectedSkill(on ? null : name); onZoneClick?.('skills') }}
-              onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
-              onPointerOut={() => { document.body.style.cursor = '' }}>
-              <icosahedronGeometry args={[0.55, 1]} />
-              <meshStandardMaterial color={on ? LIME : CYAN} emissive={on ? LIME : CYAN} emissiveIntensity={on ? 1.6 : 0.8} metalness={0.4} roughness={0.25} />
+    <group position={[27.5, 7.6, -13]} rotation={[-0.18, -0.5, 0]}>
+      <mesh position={[0, 6.1, 0]} renderOrder={8}>
+        <planeGeometry args={[9.5, 1.3]} />
+        <meshBasicMaterial map={titleTex} transparent toneMapped={false} depthWrite={false} />
+      </mesh>
+      <group ref={spin}>
+        {rings.map((r, i) => (
+          <mesh key={r} scale={[1, 0.62, 1]} renderOrder={3}>
+            <ringGeometry args={[r - 0.045, r + 0.045, 96]} />
+            <meshBasicMaterial color={i === 1 ? LIME : CYAN} transparent opacity={0.55} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
+          </mesh>
+        ))}
+        {/* spiral arm */}
+        {quality !== 'low' && Array.from({ length: 90 }).map((_, i) => {
+          const a = i * 0.24; const r = 0.7 + i * 0.075
+          return (
+            <mesh key={i} position={[Math.cos(a) * r, Math.sin(a) * r * 0.62, -0.15]} renderOrder={3}>
+              <circleGeometry args={[0.055 + (i % 5) * 0.016, 8]} />
+              <meshBasicMaterial color={i % 4 ? CYAN : LIME} transparent opacity={0.8} depthWrite={false} blending={THREE.AdditiveBlending} />
             </mesh>
-          </group>
-        )
-      })}
+          )
+        })}
+        {nodes.map(({ name, x, y }, i) => {
+          const on = selected === name
+          return (
+            <group key={name + i} position={[x, y, 0.25]}>
+              {/* connecting line to core */}
+              <mesh position={[-x / 2, -y / 2, -0.2]} rotation={[0, 0, Math.atan2(y, x)]} renderOrder={2}>
+                <planeGeometry args={[Math.hypot(x, y), 0.035]} />
+                <meshBasicMaterial color={CYAN} transparent opacity={0.28} depthWrite={false} blending={THREE.AdditiveBlending} />
+              </mesh>
+              <mesh scale={on ? 1.45 : 1}
+                onClick={(e) => { e.stopPropagation(); setSelectedSkill(on ? null : name); onZoneClick?.('skills') }}
+                onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+                onPointerOut={() => { document.body.style.cursor = '' }}>
+                <icosahedronGeometry args={[0.52, 1]} />
+                <meshStandardMaterial color={on ? LIME : CYAN} emissive={on ? LIME : CYAN} emissiveIntensity={on ? 1.9 : 1.15} metalness={0.35} roughness={0.2} />
+              </mesh>
+              <mesh renderOrder={3}>
+                <circleGeometry args={[0.95, 24]} />
+                <meshBasicMaterial color={on ? LIME : CYAN} transparent opacity={0.16} depthWrite={false} blending={THREE.AdditiveBlending} />
+              </mesh>
+              <SkillLabel name={name} on={on} />
+            </group>
+          )
+        })}
+      </group>
+      {/* bright core (outside spin so label stays readable) */}
+      <mesh ref={core} onClick={(e) => { e.stopPropagation(); onZoneClick?.('skills') }}
+        onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+        onPointerOut={() => { document.body.style.cursor = '' }}>
+        <icosahedronGeometry args={[1.05, 2]} />
+        <meshStandardMaterial color={WHITE} emissive={CYAN} emissiveIntensity={1.7} metalness={0.3} roughness={0.15} />
+      </mesh>
+      <mesh renderOrder={3}>
+        <circleGeometry args={[2.1, 32]} />
+        <meshBasicMaterial color={CYAN} transparent opacity={0.14} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
+      <pointLight intensity={26} color={CYAN} distance={30} decay={1.8} />
     </group>
   )
 }
@@ -283,7 +362,6 @@ function SkillNodes({ skills, lang, onZoneClick }) {
 export default function Showroom({ lang, dark, quality, services = [], skills = [], timeline = [], onZoneClick }) {
   const brand = useMemo(brandTexture, [])
   useDispose(brand)
-  const skillLines = useMemo(() => (skills || []).slice(0, 6).map((s) => t(s.name || s.title, lang)), [skills])
   const journeyLines = useMemo(() => (timeline || []).slice(0, 5)
     .map((e) => `${e.year || e.period || ''} ${t(e.title, lang)}`.trim()), [timeline, lang])
   const holo = useRef()
@@ -366,11 +444,9 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
           <meshBasicMaterial color="#04101E" transparent opacity={0.88} depthWrite={false} />
         </mesh>
       </CurvedFrame>
-      {/* skills rear-right floating nodes panel */}
-      <FrontPanel position={[29, 0, -16]} rotationY={-0.55} accent={CYAN}
-        zone="skills" title={lang === 'bn' ? 'স্কিলস' : 'Skills'}
-        lines={skillLines.length ? skillLines : ['React', 'Node.js', 'MongoDB', 'Express']} onClick={() => onZoneClick?.('skills')} />
-      {quality !== 'low' && <SkillNodes skills={skills} lang={lang} onZoneClick={onZoneClick} />}
+      {/* skills galaxy rear-right, raised + tilted so it is visible
+          in the home overview (old panel hid behind services frame) */}
+      <SkillsGalaxy skills={skills} lang={lang} quality={quality} onZoneClick={onZoneClick} />
       {/* innovation + journey front installations */}
       <FrontPanel position={[-16, 0, 18]} rotationY={0.42} accent={LIME}
         zone="services" title={lang === 'bn' ? 'ইনোভেশন প্রদর্শনী' : 'Innovation Exhibition'}
