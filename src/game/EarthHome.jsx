@@ -33,7 +33,7 @@ const ZONES = [
   { id: 'contact', en: 'Contact', bn: 'যোগাযোগ', icon: Mail },
 ]
 // Top pills per spec (blog is reached from the zone dots / drawer).
-const PILL_ZONES = ZONES.filter((zone) => zone.id !== 'blog')
+const PILL_ZONES = ZONES
 
 const STR = {
   headline: {
@@ -43,8 +43,8 @@ const STR = {
   role: { en: 'MERN Stack Full-Stack Developer', bn: 'MERN Stack Full-Stack Developer' },
   founder: { en: 'Founder of BelalWebCreation · Rajshahi', bn: 'BelalWebCreation-এর প্রতিষ্ঠাতা · রাজশাহী' },
   intro: {
-    en: 'Drag to explore the studio island — every landmark opens real work, services and ways to reach me.',
-    bn: 'ড্র্যাগ করে স্টুডিও আইল্যান্ড ঘুরে দেখুন — প্রতিটি ল্যান্ডমার্কে আসল কাজ, সেবা ও যোগাযোগের উপায় খুলবে।',
+    en: 'Drag to explore the digital showroom — every landmark opens real work, services and ways to reach me.',
+    bn: 'ড্র্যাগ করে ডিজিটাল শোরুমটি আইল্যান্ড ঘুরে দেখুন — প্রতিটি ল্যান্ডমার্কে আসল কাজ, সেবা ও যোগাযোগের উপায় খুলবে।',
   },
   viewWork: { en: 'View work', bn: 'কাজ দেখুন' },
   whatsapp: { en: 'WhatsApp', bn: 'WhatsApp' },
@@ -356,6 +356,7 @@ export default function EarthHome({
   // against the previous store shape.
   const requestFly = useGameStore((state) => state.requestFly)
   const requestLiveMonitor = useGameStore((state) => state.requestLiveMonitor)
+  const liveMonitor = useGameStore((state) => state.liveMonitor)
   const handlePreview = useCallback((item) => {
     const live = item?.liveUrl || item?.live
     const protectedItem = item?.slug === 'sojib-auto-gps'
@@ -517,6 +518,16 @@ export default function EarthHome({
       setDrawerZone(target)
     }
   }, [requestFly, setZone, sound, markExploring])
+
+  // Escape flies back home; the live monitor handles its own Escape.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || liveMonitor) return
+      if (zone !== 'home' || drawerZone) flyTo('home')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [liveMonitor, zone, drawerZone, flyTo])
 
   const handleZoneClick = useCallback((target) => {
     // Landmark clicked inside the 3D world: World3D already flew there, so

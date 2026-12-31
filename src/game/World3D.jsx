@@ -3590,6 +3590,10 @@ function EarthCamera({ onUserInteract }) {
         toPos.copy(toTarget).addScaledVector(dir, dist)
         toPos.y = Math.min(toTarget.y + dist * 0.55, 30)
       }
+      // Portrait screens pull back so the island fits the narrow frame.
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight)
+      const pullback = clamp(1.15 / Math.max(0.45, aspect), 1, 1.55)
+      if (pullback > 1) toPos.sub(toTarget).multiplyScalar(pullback).add(toTarget)
       const fromPos = camera.position.clone()
       const fromTarget = controls.getTarget(new THREE.Vector3())
       const travel = fromPos.distanceTo(toPos)

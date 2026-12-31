@@ -890,6 +890,8 @@
   .earth-hint { display: none; }
   .earth-controls__row .earth-ghost-button { padding: 8px 12px; font-size: 13px; }
   .earth-dots { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .earth-dots button { width: 40px; height: 40px; }
+  .earth-pills button { min-height: 44px; }
   .earth-whatsapp-pill { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-height: 46px; padding: 10px 15px; }
   .earth-mode .belal-ai { right: 12px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
   .earth-mode .belal-ai__panel { width: calc(100vw - 24px); max-height: calc(100dvh - 200px); }
