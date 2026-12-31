@@ -6,6 +6,9 @@ import {
   RoundedBox, Sparkles, useGLTF,
 } from '@react-three/drei'
 import { useGameStore } from './store.js'
+import CampusFoundation from './campus/CampusFoundation.jsx'
+import MainHQ from './campus/buildings/MainHQ.jsx'
+import { CAMPUS_ZONE_HIT, CAMPUS_ZONE_VIEWS } from './campus/config/campusLayout.js'
 
 /*
  * Emerald island campus — earth mode is THE mode (no dual mode, no Play
@@ -58,7 +61,7 @@ const ISLAND_R = 36
 export const GAME_ZONES = ['home', 'projects', 'services', 'skills', 'journey', 'team', 'blog', 'contact']
 
 const ZONE_VIEWS = {
-  home: { pos: [0, 7.5, 37], target: [0, 3.2, 19] },
+  ...CAMPUS_ZONE_VIEWS,
   projects: { pos: [-15, 11.8, 30.5], target: [-15, 3.0, 9.0] },
   services: { pos: [15, 9.5, 26], target: [15, 2.6, 7] },
   skills: { pos: [0, 10, 17], target: [0, 3, -2] },
@@ -96,7 +99,7 @@ const ACTION = {
 // the landmark (or its pad) flies there from any orbit angle. Sizes are
 // [width, depth, backPlaneHeight] in world units around ZONE_CENTERS.
 const ZONE_HIT = {
-  home: [17, 13, 9.5],
+  ...CAMPUS_ZONE_HIT,
   projects: [19, 17, 6],
   services: [19, 14, 7.5],
   skills: [14, 14, 8.5],
@@ -3922,10 +3925,9 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
   const goldCount = quality === 'high' ? 55 : quality === 'medium' ? 28 : 0
   return (
     <>
-      <color attach="background" args={[dark ? '#0A2A1F' : '#CDEBD2']} />
-      {/* Emerald fog: starts past the island edge so zones stay crisp,
-       * satellite islets and the sea disc melt into the horizon. */}
-      <fog attach="fog" args={[dark ? '#0A2A1F' : '#CDEBD2', 54, 128]} />
+      <color attach="background" args={[dark ? '#0E1A24' : '#D8E4DC']} />
+      {/* Blue-hour fog: campus stays crisp, skyline melts to horizon. */}
+      <fog attach="fog" args={[dark ? '#0E1A24' : '#D8E4DC', 58, 165]} />
       <SkyDome dark={dark} quality={quality} />
       <RendererTuning dark={dark} quality={quality} />
       <StudioEnvironment dark={dark} />
@@ -3982,8 +3984,14 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
           opacity={dark ? 0.5 : 0.35}
         />
       )}
-      <Island dark={dark} quality={quality} />
-      <HomeGate lang={lang} dark={dark} quality={quality} />
+      {/* Phase 1 corporate campus: foundation + Main HQ replace the
+       * island + home gate; other zones stand on the campus slab
+       * until their pavilion/wing phases land. Island/HomeGate code
+       * stays in file as the pre-campus fallback reference. */}
+      <CampusFoundation dark={dark} quality={quality} />
+      <GlbSlot name="main-hq">
+        <MainHQ lang={lang} dark={dark} quality={quality} />
+      </GlbSlot>
       <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
       <ServicesBays services={services} lang={lang} dark={dark} quality={quality} />
       <SkillsReactor skills={skills} lang={lang} dark={dark} quality={quality} />
