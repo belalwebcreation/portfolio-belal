@@ -6,10 +6,8 @@ import {
   RoundedBox, Sparkles, useGLTF,
 } from '@react-three/drei'
 import { useGameStore } from './store.js'
-import CampusFoundation from './campus/CampusFoundation.jsx'
-import MainHQ from './campus/buildings/MainHQ.jsx'
-import CampusBuildings from './campus/buildings/CampusBuildings.jsx'
-import { CAMPUS_ZONE_CENTERS, CAMPUS_ZONE_HIT, CAMPUS_ZONE_VIEWS } from './campus/config/campusLayout.js'
+import Showroom from './showroom/Showroom.jsx'
+import { SHOWROOM_ZONE_CENTERS, SHOWROOM_ZONE_HIT, SHOWROOM_ZONE_VIEWS } from './showroom/showroomLayout.js'
 
 /*
  * Emerald island campus — earth mode is THE mode (no dual mode, no Play
@@ -61,19 +59,19 @@ const ISLAND_R = 36
 
 export const GAME_ZONES = ['home', 'projects', 'services', 'skills', 'journey', 'team', 'blog', 'contact']
 
-const ZONE_VIEWS = CAMPUS_ZONE_VIEWS
+const ZONE_VIEWS = SHOWROOM_ZONE_VIEWS
 
-const ZONE_CENTERS = CAMPUS_ZONE_CENTERS
+const ZONE_CENTERS = SHOWROOM_ZONE_CENTERS
 
 const ZONE_LABELS = {
-  home: { en: 'Main HQ', bn: 'মেইন HQ' },
-  projects: { en: 'Projects Pavilion', bn: 'প্রজেক্ট প্যাভিলিয়ন' },
-  services: { en: 'Development Center', bn: 'ডেভেলপমেন্ট সেন্টার' },
-  skills: { en: 'Innovation Lab', bn: 'ইনোভেশন ল্যাব' },
-  journey: { en: 'Journey Monoliths', bn: 'যাত্রার মনোলিথ' },
-  team: { en: 'Team Collaboration', bn: 'টিম কোলাবোরেশন' },
+  home: { en: 'Brand Core', bn: 'ব্র্যান্ড কোর' },
+  projects: { en: 'Our Projects', bn: 'আমাদের প্রজেক্ট' },
+  services: { en: 'Our Services', bn: 'আমাদের সার্ভিস' },
+  skills: { en: 'Skills', bn: 'স্কিলস' },
+  journey: { en: 'Our Journey', bn: 'আমাদের যাত্রা' },
+  team: { en: 'Team', bn: 'টিম' },
   blog: { en: 'Blog & Reviews', bn: 'ব্লগ ও রিভিউ' },
-  contact: { en: 'Client Reception', bn: 'ক্লায়েন্ট রিসেপশন' },
+  contact: { en: 'Contact', bn: 'যোগাযোগ' },
 }
 
 // camera-controls ACTION bit flags (values from the library; spelled out
@@ -87,7 +85,7 @@ const ACTION = {
 // zone pad plus a vertical back plane behind the landmark, so clicking
 // the landmark (or its pad) flies there from any orbit angle. Sizes are
 // [width, depth, backPlaneHeight] in world units around ZONE_CENTERS.
-const ZONE_HIT = CAMPUS_ZONE_HIT
+const ZONE_HIT = SHOWROOM_ZONE_HIT
 
 const smoothstep = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 
@@ -2496,19 +2494,19 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
    * local banner coords are rotated into world here; absolute
    * positions keep live-bezel iframe centre/corner maths exact. */
   const layout = useMemo(() => items.map((_, i) => {
-    const col = i % 6
-    const row = Math.floor(i / 6)
-    const rot = 0.12
-    const dx = 5.9 + (col - 2.5) * 1.62
-    const dz = 6.3 - (dx - 5.9) * (dx - 5.9) * 0.045
-    const cy = [8.3, 6.95][row] ?? 8.3 - row * 1.35
+    const col = i % 4
+    const row = Math.floor(i / 4)
+    const rot = 0.38
+    const dx = (col - 1.5) * 4.15
+    const dy = [8.15, 5.35, 2.55][row] ?? 2.55
+    const dz = 0.35 - Math.abs(dx) * 0.055
     return {
       position: [
-        -30 + dx * Math.cos(rot) + dz * Math.sin(rot),
-        cy - 2.75,
-        -14 - dx * Math.sin(rot) + dz * Math.cos(rot),
+        -23 + dx * Math.cos(rot) + dz * Math.sin(rot),
+        dy - 2.75,
+        -4 - dx * Math.sin(rot) + dz * Math.cos(rot),
       ],
-      rotationY: rot + (dx - 5.9) * 0.09,
+      rotationY: rot - dx * 0.022,
       tilt: 0,
     }
   }), [items])
@@ -2529,7 +2527,7 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
             rotationY={layout[i].rotationY}
             tilt={0}
             wallMounted
-            screenScale={0.48}
+            screenScale={1.12}
             onSelect={onSelectProject}
             onZoneClick={onZoneClick}
           />
@@ -2538,10 +2536,10 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
       {items.length === 0 && (
         <LabelPlane
           title={lang === 'bn' ? 'প্রজেক্ট আসছে শীঘ্রই' : 'Projects coming soon'}
-          width={5} height={1.6} position={[-24.5, 7.6, -7.4]}
+          width={5} height={1.6} position={[-23, 6, -3.4]} rotation={[0, 0.38, 0]}
         />
       )}
-      <WarmBounce position={[-27, 0, -4.5]} dark={dark} quality={quality} scale={10} />
+      <WarmBounce position={[-20, 0, 4]} dark={dark} quality={quality} scale={10} />
     </group>
   )
 }
@@ -3753,9 +3751,9 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
   const goldCount = quality === 'high' ? 55 : quality === 'medium' ? 28 : 0
   return (
     <>
-      <color attach="background" args={[dark ? '#0B1422' : '#DCE8F2']} />
+      <color attach="background" args={[dark ? '#050D18' : '#DCE8F2']} />
       {/* Blue-hour fog: campus stays crisp, skyline melts to horizon. */}
-      <fog attach="fog" args={[dark ? '#0B1422' : '#DCE8F2', 78, 210]} />
+      <fog attach="fog" args={[dark ? '#050D18' : '#DCE8F2', 70, 190]} />
       <SkyDome dark={dark} quality={quality} />
       <RendererTuning dark={dark} quality={quality} />
       <StudioEnvironment dark={dark} />
@@ -3797,8 +3795,8 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         position={[0, 8, 0]}
         size={dark ? 3.2 : 2.2}
         speed={0.32}
-        color={dark ? LIME : GOLD}
-        opacity={dark ? 0.35 : 0.4}
+        color={dark ? '#00CFFF' : GOLD}
+        opacity={dark ? 0.3 : 0.4}
       />
       {goldCount > 0 && (
         <Sparkles
@@ -3812,31 +3810,15 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
           opacity={dark ? 0.5 : 0.35}
         />
       )}
-      {/* Phase 1 corporate campus: foundation + Main HQ replace the
-       * island + home gate; other zones stand on the campus slab
-       * until their pavilion/wing phases land. Island/HomeGate code
-       * stays in file as the pre-campus fallback reference. */}
-      <CampusFoundation dark={dark} quality={quality} />
-      <GlbSlot name="main-hq">
-        <MainHQ lang={lang} dark={dark} quality={quality} />
-      </GlbSlot>
-      <CampusBuildings lang={lang} dark={dark} quality={quality} />
-      {/* Interactive zone objects relocated onto the campus plan
-          (wrapper transform maps each legacy centre to its building;
-          live bezel iframe corners ride group.matrixWorld). */}
+      {/* Phase 1 sci-fi showroom: no buildings/trees/roads/campus. */}
+      <Showroom lang={lang} dark={dark} quality={quality} services={services} skills={skills} timeline={timeline} />
       <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
-      {/* Legacy fantasy objects (ServicesBays, SkillsReactor,
-          JourneyBridge, ContactTower) are no longer rendered — those
-          zones live in their campus buildings + drawers. Team lounge
-          and blog kiosk stay in the south courtyard, moved clear of
-          the relocated Team building [-27,0,23] 19x10. */}
-      <group position={[-39, 0, 41]} scale={0.8}>
+      <group position={[30, 0, 14]} scale={0.72}>
         <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
       </group>
-      <group position={[-3, 0, 54]}>
+      <group position={[-30, 0, 14]}>
         <BlogKiosk lang={lang} dark={dark} quality={quality} />
       </group>
-      <Rover items={items} shared={shared} dark={dark} quality={quality} />
       {earthMode ? (
         <>
           <ZoneHitPlanes onZoneClick={onZoneClick} />
