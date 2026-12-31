@@ -95,7 +95,82 @@ function Streak({ position, rotationY = 0, color = CYAN, scale = [1, 1], opacity
   )
 }
 
-function CurvedFrame({ position, rotationY, accent, title, children }) {
+function HoverOutline({ w, h, y, label }) {
+  const tex = useMemo(() => textTexture((x, cw, ch) => {
+    x.fillStyle = 'rgba(5,16,28,0.92)'; x.beginPath(); x.roundRect(6, 6, cw - 12, ch - 12, 42); x.fill()
+    x.strokeStyle = LIME; x.lineWidth = 5; x.stroke()
+    x.fillStyle = WHITE; x.font = '800 58px system-ui,sans-serif'; x.textAlign = 'center'
+    x.fillText(label, cw / 2, ch / 2 + 20)
+  }, 768, 128), [label])
+  useDispose(tex)
+  const t2 = 0.14
+  return (<group>
+    {[[0, y + h / 2, w, t2], [0, y - h / 2, w, t2]].map(([x, yy, ww, hh], i) => (
+      <mesh key={i} position={[x, yy, 0.45]}><boxGeometry args={[ww, hh, 0.1]} />
+        <meshBasicMaterial color={LIME} toneMapped={false} /></mesh>))}
+    {[[-w / 2, y], [w / 2, y]].map(([x, yy], i) => (
+      <mesh key={i} position={[x, yy, 0.45]}><boxGeometry args={[t2, h, 0.1]} />
+        <meshBasicMaterial color={LIME} toneMapped={false} /></mesh>))}
+    <mesh position={[0, y + h / 2 + 1.05, 0.5]} renderOrder={9}>
+      <planeGeometry args={[7.2, 1.2]} />
+      <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} /></mesh>
+  </group>)
+}
+const DISPLAYS = [
+  { zone: 'projects', at: [-23, -4], r: 11 }, { zone: 'services', at: [23, -4], r: 11 },
+  { zone: 'skills', at: [29, -16], r: 7 }, { zone: 'journey', at: [16, 18], r: 7 },
+  { zone: 'team', at: [30, 14], r: 8 }, { zone: 'blog', at: [-30, 14], r: 7 },
+]
+function LightLines() {
+  const pulses = useRef([])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    pulses.current.forEach((m, i) => {
+      if (!m) return
+      const k = ((t * 0.09 + i / DISPLAYS.length) % 1)
+      const [x, z] = DISPLAYS[i].at
+      m.position.set(x * k, 0.22, z * k)
+      m.material.opacity = Math.sin(k * Math.PI) * 0.95
+    })
+  })
+  return (<group>
+    {DISPLAYS.map(({ zone, at: [x, z] }, i) => {
+      const len = Math.hypot(x, z)
+      return (<group key={zone}>
+        <mesh position={[x / 2, 0.06, z / 2]} rotation={[-Math.PI / 2, 0, Math.atan2(x, z) + Math.PI / 2]}>
+          <planeGeometry args={[len, 0.09]} />
+          <meshBasicMaterial color={i % 2 ? CYAN : LIME} transparent opacity={0.22}
+            blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
+        <mesh ref={(m) => { pulses.current[i] = m }} position={[0, 0.22, 0]}>
+          <sphereGeometry args={[0.22, 12, 12]} />
+          <meshBasicMaterial color={LIME} transparent toneMapped={false} depthWrite={false} /></mesh>
+      </group>)
+    })}
+  </group>)
+}
+function SelectedHalo() {
+  const zone = useGameStore((s) => s.zone)
+  const hover = useGameStore((s) => s.hoverZone)
+  const ref = useRef()
+  const d = DISPLAYS.find((i) => i.zone === (hover || zone))
+  useFrame(({ clock }) => {
+    if (ref.current) {
+      const s = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.03
+      ref.current.scale.set(s, s, 1)
+    }
+  })
+  if (!d) return null
+  return (
+    <mesh ref={ref} position={[d.at[0], 0.09, d.at[1]]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3}>
+      <ringGeometry args={[d.r - 0.28, d.r, 72]} />
+      <meshBasicMaterial color={LIME} transparent opacity={0.8} toneMapped={false} depthWrite={false} />
+    </mesh>
+  )
+}
+
+function CurvedFrame({ position, rotationY, accent, title, zone, onClick, children }) {
+  const [hov, setHov] = useState(false)
+  const setHoverZone = useGameStore((s) => s.setHoverZone)
   const titleTex = useMemo(() => textTexture((x, w, h) => {
     x.clearRect(0, 0, w, h); x.font = '800 84px system-ui,sans-serif'
     x.fillStyle = accent; x.fillText('◆', 10, 96)
@@ -103,7 +178,11 @@ function CurvedFrame({ position, rotationY, accent, title, children }) {
   }, 1024, 140), [title, accent])
   useDispose(titleTex)
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group position={position} rotation={[0, rotationY, 0]}
+      onPointerOver={(e) => { e.stopPropagation(); setHov(true); setHoverZone(zone); document.body.style.cursor = 'pointer' }}
+      onPointerOut={() => { setHov(false); setHoverZone(null); document.body.style.cursor = '' }}
+      onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick?.() }}>
+      {hov && <HoverOutline w={19.2} h={12.4} y={6} label={title} />}
       <RoundedBox args={[18.4, 11.6, 0.7]} radius={0.55} position={[0, 6, -0.55]} castShadow receiveShadow>
         <meshStandardMaterial color="#0A1622" metalness={0.72} roughness={0.32} envMapIntensity={1.5} />
       </RoundedBox>
@@ -130,12 +209,14 @@ function CurvedFrame({ position, rotationY, accent, title, children }) {
   )
 }
 
-function FrontPanel({ position, rotationY, title, lines, accent, onClick }) {
+function FrontPanel({ position, rotationY, title, lines, accent, onClick, zone }) {
   const [hov, setHov] = useState(false)
+  const setHoverZone = useGameStore((s) => s.setHoverZone)
   const tex = useMemo(() => panelTexture(title, lines, accent), [title, lines, accent])
   useDispose(tex)
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={hov ? 1.04 : 1} onClick={(e) => { e.stopPropagation(); onClick?.() }} onPointerOver={(e) => { e.stopPropagation(); setHov(true); document.body.style.cursor = 'pointer' }} onPointerOut={() => { setHov(false); document.body.style.cursor = '' }}>
+    <group position={position} rotation={[0, rotationY, 0]} scale={hov ? 1.04 : 1} onClick={(e) => { e.stopPropagation(); onClick?.() }} onPointerOver={(e) => { e.stopPropagation(); setHov(true); if (zone) setHoverZone(zone); document.body.style.cursor = 'pointer' }} onPointerOut={() => { setHov(false); setHoverZone(null); document.body.style.cursor = '' }}>
+      {hov && <HoverOutline w={11.2} h={4.4} y={1.9} label={title} />}
       <RoundedBox args={[10.5, 3.6, 0.55]} radius={0.28} position={[0, 1.9, 0]} rotation={[-0.1, 0, 0]} castShadow>
         <meshStandardMaterial color="#0A1A28" metalness={0.65} roughness={0.3} envMapIntensity={1.4} />
       </RoundedBox>
@@ -272,9 +353,9 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       ))}
       {/* curved display frames: projects left (screens added by
           World3D ProjectsPlaza in front), services right with list */}
-      <CurvedFrame position={[-23, 0, -4]} rotationY={0.38} accent={LIME}
+      <CurvedFrame position={[-23, 0, -4]} rotationY={0.38} accent={LIME} zone="projects" onClick={() => onZoneClick?.('projects')}
         title={lang === 'bn' ? 'আমাদের প্রজেক্ট' : 'Our Projects'} />
-      <CurvedFrame position={[23, 0, -4]} rotationY={-0.38} accent={CYAN}
+      <CurvedFrame position={[23, 0, -4]} rotationY={-0.38} accent={CYAN} zone="services" onClick={() => onZoneClick?.('services')}
         title={lang === 'bn' ? 'আমাদের সার্ভিস' : 'Our Services'}>
         {(services || []).slice(0, 3).map((sv, i) => (
           <ServiceCard key={sv._id || sv.id || i} service={sv} lang={lang}
@@ -287,18 +368,20 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       </CurvedFrame>
       {/* skills rear-right floating nodes panel */}
       <FrontPanel position={[29, 0, -16]} rotationY={-0.55} accent={CYAN}
-        title={lang === 'bn' ? 'স্কিলস' : 'Skills'}
+        zone="skills" title={lang === 'bn' ? 'স্কিলস' : 'Skills'}
         lines={skillLines.length ? skillLines : ['React', 'Node.js', 'MongoDB', 'Express']} onClick={() => onZoneClick?.('skills')} />
       {quality !== 'low' && <SkillNodes skills={skills} lang={lang} onZoneClick={onZoneClick} />}
       {/* innovation + journey front installations */}
       <FrontPanel position={[-16, 0, 18]} rotationY={0.42} accent={LIME}
-        title={lang === 'bn' ? 'ইনোভেশন প্রদর্শনী' : 'Innovation Exhibition'}
+        zone="services" title={lang === 'bn' ? 'ইনোভেশন প্রদর্শনী' : 'Innovation Exhibition'}
         lines={[lang === 'bn' ? 'Explore • Learn • Innovate' : 'Explore • Learn • Innovate']} onClick={() => onZoneClick?.('services')} />
       <FrontPanel position={[16, 0, 18]} rotationY={-0.42} accent={CYAN}
-        title={lang === 'bn' ? 'আমাদের যাত্রা' : 'Our Journey'}
+        zone="journey" title={lang === 'bn' ? 'আমাদের যাত্রা' : 'Our Journey'}
         lines={journeyLines.length ? journeyLines : ['2016 Start', '2019 Growth', '2022 Expansion', '2025 Beyond']} onClick={() => onZoneClick?.('journey')} />
       {quality !== 'low' && <pointLight position={[0, 9, 7]} intensity={dark ? 55 : 18} color={CYAN} distance={42} decay={1.8} />}
       <pointLight position={[0, 5, 3]} intensity={dark ? 30 : 10} color={LIME} distance={26} decay={1.8} />
+      {quality === 'high' && <LightLines />}
+      {quality === 'high' && <SelectedHalo />}
       <color attach="background" args={[dark ? NAVY : '#DCE8F2']} />
     </group>
   )

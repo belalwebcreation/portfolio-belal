@@ -36,6 +36,8 @@ export const useGameStore = create((set) => ({
   setSound: (sound) => set({ sound: Boolean(sound) }),
   nearProject: null,
   setNearProject: (nearProject) => set({ nearProject }),
+  hoverZone: null,
+  setHoverZone: (hoverZone) => set({ hoverZone }),
   selectedSkill: null,
   setSelectedSkill: (selectedSkill) => set({ selectedSkill }),
 

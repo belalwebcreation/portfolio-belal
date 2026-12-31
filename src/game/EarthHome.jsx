@@ -381,6 +381,7 @@ export default function EarthHome({
   const [contextLost, setContextLost] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [chunkReady, setChunkReady] = useState(false)
+  const [intro, setIntro] = useState(false)
   const [assetProgress, setAssetProgress] = useState(null)
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [ownerFilter, setOwnerFilter] = useState('all')
@@ -541,7 +542,29 @@ export default function EarthHome({
     else { setDrawerZone(null); markExploring(false) }
   }, [sound, markExploring])
 
+  // 2-3s camera intro once per session (Skip + reduced-motion safe):
+  // start wide/high, glide to the home overview. Any canvas grab
+  // cancels the flight in EarthCamera, which also ends the intro.
+  useEffect(() => {
+    if (!chunkReady || !requestFly) return undefined
+    try {
+      if (window.sessionStorage.getItem('bw-intro')) return undefined
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
+      window.sessionStorage.setItem('bw-intro', '1')
+    } catch { return undefined }
+    setIntro(true)
+    requestFly('home', null, { pos: [0, 30, 96], target: [0, 5, -2] })
+    const glide = window.setTimeout(() => requestFly('home'), 350)
+    const done = window.setTimeout(() => setIntro(false), 2900)
+    return () => { window.clearTimeout(glide); window.clearTimeout(done) }
+  }, [chunkReady, requestFly])
+  const skipIntro = useCallback(() => {
+    setIntro(false)
+    requestFly?.('home')
+  }, [requestFly])
+
   const handleUserInteract = useCallback(() => {
+    setIntro(false)
     markExploring(true)
   }, [markExploring])
 
@@ -958,6 +981,11 @@ export default function EarthHome({
       </div>
 
       <LiveMonitorPanel lang={lang} onFullscreen={onPreview} />
+      {intro && (
+        <button type="button" className="earth-skip-intro" onClick={skipIntro}>
+          {bn ? 'ইন্ট্রো এড়িয়ে যান' : 'Skip intro'}
+        </button>
+      )}
 
       {showLoading && (
         <div className="earth-loading" role="status" aria-live="polite">
