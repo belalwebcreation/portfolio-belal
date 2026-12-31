@@ -38,7 +38,7 @@ function skylineTexture() {
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
   for (let y = 14; y < 500; y += 22) {
     for (let x = 12; x < 244; x += 20) {
-      if (rnd() > 0.45) {
+      if (rnd() > 0.28) {
         ctx.fillStyle = rnd() > 0.3 ? 'rgba(255,216,160,0.9)' : 'rgba(190,218,240,0.85)'
         ctx.fillRect(x, y, 10, 13)
       }
@@ -53,10 +53,14 @@ const TREES = [
   [-40, 30], [-38, 8], [-40, -22], [40, 30], [40, -22], [-18, 32], [20, 32],
   [-18, -28], [18, -28], [-42, 42], [42, 42], [-24, 42], [26, 42],
   [-14, 16], [14, 16], [-14, -4], [14, -4],
+  [-44, -8], [44, -8], [-44, 18], [44, 18], [-36, 40], [36, 40],
+  [-52, 34], [52, 34], [-58, 56], [-30, 58], [30, 58], [58, 56],
+  [-8, -30], [8, -30], [-40, -30], [40, -30],
 ]
 const HEDGES = []
 for (let x = -42; x <= 42; x += 6) { if (Math.abs(x) > 10) HEDGES.push([x, 34.5]) }
 for (let z = -26; z <= 28; z += 6) { HEDGES.push([-43.5, z]); HEDGES.push([43.5, z]) }
+for (let x = -40; x <= 40; x += 6) { if (Math.abs(x) > 14) HEDGES.push([x, -6.2]) }
 const PLANTERS = [[-13, 24], [13, 24], [-13, -12], [13, -12], [-40, 14], [40, 14]]
 
 export default function CampusFoundation({ dark, quality }) {
@@ -102,7 +106,7 @@ export default function CampusFoundation({ dark, quality }) {
       {[[-30, 6], [30, 6], [0, -29], [-30, 31], [30, 31]].map(([x, z], i) => (
         <mesh key={`lawn${i}`} position={[x, 0.07, z]} receiveShadow>
           <boxGeometry args={[20, 0.06, 7]} />
-          <meshStandardMaterial color={dark ? '#1E3628' : '#6E9A6E'} roughness={1} />
+          <meshStandardMaterial color={dark ? '#22382A' : '#7FA37E'} roughness={1} />
         </mesh>
       ))}
       {/* Roundabout asphalt + entrance drive + main road */}
@@ -122,6 +126,29 @@ export default function CampusFoundation({ dark, quality }) {
         <boxGeometry args={[170, 0.07, 11]} />
         <meshStandardMaterial {...MAT.asphalt([30, 3])} />
       </mesh>
+      {/* Wet-asphalt sheen + lamp light streaks (fake reflection) */}
+      {dark && (
+        <group>
+          <mesh position={[0, 0.13, CAMPUS.roadZ]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+            <planeGeometry args={[170, 10.6]} />
+            <meshPhysicalMaterial color="#16283C" roughness={0.12} metalness={0.1}
+              envMapIntensity={1.8} transparent opacity={0.38} depthWrite={false} />
+          </mesh>
+          <mesh position={[0, 0.13, 27]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+            <planeGeometry args={[9.6, 30]} />
+            <meshPhysicalMaterial color="#16283C" roughness={0.12} metalness={0.1}
+              envMapIntensity={1.8} transparent opacity={0.34} depthWrite={false} />
+          </mesh>
+          {[-42, -30, -18, 18, 30, 42].map((x) => (
+            <mesh key={`streak${x}`} position={[x, 0.145, CAMPUS.roadZ - 2.5]}
+              rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+              <planeGeometry args={[0.85, 6.5]} />
+              <meshBasicMaterial color="#FFD8A0" transparent opacity={0.2}
+                blending={THREE.AdditiveBlending} depthWrite={false} />
+            </mesh>
+          ))}
+        </group>
+      )}
       {/* Sidewalks */}
       {[CAMPUS.roadZ - 6.2, CAMPUS.roadZ + 6.2].map((z) => (
         <mesh key={`walk${z}`} position={[0, 0.09, z]} receiveShadow>
@@ -141,7 +168,7 @@ export default function CampusFoundation({ dark, quality }) {
       <Instanced items={skyline}>
         <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial map={skyTex} toneMapped={false}
-          color={dark ? '#AFC4DE' : '#C4D4E6'} fog />
+          color={dark ? '#E2EDF8' : '#C4D4E6'} fog />
       </Instanced>
       {/* Planters + shrubs + hedges */}
       <Instanced items={PLANTERS.map(([x, z]) => ({ position: [x, 0.32, z] }))}

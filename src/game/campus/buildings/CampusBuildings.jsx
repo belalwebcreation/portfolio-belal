@@ -147,7 +147,7 @@ export function Instanced({ items, castShadow = false, receiveShadow = false, ch
 /* Generic glass office block: concrete frame, smoked-glass curtain
  * with warm interior cards, mullion grid, sign panel, parapet,
  * rooftop solar/HVAC/green roof. Front faces +z (south). */
-function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome = false, ledWall = false, greenRoof = false }) {
+function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome = false, ledWall = false, greenRoof = false, signY = null, signScale = 1 }) {
   const { position, width: W, depth: D, height: H } = spec
   const high = quality === 'high'
   const floors = Math.max(2, Math.round(H / 3.1))
@@ -175,6 +175,10 @@ function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome
 
   return (
     <group position={position}>
+      <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+        <planeGeometry args={[W + 3.4, D + 3.4]} />
+        <meshBasicMaterial color="#05090F" transparent opacity={dark ? 0.42 : 0.22} depthWrite={false} />
+      </mesh>
       <mesh position={[0, H / 2, 0]} castShadow={high} receiveShadow>
         <boxGeometry args={[W, H, D]} />
         <meshStandardMaterial {...MAT.concrete([4, 2])} />
@@ -223,7 +227,7 @@ function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome
           <mesh position={[side * (W / 2 - 0.7), H / 2, D / 2 + 0.2]}>
             <planeGeometry args={[1.3, H]} />
             <meshBasicMaterial color={PALETTE.interiorWarm} transparent
-              opacity={dark ? 0.15 : 0.05} depthWrite={false} />
+              opacity={dark ? 0.34 : 0.08} depthWrite={false} />
           </mesh>
           <mesh position={[side * (W / 2 - 0.7), 0.22, D / 2 + 0.6]}>
             <boxGeometry args={[0.55, 0.22, 0.32]} />
@@ -237,14 +241,26 @@ function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome
         <meshStandardMaterial {...MAT.charcoalMetal} />
       </Instanced>
       {/* Sign panel on the facade (architectural, not floating) */}
-      <mesh position={[-W / 4, H - 1.9, D / 2 + 0.24]}>
-        <boxGeometry args={[W / 2 - 0.6, 3.1, 0.18]} />
+      <mesh position={[-W / 4, signY ?? H - 1.9, D / 2 + 0.24]}>
+        <boxGeometry args={[(W / 2 - 0.6) * signScale, 3.1 * signScale, 0.18]} />
         <meshStandardMaterial {...MAT.charcoalMetal} />
       </mesh>
-      <mesh position={[-W / 4, H - 1.9, D / 2 + 0.35]}>
-        <planeGeometry args={[W / 2 - 1, 2.9]} />
+      <mesh position={[-W / 4, signY ?? H - 1.9, D / 2 + 0.35]}>
+        <planeGeometry args={[(W / 2 - 1) * signScale, 2.9 * signScale]} />
         <meshBasicMaterial map={signTex} toneMapped={false} />
       </mesh>
+      <mesh position={[0, H + 0.54, D / 2 + 0.28]}>
+        <boxGeometry args={[W + 0.5, 0.09, 0.09]} />
+        <meshStandardMaterial color={PALETTE.interiorWarm} emissive={PALETTE.interiorWarm}
+          emissiveIntensity={dark ? 1.35 : 0.3} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={`edge${side}`} position={[side * (W / 2 + 0.16), H / 2, D / 2 + 0.16]}>
+          <boxGeometry args={[0.09, H, 0.09]} />
+          <meshStandardMaterial color={PALETTE.interiorWarm} emissive={PALETTE.interiorWarm}
+            emissiveIntensity={dark ? 1.1 : 0.25} />
+        </mesh>
+      ))}
       {ledWall && (
         <group position={[W / 4 + 0.4, H - 3.4, D / 2 + 0.55]} rotation={[0, -0.1, 0]}>
           {/* Bright white-blue curved LED backing */}
@@ -349,8 +365,17 @@ function Fountain({ dark, quality }) {
     return tex
   }, [])
   const jets = useRef(null)
+  const ripples = useRef([])
   useFrame(({ clock }) => {
-    if (jets.current) jets.current.rotation.y = clock.elapsedTime * 0.35
+    const t = clock.elapsedTime
+    if (jets.current) jets.current.rotation.y = t * 0.35
+    ripples.current.forEach((ring, i) => {
+      if (!ring) return
+      const phase = ((t * 0.45 + i / 3) % 1)
+      const s = 0.4 + phase * 2.6
+      ring.scale.set(s, s, 1)
+      ring.material.opacity = (dark ? 0.55 : 0.35) * (1 - phase)
+    })
   })
   return (
     <group position={[cx, 0, cz]}>
@@ -382,6 +407,13 @@ function Fountain({ dark, quality }) {
         <meshPhysicalMaterial color="#1B4A5E" roughness={0.06} metalness={0.1}
           envMapIntensity={1.7} transparent opacity={0.92} />
       </mesh>
+      {[0, 1, 2].map((i) => (
+        <mesh key={`ripple${i}`} ref={(el) => { ripples.current[i] = el }}
+          position={[0, 0.79, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+          <ringGeometry args={[0.92, 1, 40]} />
+          <meshBasicMaterial color="#CFEFFF" transparent opacity={0.4} depthWrite={false} />
+        </mesh>
+      ))}
       <mesh position={[0, 1, 0]}>
         <cylinderGeometry args={[0.32, 0.55, 1.1, 12]} />
         <meshStandardMaterial {...MAT.limestoneTrim} />
@@ -587,6 +619,20 @@ function Cars({ dark }) {
                 emissiveIntensity={dark ? 1.5 : 0.4} />
             </mesh>
           ))}
+          {dark && (
+            <group>
+              <mesh position={[0, 0.5, 3.6]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+                <planeGeometry args={[1.9, 3.4]} />
+                <meshBasicMaterial color="#FFE9B0" transparent opacity={0.22}
+                  blending={THREE.AdditiveBlending} depthWrite={false} />
+              </mesh>
+              <mesh position={[0, 0.06, 0.4]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+                <planeGeometry args={[2.3, 6.5]} />
+                <meshBasicMaterial color="#9FC8E8" transparent opacity={0.13}
+                  blending={THREE.AdditiveBlending} depthWrite={false} />
+              </mesh>
+            </group>
+          )}
           {[-0.58, 0.58].map((hx) => (
             <mesh key={`tl${hx}`} position={[hx, 0.55, -2.07]}>
               <boxGeometry args={[0.34, 0.14, 0.06]} />
@@ -605,7 +651,8 @@ export default function CampusBuildings({ lang, dark, quality }) {
   return (
     <group>
       <GlassBuilding spec={BUILDINGS.projects} dark={dark} quality={quality} variant={0}
-        sign={bn ? 'প্রজেক্ট প্যাভিলিয়ন' : 'Projects Pavilion'} icon="▣" ledWall />
+        sign={bn ? 'প্রজেক্ট প্যাভিলিয়ন' : 'Projects Pavilion'} icon="▣"
+        signY={10.05} signScale={0.58} />
       <GlassBuilding spec={BUILDINGS.services} dark={dark} quality={quality} variant={1}
         sign={bn ? 'ডেভেলপমেন্ট সেন্টার' : 'Development Center'} icon="</>" />
       <GlassBuilding spec={BUILDINGS.team} dark={dark} quality={quality} variant={2} greenRoof

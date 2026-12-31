@@ -53,7 +53,7 @@ import { CAMPUS_ZONE_CENTERS, CAMPUS_ZONE_HIT, CAMPUS_ZONE_VIEWS } from './campu
  */
 
 const EMERALD = '#1B2A3D'
-const DEEP = '#0B241C'
+const DEEP = '#0B1422'
 const LIME = '#D6F35B'
 const GOLD = '#C9A86A'
 const CREAM = '#F4EFE3'
@@ -2005,7 +2005,7 @@ function HomeGate({ lang, dark, quality }) {
       {[-3.4, 3.4].map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <RoundedBox args={[1.3, 7.4, 1.3]} radius={0.12} position={[0, 3.7, 0]} castShadow>
-            <StoneMat color="#4E7A5E" />
+            <StoneMat color="#8A948C" />
           </RoundedBox>
           {/* capital cornice */}
           <mesh position={[0, 7.18, 0]} castShadow>
@@ -2014,7 +2014,7 @@ function HomeGate({ lang, dark, quality }) {
           </mesh>
           <mesh position={[0, 0.82, 0]}>
             <boxGeometry args={[1.62, 0.26, 1.62]} />
-            <StoneMat color="#3E6350" />
+            <StoneMat color="#5C6B74" />
           </mesh>
           <mesh position={[0, 3.7, 0.68]}>
             <boxGeometry args={[0.16, 6.4, 0.06]} />
@@ -2027,7 +2027,7 @@ function HomeGate({ lang, dark, quality }) {
         </group>
       ))}
       <RoundedBox args={[8.4, 1.5, 1.4]} radius={0.14} position={[0, 7.9, 0]} castShadow>
-        <StoneMat color="#4E7A5E" />
+        <StoneMat color="#8A948C" />
       </RoundedBox>
       {/* beam cornice trim, top and bottom */}
       <mesh position={[0, 8.78, 0]} castShadow>
@@ -2036,7 +2036,7 @@ function HomeGate({ lang, dark, quality }) {
       </mesh>
       <mesh position={[0, 7.06, 0]}>
         <boxGeometry args={[8.7, 0.2, 1.65]} />
-        <StoneMat color="#3E6350" />
+        <StoneMat color="#5C6B74" />
       </mesh>
       </GlbSlot>
       <LabelPlane
@@ -2108,185 +2108,8 @@ function projectItems(projects, demos) {
   return picked.slice(0, 12)
 }
 
-// Curved tiered amphitheater: rows are arcs around a focal point south
-// of the plaza so every monitor faces the viewing side, back rows sit
-// on raised terraces, and the middle row is half-column staggered
-// (brick pattern) behind the front-row gaps — no monitor hides another.
-// Row 0: y=0, R=9.2, 5.0 arc spacing, console tilt. Row 1: terrace
-// y=2, R=12, staggered. Row 2: gallery y=4, R=14.6. Rows beyond 12
-// items keep rising (y +2, R +2.6 per row) instead of breaking.
-const PLAZA_FOCAL = [-15, 22.8]
-const PLAZA_ROWS = [
-  { y: 0, radius: 9.2, tilt: -0.1, angles: [-0.815, -0.272, 0.272, 0.815] },
-  // Terrace radii leave a clean 0.2 gap between tiers (13.4 -> 13.6):
-  // the old radius +/-1.6 tiers overlapped by 0.6 and z-fought.
-  { y: 2, radius: 12, tilt: -0.04, terrace: [10.4, 13.4], angles: [-0.625, -0.208, 0.208, 0.625] },
-  { y: 4, radius: 14.6, tilt: 0.05, terrace: [13.6, 16.8], angles: [-0.514, -0.171, 0.171, 0.514] },
-]
-function plazaRow(row) {
-  if (PLAZA_ROWS[row]) return PLAZA_ROWS[row]
-  const extra = row - 2
-  const radius = 14.6 + extra * 3.4
-  const step = 5 / radius
-  return {
-    y: 4 + extra * 2, radius, tilt: 0.05,
-    terrace: [13.6 + extra * 3.4, 16.8 + extra * 3.4],
-    angles: [-1.5, -0.5, 0.5, 1.5].map((k) => k * step),
-  }
-}
-function monitorLayout(count) {
-  const cols = 4
-  return Array.from({ length: count }, (_, i) => {
-    const col = i % cols
-    const row = Math.floor(i / cols)
-    const spec = plazaRow(row)
-    const angle = spec.angles[col]
-    return {
-      position: [
-        PLAZA_FOCAL[0] + Math.sin(angle) * spec.radius,
-        spec.y,
-        PLAZA_FOCAL[1] - Math.cos(angle) * spec.radius,
-      ],
-      rotationY: -angle,
-      tilt: spec.tilt,
-      row,
-    }
-  })
-}
-
-// Annular-sector prism (curved terrace step) around PLAZA_FOCAL:
-// angle 0 points north (-z), positive angles swing west/east by sin.
-function terraceGeometry(rInner, rOuter, height, a0, a1, segments = 28) {
-  const pt = (r, a, y) => [PLAZA_FOCAL[0] + Math.sin(a) * r, y, PLAZA_FOCAL[1] - Math.cos(a) * r]
-  const tris = []
-  const uvs = []
-  // Per-face UVs: top face maps (x, z); vertical walls map
-  // (arcLength, y). The old (x, z)-only UV gave risers dy=0 — zero-area
-  // stretched triangles whose degenerate bump derivatives shimmered.
-  const quad = (p1, p2, p3, p4, u1, u2, u3, u4) => {
-    tris.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4)
-    uvs.push(...u1, ...u2, ...u3, ...u1, ...u3, ...u4)
-  }
-  const topUv = (p) => [p[0] * 0.22, p[2] * 0.22]
-  const wallUv = (r, a, y) => [a * r * 0.22, y * 0.22]
-  for (let i = 0; i < segments; i += 1) {
-    const a = a0 + ((a1 - a0) * i) / segments
-    const b = a0 + ((a1 - a0) * (i + 1)) / segments
-    const t1 = pt(rInner, a, height); const t2 = pt(rInner, b, height)
-    const t3 = pt(rOuter, b, height); const t4 = pt(rOuter, a, height)
-    quad(t1, t2, t3, t4, topUv(t1), topUv(t2), topUv(t3), topUv(t4)) // top
-    quad(pt(rInner, b, 0), pt(rInner, b, height), pt(rInner, a, height), pt(rInner, a, 0),
-      wallUv(rInner, b, 0), wallUv(rInner, b, height), wallUv(rInner, a, height), wallUv(rInner, a, 0)) // front riser
-    quad(pt(rOuter, a, 0), pt(rOuter, a, height), pt(rOuter, b, height), pt(rOuter, b, 0),
-      wallUv(rOuter, a, 0), wallUv(rOuter, a, height), wallUv(rOuter, b, height), wallUv(rOuter, b, 0)) // back
-  }
-  // Side walls: u runs radially (r), v is height.
-  quad(pt(rInner, a0, 0), pt(rInner, a0, height), pt(rOuter, a0, height), pt(rOuter, a0, 0),
-    [rInner * 0.22, 0], [rInner * 0.22, height * 0.22], [rOuter * 0.22, height * 0.22], [rOuter * 0.22, 0])
-  quad(pt(rOuter, a1, 0), pt(rOuter, a1, height), pt(rInner, a1, height), pt(rInner, a1, 0),
-    [rOuter * 0.22, 0], [rOuter * 0.22, height * 0.22], [rInner * 0.22, height * 0.22], [rInner * 0.22, 0])
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3))
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geo.computeVertexNormals()
-  return geo
-}
-
-function PlazaLantern({ position, dark, quality }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.55, 0]} castShadow={quality === 'high'}>
-        <cylinderGeometry args={[0.045, 0.06, 1.1, 8]} />
-        <GoldMat />
-      </mesh>
-      <mesh position={[0, 1.22, 0]}>
-        <sphereGeometry args={[0.14, 12, 10]} />
-        <meshStandardMaterial color="#FFBA52" emissive="#FFBA52"
-          emissiveIntensity={dark ? 1.45 : 0.7} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 1.42, 0]}>
-        <coneGeometry args={[0.24, 0.18, 10]} />
-        <StoneMat color={EMERALD} />
-      </mesh>
-      {quality !== 'low' && (
-        <GlowSprite position={[0, 1.22, 0]} color="#FFBA52" scale={1.7}
-          opacity={0.5} dark={dark} />
-      )}
-    </group>
-  )
-}
-
-// One curved terrace tier with gold strip edge, corner lanterns and
-// side stone stairs down to the tier below.
-function PlazaTerrace({ row, dark, quality }) {
-  const spec = plazaRow(row)
-  const [rInner, rOuter] = spec.terrace
-  const baseY = plazaRow(row - 1).y // tier below: row 2 stairs land on row 1
-  const geo = useMemo(
-    () => terraceGeometry(rInner, rOuter, spec.y,
-      Math.min(...spec.angles) - 0.2, Math.max(...spec.angles) + 0.2),
-    [rInner, rOuter, spec],
-  )
-  useEffect(() => () => geo.dispose(), [geo])
-  const edgePoints = useMemo(() => {
-    const a0 = Math.min(...spec.angles) - 0.2
-    const a1 = Math.max(...spec.angles) + 0.2
-    return Array.from({ length: 25 }, (_, i) => {
-      const a = a0 + ((a1 - a0) * i) / 24
-      const r = rInner + 0.05
-      return new THREE.Vector3(
-        PLAZA_FOCAL[0] + Math.sin(a) * r, spec.y + 0.03, PLAZA_FOCAL[1] - Math.cos(a) * r,
-      )
-    })
-  }, [rInner, spec])
-  const edgeGeo = useMemo(
-    () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePoints), 32, 0.09, 8),
-    [edgePoints],
-  )
-  useEffect(() => () => edgeGeo.dispose(), [edgeGeo])
-  const corner = (angle) => [
-    PLAZA_FOCAL[0] + Math.sin(angle) * (rInner + 0.45),
-    spec.y,
-    PLAZA_FOCAL[1] - Math.cos(angle) * (rInner + 0.45),
-  ]
-  const a0 = Math.min(...spec.angles) - 0.14
-  const a1 = Math.max(...spec.angles) + 0.14
-  // Stairs descend tangentially along the front riser toward each end,
-  // from this tier's top down to the tier below (row 2: y 4 -> 2, never
-  // through terrace 1). Steps hug the riser so they clear every monitor.
-  const stepH = (spec.y - baseY) / 4
-  const stairs = (sign) => Array.from({ length: 4 }, (_, i) => {
-    const angle = sign * (Math.max(...spec.angles.map(Math.abs)) - 0.125 + i * 0.12)
-    const r = rInner - 0.25 + i * 0.1
-    return (
-      <mesh key={`${sign}-${i}`}
-        position={[
-          PLAZA_FOCAL[0] + Math.sin(angle) * r,
-          spec.y - (i + 0.5) * stepH,
-          PLAZA_FOCAL[1] - Math.cos(angle) * r,
-        ]}
-        rotation={[0, -angle, 0]} castShadow={quality === 'high'} receiveShadow>
-        <boxGeometry args={[1.3, stepH, 0.72]} />
-        <StoneMat color="#4E7A5E" />
-      </mesh>
-    )
-  })
-  return (
-    <group>
-      <mesh geometry={geo} receiveShadow castShadow={quality === 'high'}>
-        <StoneMat color={dark ? '#245C46' : '#7FAE94'} />
-      </mesh>
-      <mesh geometry={edgeGeo}>
-        <meshStandardMaterial color={GOLD} emissive={GOLD}
-          emissiveIntensity={dark ? 0.9 : 0.35} roughness={0.4} metalness={0.5} />
-      </mesh>
-      <PlazaLantern position={corner(a0)} dark={dark} quality={quality} />
-      <PlazaLantern position={corner(a1)} dark={dark} quality={quality} />
-      {stairs(-1)}
-      {stairs(1)}
-    </group>
-  )
-}
+// Project screens: curved LED gallery wall inside Projects Pavilion
+// (see ProjectsPlaza) — amphitheater terraces removed.
 
 function itemMatchesFilter(item, filter, lang) {
   if (!filter || filter === 'all') return true
@@ -2299,7 +2122,7 @@ function itemMatchesFilter(item, filter, lang) {
 
 function drawMonitor(ctx, w, h, item, lang, image) {
   const grad = ctx.createLinearGradient(0, 0, 0, h)
-  grad.addColorStop(0, '#1C4A38')
+  grad.addColorStop(0, '#16283C')
   grad.addColorStop(1, DEEP)
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, w, h)
@@ -2437,7 +2260,7 @@ function screenHomography(corners, width, height) {
   return `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,1)`
 }
 
-function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, tilt = 0, plaque, onSelect, onZoneClick }) {
+function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, tilt = 0, plaque, wallMounted = false, onSelect, onZoneClick }) {
   const texture = useMonitorTexture(item, lang)
   // Mutable ref, not React state: hover/zoom must never re-render.
   const hoveredRef = useRef(false)
@@ -2577,17 +2400,19 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
   })
   return (
     <group ref={groupRef} position={position} rotation={[0, rotationY, 0]}>
-      {matched && (
+      {matched && !wallMounted && (
         <mesh ref={ring} position={[0, 0.32, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[1.75, 2.02, 40]} />
           <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.45 : 0.7} transparent opacity={0.95}
             polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
         </mesh>
       )}
-      {/* monitor-pedestal.glb replaces pedestal + neck; screen stays. */}
+      {/* Wall-mounted LED screens have no pedestal — they sit in the
+          Projects Pavilion facade gallery wall. */}
+      {!wallMounted && (
       <GlbSlot name="monitor-pedestal">
         <RoundedBox args={[1.5, 1.05, 0.9]} radius={0.08} position={[0, 0.52, 0]} castShadow receiveShadow>
-          <StoneMat color="#4E7A5E" />
+          <StoneMat color="#8A948C" />
         </RoundedBox>
         <mesh position={[0, 1.08, 0]}>
           <boxGeometry args={[1.66, 0.16, 1.04]} />
@@ -2598,7 +2423,8 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
           <GoldMat />
         </mesh>
       </GlbSlot>
-      {plaqueTexture && (
+      )}
+      {plaqueTexture && !wallMounted && (
         <mesh position={[0, 0.55, 0.49]}>
           <planeGeometry args={[0.66, 0.36]} />
           <meshBasicMaterial map={plaqueTexture} />
@@ -2637,7 +2463,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
             under the Bloom threshold. Bezel front z=0.08, screen 0.14. */}
         <mesh position={[0, 0, 0.14]}>
           <planeGeometry args={[3.05, 2.44]} />
-          <meshBasicMaterial ref={screenMat} map={texture} toneMapped
+          <meshBasicMaterial ref={screenMat} map={texture} toneMapped={false}
             transparent={dimmed || isLive} opacity={dimmed ? 0.42 : 1} />
         </mesh>
         <mesh position={[0, 0, 0.2]} renderOrder={5}>
@@ -2660,17 +2486,41 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
 }
 
 function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, onZoneClick }) {
-  const layout = useMemo(() => monitorLayout(items.length), [items.length])
   const filtering = filter && filter !== 'all'
-  const terraceRows = useMemo(
-    () => [...new Set(layout.map((slot) => slot.row))].filter((row) => row >= 1),
-    [layout],
-  )
+  /* Screens live IN the Projects Pavilion (centre [-30,-14], front
+   * face z=-8.5) as a curved LED gallery wall like the reference —
+   * no amphitheater monitors standing outside the building. Absolute
+   * world positions (no wrapper transform) so the live-bezel iframe
+   * centre/corner maths stays exact. */
+  const layout = useMemo(() => items.map((_, i) => {
+    const col = i % 4
+    const row = Math.floor(i / 4)
+    const dx = [-6.45, -2.15, 2.15, 6.45][col]
+    const cy = [1.95, 4.8, 7.65][row] ?? 1.95 + row * 2.85
+    return {
+      position: [-30 + dx, cy - 2.75, -8.02 - dx * dx * 0.011],
+      rotationY: -dx * 0.032,
+      tilt: 0,
+    }
+  }), [items])
   return (
     <group>
-      {terraceRows.map((row) => (
-        <PlazaTerrace key={`terrace-${row}`} row={row} dark={dark} quality={quality} />
-      ))}
+      {/* Curved LED gallery backing + frame on the pavilion facade */}
+      <mesh position={[-30, 4.8, -8.62]} castShadow={quality === 'high'}>
+        <boxGeometry args={[18.6, 9.3, 0.35]} />
+        <meshStandardMaterial color="#101826" roughness={0.35} metalness={0.55}
+          emissive="#0E2236" emissiveIntensity={dark ? 0.55 : 0.12} />
+      </mesh>
+      <mesh position={[-30, 9.52, -8.35]}>
+        <boxGeometry args={[18.6, 0.12, 0.12]} />
+        <meshStandardMaterial color={GOLD} emissive={GOLD}
+          emissiveIntensity={dark ? 1.2 : 0.35} roughness={0.4} metalness={0.6} />
+      </mesh>
+      <mesh position={[-30, 0.12, -8.35]}>
+        <boxGeometry args={[18.6, 0.12, 0.12]} />
+        <meshStandardMaterial color={GOLD} emissive={GOLD}
+          emissiveIntensity={dark ? 1.2 : 0.35} roughness={0.4} metalness={0.6} />
+      </mesh>
       {items.map((item, i) => {
         const matched = itemMatchesFilter(item, filter, lang)
         return (
@@ -2684,8 +2534,8 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
             dimmed={Boolean(filtering && !matched)}
             position={layout[i].position}
             rotationY={layout[i].rotationY}
-            tilt={layout[i].tilt}
-            plaque={i < 4 ? `0${i + 1}` : undefined}
+            tilt={0}
+            wallMounted
             onSelect={onSelectProject}
             onZoneClick={onZoneClick}
           />
@@ -2694,13 +2544,10 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
       {items.length === 0 && (
         <LabelPlane
           title={lang === 'bn' ? 'প্রজেক্ট আসছে শীঘ্রই' : 'Projects coming soon'}
-          width={5} height={1.6} position={[-15, 2.6, 9]}
+          width={5} height={1.6} position={[-30, 4.8, -7.6]}
         />
       )}
-      {/* Ground-level warm bounce wash instead of the giant mid-air
-          glow sprite that sorted against the monitor screens. */}
-      <WarmBounce position={[-15, 0, 12.5]} dark={dark} quality={quality} scale={9} />
-      <ZoneSign zone="projects" lang={lang} position={[-25.5, 0, 19.2]} />
+      <WarmBounce position={[-30, 0, -4.5]} dark={dark} quality={quality} scale={10} />
     </group>
   )
 }
@@ -2736,7 +2583,7 @@ function ServiceBay({ group, lang, dark, quality, position }) {
       {[-2.1, 2.1].map((x) => (
         <group key={x} position={[x, 0, 0]}>
           <RoundedBox args={[0.55, 5.6, 0.55]} radius={0.08} position={[0, 2.8, 0]} castShadow>
-            <StoneMat color="#4E7A5E" />
+            <StoneMat color="#8A948C" />
           </RoundedBox>
           <mesh position={[0, 5.42, 0]}>
             <boxGeometry args={[0.78, 0.24, 0.78]} />
@@ -2744,7 +2591,7 @@ function ServiceBay({ group, lang, dark, quality, position }) {
           </mesh>
           <mesh position={[0, 0.18, 0]}>
             <boxGeometry args={[0.8, 0.36, 0.8]} />
-            <StoneMat color="#3E6350" />
+            <StoneMat color="#5C6B74" />
           </mesh>
           <mesh position={[x > 0 ? -0.31 : 0.31, 2.8, 0]}>
             <boxGeometry args={[0.07, 4.9, 0.07]} />
@@ -2753,7 +2600,7 @@ function ServiceBay({ group, lang, dark, quality, position }) {
         </group>
       ))}
       <RoundedBox args={[4.9, 0.6, 0.6]} radius={0.1} position={[0, 5.85, 0]} castShadow>
-        <StoneMat color="#4E7A5E" />
+        <StoneMat color="#8A948C" />
       </RoundedBox>
       <mesh position={[0, 6.24, 0]} castShadow>
         <boxGeometry args={[5.2, 0.2, 0.85]} />
@@ -2883,7 +2730,7 @@ function SkillsReactor({ skills, lang, dark, quality }) {
     <group position={[0, 0, -2]}>
       <mesh position={[0, 0.4, 0]} receiveShadow>
         <cylinderGeometry args={[2.1, 2.7, 0.8, 10]} />
-        <StoneMat color="#4E7A5E" />
+        <StoneMat color="#8A948C" />
       </mesh>
       <mesh position={[0, 0.86, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[2.18, 0.09, 8, 40]} />
@@ -2969,7 +2816,7 @@ function JourneyBridge({ timeline, lang, dark, quality }) {
         return (
           <group key={`${item.year || i}-${i}`} position={[x, 0.44, -15]}>
             <RoundedBox args={[1.15, height, 1.15]} radius={0.08} position={[0, height / 2, 0]} castShadow>
-              <StoneMat color="#4E7A5E" />
+              <StoneMat color="#8A948C" />
             </RoundedBox>
             <mesh position={[0, height + 0.02, 0]}>
               <boxGeometry args={[1.42, 0.2, 1.42]} />
@@ -3068,7 +2915,7 @@ function CoworkerOrb({ coworker, lang, dark, position, onSelect, onZoneClick }) 
     <group position={position}>
       <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.95, 1.2, 0.9, 10]} />
-        <StoneMat color="#4E7A5E" />
+        <StoneMat color="#8A948C" />
       </mesh>
       <Float speed={1.5} rotationIntensity={0.06} floatIntensity={0.6}>
         <group
@@ -3164,7 +3011,7 @@ function BlogKiosk({ lang, dark, quality }) {
   return (
     <group position={[-10, 0, -25]}>
       <RoundedBox args={[4.6, 2.9, 3.2]} radius={0.12} position={[0, 1.45, 0]} castShadow receiveShadow>
-        <StoneMat color="#4E7A5E" />
+        <StoneMat color="#8A948C" />
       </RoundedBox>
       <mesh position={[0, 2.98, 0]} castShadow>
         <boxGeometry args={[5.05, 0.24, 3.65]} />
@@ -3223,7 +3070,7 @@ function ContactTower({ lang, dark, quality }) {
       <GlbSlot name="contact-tower">
       <mesh position={[0, 0.5, 0]} receiveShadow>
         <cylinderGeometry args={[2.6, 3.3, 1, 12]} />
-        <StoneMat color="#4E7A5E" />
+        <StoneMat color="#8A948C" />
       </mesh>
       <mesh position={[0, 1.06, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[2.62, 0.11, 8, 40]} />
@@ -3231,7 +3078,7 @@ function ContactTower({ lang, dark, quality }) {
       </mesh>
       <mesh position={[0, 6, 0]} castShadow>
         <cylinderGeometry args={[1.15, 2.05, 11, 24]} />
-        <StoneMat color="#4E7A5E" roughness={0.72} />
+        <StoneMat color="#8A948C" roughness={0.72} />
       </mesh>
       {[3.2, 6.4, 9.4].map((y, i) => (
         <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
@@ -3294,7 +3141,9 @@ function Rover({ items, shared, dark, quality }) {
   const joystick = useRef({ x: 0, y: 0 })
   const nearTimer = useRef(0)
   const speedRef = useRef(0)
-  const layout = useMemo(() => monitorLayout(items.length), [items.length])
+  const layout = useMemo(() => items.map((_, i) => ({
+    position: [-30 + [-6.45, -2.15, 2.15, 6.45][i % 4], 0, -6.5],
+  })), [items])
 
   useEffect(() => {
     if (!active) {
@@ -3572,7 +3421,7 @@ function RendererTuning({ dark, quality }) {
     // frame and Bloom only added halos, so removing both must not
     // leave the scene darker — centre frame ends up brighter.
     gl.toneMapping = THREE.ACESFilmicToneMapping
-    gl.toneMappingExposure = dark ? 1.22 : 1.06
+    gl.toneMappingExposure = dark ? 1.42 : 1.1
     gl.outputColorSpace = THREE.SRGBColorSpace
     gl.setClearColor(dark ? '#0B1422' : '#DCE8F2')
   }, [gl, dark])
@@ -3878,7 +3727,7 @@ function StudioEnvironment({ dark }) {
   if (dark) {
     // Real dusk HDRI (CC0, docs/CAMPUS-ASSETS.md) — glass reflections
     // pick up the blue-hour sky; background stays the scene colour.
-    return <Environment files="/env/dusk.hdr" environmentIntensity={0.55} />
+    return <Environment files="/env/dusk.hdr" environmentIntensity={0.9} />
   }
   return (
     <Environment key={dark ? 'dark' : 'light'} resolution={128} frames={1}
@@ -3917,14 +3766,14 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       <RendererTuning dark={dark} quality={quality} />
       <StudioEnvironment dark={dark} />
       <FpsGovernor onFps={onFps} />
-      <hemisphereLight args={[dark ? '#8FB4E0' : '#EFF5FC', dark ? '#2B2620' : '#B8AE9C', dark ? 0.68 : 1.0]} />
-      <ambientLight intensity={dark ? 0.2 : 0.36} />
+      <hemisphereLight args={[dark ? '#8FB4E0' : '#EFF5FC', dark ? '#2B2620' : '#B8AE9C', dark ? 0.9 : 1.05]} />
+      <ambientLight intensity={dark ? 0.3 : 0.38} />
       {/* Key light — the only shadow caster, high quality only, small map,
        * tight frustum; casters are the big forms (trees instanced, towers,
        * monitors, rover), never labels/glow/sprites. */}
       <directionalLight
         position={[24, 34, 18]}
-        intensity={dark ? 1.65 : 2.6}
+        intensity={dark ? 2.0 : 2.7}
         color={dark ? '#FFE9BE' : '#FFF6E0'}
         castShadow={quality === 'high'}
         shadow-mapSize={[2048, 2048]}
@@ -3955,7 +3804,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         size={dark ? 3.2 : 2.2}
         speed={0.32}
         color={dark ? LIME : GOLD}
-        opacity={dark ? 0.75 : 0.5}
+        opacity={dark ? 0.35 : 0.4}
       />
       {goldCount > 0 && (
         <Sparkles
@@ -3981,9 +3830,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       {/* Interactive zone objects relocated onto the campus plan
           (wrapper transform maps each legacy centre to its building;
           live bezel iframe corners ride group.matrixWorld). */}
-      <group position={[-17.25, 0, -8.8]} scale={0.85}>
-        <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
-      </group>
+      <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
       <group position={[16.5, 0, -9.2]} scale={0.9}>
         <ServicesBays services={services} lang={lang} dark={dark} quality={quality} />
       </group>
@@ -4015,8 +3862,8 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       )}
       {/* Medium has no shadow map, so a cheap 256px contact-shadow pass
        * grounds the rover/buildings; high uses real shadows, low neither. */}
-      {quality === 'medium' && (
-        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.025, 0]} scale={104} far={16} blur={2.6} opacity={dark ? 0.36 : 0.26} resolution={256} color="#04150E" />
+      {quality !== 'low' && (
+        <ContactShadows key={dark ? 'dark' : 'light'} frames={1} position={[0, 0.025, 0]} scale={112} far={18} blur={2.6} opacity={dark ? 0.45 : 0.3} resolution={256} color="#040A14" />
       )}
     </>
   )
@@ -4133,7 +3980,7 @@ export default function World3D({
       onCreated={({ gl }) => {
         maxAnisotropy = gl.capabilities.getMaxAnisotropy()
         gl.toneMapping = THREE.ACESFilmicToneMapping
-        gl.toneMappingExposure = dark ? 1.22 : 1.06
+        gl.toneMappingExposure = dark ? 1.42 : 1.1
         gl.outputColorSpace = THREE.SRGBColorSpace
         gl.setClearColor(dark ? '#0B1422' : '#DCE8F2')
       }}

@@ -15,7 +15,7 @@ export const CAMPUS_ZONE_CENTERS = {
 }
 export const CAMPUS_ZONE_VIEWS = {
   home: { pos: [0, 27, 74], target: [0, 3.5, -8] },
-  projects: { pos: [-30, 10, 22], target: [-30, 3.2, -8] },
+  projects: { pos: [-30, 7.5, 15], target: [-30, 4.6, -8.5] },
   services: { pos: [30, 10, 22], target: [30, 3.2, -8] },
   skills: { pos: [30, 9, 42], target: [30, 3.4, 17] },
   journey: { pos: [24, 8, 20], target: [38, 2.6, 6] },

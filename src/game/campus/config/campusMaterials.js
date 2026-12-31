@@ -94,9 +94,9 @@ export const paversTexture = () => canvasTexture('campus-pavers', 512, 512, (ctx
 export const interiorTexture = (variant = 0) => canvasTexture(
   `campus-interior-${variant}`, 512, 256, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, 0, h)
-    grad.addColorStop(0, '#3A2E20')
-    grad.addColorStop(0.55, '#57432C')
-    grad.addColorStop(1, '#2C2115')
+    grad.addColorStop(0, '#FFE9C0')
+    grad.addColorStop(0.5, '#FFD79A')
+    grad.addColorStop(1, '#C98F52')
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, w, h)
     let s = 31 + variant * 17
@@ -105,12 +105,19 @@ export const interiorTexture = (variant = 0) => canvasTexture(
     for (let i = 0; i < 4; i += 1) {
       const x = 36 + i * 122 + rnd() * 18
       const glow = ctx.createRadialGradient(x + 40, 26, 2, x + 40, 26, 86)
-      glow.addColorStop(0, 'rgba(255,216,160,0.85)')
+      glow.addColorStop(0, 'rgba(255,240,210,0.95)')
       glow.addColorStop(1, 'rgba(255,216,160,0)')
       ctx.fillStyle = glow
       ctx.fillRect(x - 50, 0, 180, 120)
       ctx.fillStyle = '#FFE9C4'
       ctx.fillRect(x, 20, 80, 5)
+    }
+    /* room variation: some bays dark, some cool-white (reference) */
+    for (let i = 0; i < 6; i += 1) {
+      const r = rnd()
+      if (r < 0.22) { ctx.fillStyle = 'rgba(24,34,48,0.88)'; ctx.fillRect(i * 86, 0, 82, h) }
+      else if (r < 0.42) { ctx.fillStyle = 'rgba(214,232,248,0.55)'; ctx.fillRect(i * 86, 0, 82, h) }
+      ctx.fillStyle = 'rgba(40,30,18,0.55)'; ctx.fillRect(i * 86 + 82, 0, 4, h)
     }
     /* desks + monitors */
     for (let i = 0; i < 5; i += 1) {
@@ -198,16 +205,16 @@ function pbrSet(set, repeat, fallback, tint, roughness = 1) {
 
 /* Shared material props (spread onto meshStandard/PhysicalMaterial). */
 export const MAT = {
-  concrete: (repeat = [3, 2]) => pbrSet('concrete', repeat, concreteTexture, '#D8D4C9', 0.92),
+  concrete: (repeat = [3, 2]) => pbrSet('concrete', repeat, concreteTexture, '#FFF3DF', 0.9),
   charcoalMetal: { color: PALETTE.charcoal, roughness: 0.42, metalness: 0.72 },
   smokedGlass: (dark) => ({
-    color: PALETTE.smokedGlass,
-    roughness: 0.1, metalness: 0.15,
-    envMapIntensity: dark ? 1.5 : 1.1,
-    transparent: true, opacity: dark ? 0.44 : 0.4,
+    color: '#1C364E',
+    roughness: 0.06, metalness: 0.2,
+    envMapIntensity: dark ? 2.4 : 1.4,
+    transparent: true, opacity: dark ? 0.3 : 0.34,
   }),
-  asphalt: (repeat = [14, 14]) => pbrSet('asphalt', repeat, asphaltTexture, '#9AA3AE', 0.98),
-  pavers: (repeat = [18, 18]) => pbrSet('pavers', repeat, paversTexture, '#E4E0D2', 0.94),
+  asphalt: (repeat = [14, 14]) => ({ ...pbrSet('asphalt', repeat, asphaltTexture, '#C7D2DE', 0.5), metalness: 0.08, envMapIntensity: 1.5 }),
+  pavers: (repeat = [18, 18]) => pbrSet('pavers', repeat, paversTexture, '#FFFFFF', 0.88),
   limestoneTrim: { color: PALETTE.limestone, roughness: 0.8, metalness: 0.02 },
   goldTrim: { color: PALETTE.gold, roughness: 0.38, metalness: 0.8 },
   shrub: { color: PALETTE.shrub, roughness: 0.95, metalness: 0 },

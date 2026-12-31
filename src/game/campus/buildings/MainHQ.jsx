@@ -109,6 +109,10 @@ export default function MainHQ({ lang, dark, quality }) {
 
   return (
     <group position={MAIN_HQ.position}>
+      <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+        <planeGeometry args={[W + 4, D + 4]} />
+        <meshBasicMaterial color="#05090F" transparent opacity={dark ? 0.42 : 0.22} depthWrite={false} />
+      </mesh>
       {/* Concrete core / frame */}
       <mesh position={[0, H / 2, 0]} castShadow={high} receiveShadow>
         <boxGeometry args={[W, H, D]} />
@@ -157,7 +161,7 @@ export default function MainHQ({ lang, dark, quality }) {
           <mesh position={[side * (W / 2 + 0.18), H / 2, D / 2 + 0.22]}>
             <planeGeometry args={[1.1, H]} />
             <meshBasicMaterial color={PALETTE.interiorWarm} transparent
-              opacity={dark ? 0.16 : 0.05} depthWrite={false} />
+              opacity={dark ? 0.36 : 0.08} depthWrite={false} />
           </mesh>
           <mesh position={[side * (W / 2 + 0.18), 0.22, D / 2 + 0.55]}>
             <boxGeometry args={[0.5, 0.22, 0.3]} />
@@ -201,7 +205,7 @@ export default function MainHQ({ lang, dark, quality }) {
       {[-1.35, 1.35].map((x) => (
         <mesh key={`door-${x}`} position={[x, 1.45, D / 2 + 0.2]}>
           <planeGeometry args={[2.4, 2.9]} />
-          <meshPhysicalMaterial {...MAT.smokedGlass(dark)} opacity={0.42} />
+          <meshPhysicalMaterial {...MAT.smokedGlass(dark)} opacity={0.3} />
         </mesh>
       ))}
       <mesh position={[0, 3.35, D / 2 + 1.15]} castShadow={high}>
