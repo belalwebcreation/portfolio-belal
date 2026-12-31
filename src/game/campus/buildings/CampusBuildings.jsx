@@ -82,7 +82,7 @@ const LED_PREVIEWS = ['royal-bangla', 'rajshahi-bazar', 'swad-ghor', 'business-d
 function Skybridge({ dark, quality }) {
   const high = quality === 'high'
   return (
-    <group position={[15.6, 8.4, -17]} rotation={[0, -Math.atan2(6, 7.2), 0]}>
+    <group position={[17.8, 9.6, -17]} rotation={[0, -Math.atan2(6, 7.2), 0]}>
       <mesh castShadow={high}>
         <boxGeometry args={[10.4, 2.5, 2.6]} />
         <meshPhysicalMaterial {...MAT.smokedGlass(dark)} />
@@ -148,7 +148,7 @@ export function Instanced({ items, castShadow = false, receiveShadow = false, ch
  * with warm interior cards, mullion grid, sign panel, parapet,
  * rooftop solar/HVAC/green roof. Front faces +z (south). */
 function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome = false, ledWall = false, greenRoof = false, signY = null, signScale = 1 }) {
-  const { position, width: W, depth: D, height: H } = spec
+  const { position, width: W, depth: D, height: H, rotationY = 0 } = spec
   const high = quality === 'high'
   const floors = Math.max(2, Math.round(H / 3.1))
   const fh = H / floors
@@ -174,7 +174,7 @@ function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome
   }, [W, D, H, floors, fh])
 
   return (
-    <group position={position}>
+    <group position={position} rotation={[0, rotationY, 0]}>
       <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
         <planeGeometry args={[W + 3.4, D + 3.4]} />
         <meshBasicMaterial color="#05090F" transparent opacity={dark ? 0.42 : 0.22} depthWrite={false} />
@@ -262,24 +262,28 @@ function GlassBuilding({ spec, sign, sub, icon, dark, quality, variant = 0, dome
         </mesh>
       ))}
       {ledWall && (
-        <group position={[W / 4 + 0.4, H - 3.4, D / 2 + 0.55]} rotation={[0, -0.1, 0]}>
-          {/* Bright white-blue curved LED backing */}
+        <group position={[W / 4 + 0.4, H - 3.4, D / 2 + 0.55 - 9.5]}>
+          {/* Bright white-blue curved LED banner right of the sign.
+              Cylinder theta 0 faces +z, so the segment is centred on
+              -0.525..+0.525 (front); the old 0.82PI start faced the
+              backing into the building. Centre sits 9.5 behind the
+              facade so the arc surface lands at D/2 + 0.55. The
+              clickable project screens (World3D ProjectsPlaza) sit
+              in 2 rows on this banner. */}
           <mesh>
-            <cylinderGeometry args={[9.5, 9.5, 3.6, 24, 1, true, Math.PI * 0.82, Math.PI * 0.36]} />
-            <meshBasicMaterial map={ledTex} toneMapped={false} side={THREE.DoubleSide} />
+            <cylinderGeometry args={[9.5, 9.5, 3.6, 32, 1, true, -0.525, 1.05]} />
+            <meshBasicMaterial map={ledTex} toneMapped={false} side={THREE.FrontSide} />
           </mesh>
-          {/* Existing project preview images on the LED wall */}
-          {LED_PREVIEWS.map((tex, i) => {
-            const a = -0.42 + i * 0.28
-            return (
-              <mesh key={`led-preview-${i}`}
-                position={[Math.sin(a) * 9.62, 0, Math.cos(a) * 9.62 - 9.5]}
-                rotation={[0, a, 0]}>
-                <planeGeometry args={[2.45, 1.95]} />
-                <meshBasicMaterial map={tex} toneMapped={false} />
-              </mesh>
-            )
-          })}
+          <mesh position={[0, 1.86, 0]}>
+            <cylinderGeometry args={[9.56, 9.56, 0.12, 32, 1, true, -0.525, 1.05]} />
+            <meshStandardMaterial color={PALETTE.gold} emissive={PALETTE.gold}
+              emissiveIntensity={dark ? 1.1 : 0.3} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, -1.86, 0]}>
+            <cylinderGeometry args={[9.56, 9.56, 0.12, 32, 1, true, -0.525, 1.05]} />
+            <meshStandardMaterial color={PALETTE.gold} emissive={PALETTE.gold}
+              emissiveIntensity={dark ? 1.1 : 0.3} side={THREE.DoubleSide} />
+          </mesh>
         </group>
       )}
       {/* Entrance canopy + warm wash */}
@@ -650,7 +654,7 @@ export default function CampusBuildings({ lang, dark, quality }) {
   const bn = lang === 'bn'
   return (
     <group>
-      <GlassBuilding spec={BUILDINGS.projects} dark={dark} quality={quality} variant={0}
+      <GlassBuilding spec={BUILDINGS.projects} dark={dark} quality={quality} variant={0} ledWall
         sign={bn ? 'প্রজেক্ট প্যাভিলিয়ন' : 'Projects Pavilion'} icon="▣"
         signY={10.05} signScale={0.58} />
       <GlassBuilding spec={BUILDINGS.services} dark={dark} quality={quality} variant={1}

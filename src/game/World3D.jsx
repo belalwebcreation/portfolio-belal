@@ -2260,7 +2260,7 @@ function screenHomography(corners, width, height) {
   return `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,1)`
 }
 
-function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, tilt = 0, plaque, wallMounted = false, onSelect, onZoneClick }) {
+function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, tilt = 0, plaque, wallMounted = false, screenScale = 1, onSelect, onZoneClick }) {
   const texture = useMonitorTexture(item, lang)
   // Mutable ref, not React state: hover/zoom must never re-render.
   const hoveredRef = useRef(false)
@@ -2382,6 +2382,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     // rides in group.matrixWorld via position[1]).
     const cosT = Math.cos(tilt); const sinT = Math.sin(tilt)
     const corners = [[-1.525, 1.22], [1.525, 1.22], [1.525, -1.22], [-1.525, -1.22]]
+      .map(([lx, ly]) => [lx * screenScale, ly * screenScale])
       .map(([lx, ly]) => {
         scratch.v.set(lx, 2.75 + ly * cosT - 0.21 * sinT, ly * sinT + 0.21 * cosT)
           .applyMatrix4(group.matrixWorld).project(camera)
@@ -2454,7 +2455,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
         }}
         onPointerOut={() => { hoveredRef.current = false; setPointer(false) }}
       >
-        <RoundedBox args={[3.3, 2.65, 0.16]} radius={0.07} castShadow>
+        <RoundedBox args={[3.3 * screenScale, 2.65 * screenScale, 0.16]} radius={0.07} castShadow>
           <GlassMat quality={quality} matRef={bezelMat}
             color={EMERALD} emissive={LIME} emissiveIntensity={0.04} />
         </RoundedBox>
@@ -2462,23 +2463,23 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
             against glow/sheen and shimmered); toneMapped softens whites
             under the Bloom threshold. Bezel front z=0.08, screen 0.14. */}
         <mesh position={[0, 0, 0.14]}>
-          <planeGeometry args={[3.05, 2.44]} />
+          <planeGeometry args={[3.05 * screenScale, 2.44 * screenScale]} />
           <meshBasicMaterial ref={screenMat} map={texture} toneMapped={false}
             transparent={dimmed || isLive} opacity={dimmed ? 0.42 : 1} />
         </mesh>
         <mesh position={[0, 0, 0.2]} renderOrder={5}>
-          <planeGeometry args={[3.05, 2.44]} />
+          <planeGeometry args={[3.05 * screenScale, 2.44 * screenScale]} />
           <meshBasicMaterial ref={sheenMat} map={sheenTexture()} transparent
             opacity={dark ? 0.5 : 0.3}
             blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
-        <mesh position={[0, -1.48, 0.02]}>
-          <boxGeometry args={[1.1, 0.13, 0.13]} />
+        <mesh position={[0, -1.48 * screenScale, 0.02]}>
+          <boxGeometry args={[1.1 * screenScale, 0.13, 0.13]} />
           <meshStandardMaterial color={item.kind === 'demo' ? GOLD : LIME} emissive={item.kind === 'demo' ? GOLD : LIME} emissiveIntensity={dark ? 0.95 : 0.5} />
         </mesh>
         {quality === 'high' && (
-          <GlowSprite position={[0, -1.48, 0.35]} color={item.kind === 'demo' ? GOLD : LIME}
-            scale={2} opacity={0.4} dark={dark} />
+          <GlowSprite position={[0, -1.48 * screenScale, 0.35]} color={item.kind === 'demo' ? GOLD : LIME}
+            scale={2 * screenScale} opacity={0.4} dark={dark} />
         )}
       </group>
     </group>
@@ -2487,40 +2488,32 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
 
 function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, onZoneClick }) {
   const filtering = filter && filter !== 'all'
-  /* Screens live IN the Projects Pavilion (centre [-30,-14], front
-   * face z=-8.5) as a curved LED gallery wall like the reference —
-   * no amphitheater monitors standing outside the building. Absolute
-   * world positions (no wrapper transform) so the live-bezel iframe
-   * centre/corner maths stays exact. */
+  /* Screens sit in 2 rows of small displays inside the curved LED
+   * banner right of the pavilion sign (CampusBuildings ledWall,
+   * banner centre local x 5.9, y 7.6, arc surface z D/2+0.55) —
+   * no 18.6x9.3 black wall, no 12-monitor grid covering the glass.
+   * Pavilion is angled rotationY 0.12 toward campus centre, so
+   * local banner coords are rotated into world here; absolute
+   * positions keep live-bezel iframe centre/corner maths exact. */
   const layout = useMemo(() => items.map((_, i) => {
-    const col = i % 4
-    const row = Math.floor(i / 4)
-    const dx = [-6.45, -2.15, 2.15, 6.45][col]
-    const cy = [1.95, 4.8, 7.65][row] ?? 1.95 + row * 2.85
+    const col = i % 6
+    const row = Math.floor(i / 6)
+    const rot = 0.12
+    const dx = 5.9 + (col - 2.5) * 1.62
+    const dz = 6.3 - (dx - 5.9) * (dx - 5.9) * 0.045
+    const cy = [8.3, 6.95][row] ?? 8.3 - row * 1.35
     return {
-      position: [-30 + dx, cy - 2.75, -8.02 - dx * dx * 0.011],
-      rotationY: -dx * 0.032,
+      position: [
+        -30 + dx * Math.cos(rot) + dz * Math.sin(rot),
+        cy - 2.75,
+        -14 - dx * Math.sin(rot) + dz * Math.cos(rot),
+      ],
+      rotationY: rot + (dx - 5.9) * 0.09,
       tilt: 0,
     }
   }), [items])
   return (
     <group>
-      {/* Curved LED gallery backing + frame on the pavilion facade */}
-      <mesh position={[-30, 4.8, -8.62]} castShadow={quality === 'high'}>
-        <boxGeometry args={[18.6, 9.3, 0.35]} />
-        <meshStandardMaterial color="#101826" roughness={0.35} metalness={0.55}
-          emissive="#0E2236" emissiveIntensity={dark ? 0.55 : 0.12} />
-      </mesh>
-      <mesh position={[-30, 9.52, -8.35]}>
-        <boxGeometry args={[18.6, 0.12, 0.12]} />
-        <meshStandardMaterial color={GOLD} emissive={GOLD}
-          emissiveIntensity={dark ? 1.2 : 0.35} roughness={0.4} metalness={0.6} />
-      </mesh>
-      <mesh position={[-30, 0.12, -8.35]}>
-        <boxGeometry args={[18.6, 0.12, 0.12]} />
-        <meshStandardMaterial color={GOLD} emissive={GOLD}
-          emissiveIntensity={dark ? 1.2 : 0.35} roughness={0.4} metalness={0.6} />
-      </mesh>
       {items.map((item, i) => {
         const matched = itemMatchesFilter(item, filter, lang)
         return (
@@ -2536,6 +2529,7 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
             rotationY={layout[i].rotationY}
             tilt={0}
             wallMounted
+            screenScale={0.48}
             onSelect={onSelectProject}
             onZoneClick={onZoneClick}
           />
@@ -2544,10 +2538,10 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
       {items.length === 0 && (
         <LabelPlane
           title={lang === 'bn' ? 'প্রজেক্ট আসছে শীঘ্রই' : 'Projects coming soon'}
-          width={5} height={1.6} position={[-30, 4.8, -7.6]}
+          width={5} height={1.6} position={[-24.5, 7.6, -7.4]}
         />
       )}
-      <WarmBounce position={[-30, 0, -4.5]} dark={dark} quality={quality} scale={10} />
+      <WarmBounce position={[-27, 0, -4.5]} dark={dark} quality={quality} scale={10} />
     </group>
   )
 }
@@ -3831,25 +3825,16 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
           (wrapper transform maps each legacy centre to its building;
           live bezel iframe corners ride group.matrixWorld). */}
       <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
-      <group position={[16.5, 0, -9.2]} scale={0.9}>
-        <ServicesBays services={services} lang={lang} dark={dark} quality={quality} />
-      </group>
-      <group position={[30, 0, 19.5]} scale={0.75}>
-        <SkillsReactor skills={skills} lang={lang} dark={dark} quality={quality} />
-      </group>
-      <group position={[38, 0, 6]} rotation={[0, -Math.PI / 2, 0]} scale={0.6}>
-        <group position={[15, 0, 15]}>
-          <JourneyBridge timeline={timeline} lang={lang} dark={dark} quality={quality} />
-        </group>
-      </group>
-      <group position={[-42, 0, 29.2]} scale={0.8}>
+      {/* Legacy fantasy objects (ServicesBays, SkillsReactor,
+          JourneyBridge, ContactTower) are no longer rendered — those
+          zones live in their campus buildings + drawers. Team lounge
+          and blog kiosk stay in the south courtyard, moved clear of
+          the relocated Team building [-27,0,23] 19x10. */}
+      <group position={[-39, 0, 41]} scale={0.8}>
         <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
       </group>
-      <group position={[-5, 0, 54]}>
+      <group position={[-3, 0, 54]}>
         <BlogKiosk lang={lang} dark={dark} quality={quality} />
-      </group>
-      <group position={[10, 0, 3]} scale={0.6}>
-        <ContactTower lang={lang} dark={dark} quality={quality} />
       </group>
       <Rover items={items} shared={shared} dark={dark} quality={quality} />
       {earthMode ? (
