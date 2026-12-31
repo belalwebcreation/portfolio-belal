@@ -118,7 +118,7 @@ function HoverOutline({ w, h, y, label }) {
 }
 const DISPLAYS = [
   { zone: 'projects', at: [-30, -6], r: 11 }, { zone: 'services', at: [30, -6], r: 11 },
-  { zone: 'skills', at: [40, -24], r: 8 }, { zone: 'journey', at: [20, 22], r: 7 },
+  { zone: 'skills', at: [0, 30], r: 8.5 }, { zone: 'journey', at: [20, 22], r: 7 },
   { zone: 'team', at: [38, 16], r: 8 }, { zone: 'blog', at: [-38, 16], r: 7 },
 ]
 function LightLines() {
@@ -273,90 +273,131 @@ function SkillLabel({ name, on }) {
     </Billboard>
   )
 }
-/* Skills galaxy: spiral orbit rings + glowing labeled nodes around a
- * bright core, tilted toward the overview camera so it reads from
- * home (the old small panel hid behind the services frame). */
-function SkillsGalaxy({ skills, lang, quality, onZoneClick }) {
+/* Skills reactor (Belal's original): navy/cyan/lime plasma core on a tiered
+ * pedestal, tilted orbit rings, glowing white orbs with name labels.
+ * Front-centre foreground so it is the first thing seen, never
+ * hidden behind the services frame. Skills data arrives grouped
+ * ({items:[...]}), so flatten it — the old galaxy read group.name
+ * and every label came out blank. */
+function makePlasma() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vL;
+      void main(){ vN=normalize(normalMatrix*normal); vL=position;
+      vec4 mv=modelViewMatrix*vec4(position,1.0); vV=normalize(-mv.xyz);
+      gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vL;
+      float hash(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+      float noise(vec3 p){ vec3 i=floor(p); vec3 f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      void main(){
+        float fres=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2);
+        float churn=noise(vL*2.4+vec3(uTime*0.25,-uTime*0.32,uTime*0.18))
+                  +0.55*noise(vL*5.2-vec3(uTime*0.4));
+        vec3 col=mix(vec3(0.01,0.08,0.20),vec3(0.0,0.65,0.95),smoothstep(0.35,1.05,churn));
+        col=mix(col,vec3(0.84,0.95,0.36),smoothstep(0.95,1.35,churn)*0.8);
+        col+=vec3(0.0,0.81,1.0)*fres*1.3;
+        gl_FragColor=vec4(col*1.12,1.0); }`,
+  })
+}
+function SkillsReactor({ skills, lang, quality, dark, onZoneClick }) {
   const setSelectedSkill = useGameStore((s) => s.setSelectedSkill)
   const selected = useGameStore((s) => s.selectedSkill)
-  const spin = useRef(); const core = useRef()
+  const orbit = useRef(); const ringA = useRef(); const ringB = useRef(); const core = useRef()
+  const plasma = useMemo(makePlasma, [])
+  useDispose(plasma)
   useFrame(({ clock }, dt) => {
-    if (spin.current) spin.current.rotation.z += dt * 0.06
-    if (core.current) { const s = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.08; core.current.scale.setScalar(s) }
+    plasma.uniforms.uTime.value = clock.elapsedTime
+    if (orbit.current) orbit.current.rotation.y += dt * 0.16
+    if (ringA.current) { ringA.current.rotation.x += dt * 0.45; ringA.current.rotation.y += dt * 0.28 }
+    if (ringB.current) { ringB.current.rotation.z += dt * 0.36; ringB.current.rotation.y -= dt * 0.22 }
+    if (core.current) core.current.scale.setScalar(1 + Math.sin(clock.elapsedTime * 2) * 0.05)
   })
-  const list = (skills || []).slice(0, 14)
-  const rings = [3.1, 5.0, 6.9]
-  const nodes = list.map((sk, i) => {
-    const ring = i % 3; const r = rings[ring]
-    const a = (i / Math.max(list.length, 1)) * Math.PI * 2 * 1.7 + ring * 0.9
-    return { sk, name: t(sk.name || sk.title, lang), x: Math.cos(a) * r, y: Math.sin(a) * r * 0.62, r, a }
-  })
+  const names = useMemo(() => {
+    const flat = []
+    for (const g of skills || []) {
+      const items = g?.items || [g]
+      for (const item of items) {
+        const name = typeof item === 'string' ? item : t(item?.name || item?.title, lang)
+        if (name && !flat.includes(name)) flat.push(name)
+      }
+    }
+    return flat.slice(0, 12)
+  }, [skills, lang])
   const titleTex = useMemo(() => textTexture((x, w, h) => {
     x.clearRect(0, 0, w, h); x.font = '800 92px system-ui,sans-serif'; x.textAlign = 'center'
-    x.fillStyle = CYAN; x.fillText('✦', w / 2 - 190, 104)
-    x.fillStyle = WHITE; x.fillText(lang === 'bn' ? 'স্কিলস গ্যালাক্সি' : 'Skills Galaxy', w / 2 + 40, 104)
+    x.fillStyle = LIME; x.fillText('✦', w / 2 - 240, 104)
+    x.fillStyle = WHITE; x.fillText(lang === 'bn' ? 'স্কিলস রিঅ্যাক্টর' : 'Skills Reactor', w / 2 + 40, 104)
   }, 1024, 140), [lang])
   useDispose(titleTex)
   return (
-    <group position={[40, 10.5, -24]} rotation={[-0.12, -0.42, 0]}>
-      <mesh position={[0, 6.1, 0]} renderOrder={8}>
-        <planeGeometry args={[9.5, 1.3]} />
+    <group position={[0, 0, 30]}>
+      {/* tiered pedestal like the original */}
+      {[6.4, 5.1, 3.9].map((r, i) => (
+        <mesh key={r} position={[0, 0.3 + i * 0.44, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[r, r + 0.3, 0.6, 56]} />
+          <meshStandardMaterial color="#0C1B2A" metalness={0.8} roughness={0.26} envMapIntensity={1.6} />
+        </mesh>
+      ))}
+      {[6.45, 5.15].map((r, i) => (
+        <mesh key={r} position={[0, 0.62 + i * 0.44, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[r, 0.07, 10, 72]} />
+          <meshStandardMaterial color={i ? CYAN : LIME} emissive={i ? CYAN : LIME} emissiveIntensity={1.5} />
+        </mesh>
+      ))}
+      <mesh position={[0, 2.2, 0]} castShadow>
+        <cylinderGeometry args={[0.42, 0.75, 1.9, 12]} />
+        <meshStandardMaterial color={GOLD} metalness={0.85} roughness={0.3} emissive={GOLD} emissiveIntensity={0.25} />
+      </mesh>
+      <mesh position={[0, 10.6, 0]} renderOrder={8}>
+        <planeGeometry args={[10.5, 1.44]} />
         <meshBasicMaterial map={titleTex} transparent toneMapped={false} depthWrite={false} />
       </mesh>
-      <group ref={spin}>
-        {rings.map((r, i) => (
-          <mesh key={r} scale={[1, 0.62, 1]} renderOrder={3}>
-            <ringGeometry args={[r - 0.045, r + 0.045, 96]} />
-            <meshBasicMaterial color={i === 1 ? LIME : CYAN} transparent opacity={0.55} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
-          </mesh>
-        ))}
-        {/* spiral arm */}
-        {quality !== 'low' && Array.from({ length: 90 }).map((_, i) => {
-          const a = i * 0.24; const r = 0.7 + i * 0.075
-          return (
-            <mesh key={i} position={[Math.cos(a) * r, Math.sin(a) * r * 0.62, -0.15]} renderOrder={3}>
-              <circleGeometry args={[0.055 + (i % 5) * 0.016, 8]} />
-              <meshBasicMaterial color={i % 4 ? CYAN : LIME} transparent opacity={0.8} depthWrite={false} blending={THREE.AdditiveBlending} />
-            </mesh>
-          )
-        })}
-        {nodes.map(({ name, x, y }, i) => {
+      {/* navy/cyan/lime plasma core */}
+      <Float speed={1.5} rotationIntensity={0.1} floatIntensity={0.6}>
+        <mesh ref={core} position={[0, 5.6, 0]} material={plasma} castShadow
+          onClick={(e) => { e.stopPropagation(); onZoneClick?.('skills') }}
+          onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+          onPointerOut={() => { document.body.style.cursor = '' }}>
+          <sphereGeometry args={[2.05, quality === 'low' ? 28 : 44, quality === 'low' ? 28 : 44]} />
+        </mesh>
+      </Float>
+      <mesh ref={ringA} position={[0, 5.6, 0]}>
+        <torusGeometry args={[3.25, 0.08, 10, 72]} />
+        <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={dark ? 1.1 : 0.4} metalness={0.6} roughness={0.35} />
+      </mesh>
+      <mesh ref={ringB} position={[0, 5.6, 0]} rotation={[Math.PI / 3, 0, 0]}>
+        <torusGeometry args={[3.95, 0.06, 10, 72]} />
+        <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={dark ? 1.2 : 0.4} roughness={0.35} />
+      </mesh>
+      {/* orbiting glowing orbs, each with its skill name */}
+      <group ref={orbit}>
+        {names.map((name, i) => {
+          const a = (i / Math.max(names.length, 1)) * Math.PI * 2
           const on = selected === name
           return (
-            <group key={name + i} position={[x, y, 0.25]}>
-              {/* connecting line to core */}
-              <mesh position={[-x / 2, -y / 2, -0.2]} rotation={[0, 0, Math.atan2(y, x)]} renderOrder={2}>
-                <planeGeometry args={[Math.hypot(x, y), 0.035]} />
-                <meshBasicMaterial color={CYAN} transparent opacity={0.28} depthWrite={false} blending={THREE.AdditiveBlending} />
-              </mesh>
-              <mesh scale={on ? 1.45 : 1}
+            <group key={name} position={[Math.cos(a) * 6.3, 5.6 + Math.sin(i * 1.7) * 1.35, Math.sin(a) * 6.3]}>
+              <mesh scale={on ? 1.4 : 1}
                 onClick={(e) => { e.stopPropagation(); setSelectedSkill(on ? null : name); onZoneClick?.('skills') }}
                 onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
                 onPointerOut={() => { document.body.style.cursor = '' }}>
-                <icosahedronGeometry args={[0.52, 1]} />
-                <meshStandardMaterial color={on ? LIME : CYAN} emissive={on ? LIME : CYAN} emissiveIntensity={on ? 1.9 : 1.15} metalness={0.35} roughness={0.2} />
+                <sphereGeometry args={[0.62, 24, 24]} />
+                <meshStandardMaterial color={on ? LIME : WHITE} emissive={on ? LIME : CYAN}
+                  emissiveIntensity={on ? 1.9 : 1.25} metalness={0.2} roughness={0.2} />
               </mesh>
-              <mesh renderOrder={3}>
-                <circleGeometry args={[0.95, 24]} />
-                <meshBasicMaterial color={on ? LIME : CYAN} transparent opacity={0.16} depthWrite={false} blending={THREE.AdditiveBlending} />
-              </mesh>
+              <Billboard>
+                <mesh renderOrder={3}>
+                  <circleGeometry args={[1.25, 24]} />
+                  <meshBasicMaterial color={CYAN} transparent opacity={0.15} depthWrite={false} blending={THREE.AdditiveBlending} />
+                </mesh>
+              </Billboard>
               <SkillLabel name={name} on={on} />
             </group>
           )
         })}
       </group>
-      {/* bright core (outside spin so label stays readable) */}
-      <mesh ref={core} onClick={(e) => { e.stopPropagation(); onZoneClick?.('skills') }}
-        onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
-        onPointerOut={() => { document.body.style.cursor = '' }}>
-        <icosahedronGeometry args={[1.05, 2]} />
-        <meshStandardMaterial color={WHITE} emissive={CYAN} emissiveIntensity={1.7} metalness={0.3} roughness={0.15} />
-      </mesh>
-      <mesh renderOrder={3}>
-        <circleGeometry args={[2.1, 32]} />
-        <meshBasicMaterial color={CYAN} transparent opacity={0.14} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </mesh>
-      <pointLight intensity={26} color={CYAN} distance={30} decay={1.8} />
+      <pointLight position={[0, 6.2, 0]} intensity={dark ? 70 : 18} distance={34} decay={1.8} color={CYAN} />
     </group>
   )
 }
@@ -446,9 +487,9 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
           <meshBasicMaterial color="#04101E" transparent opacity={0.88} depthWrite={false} />
         </mesh>
       </CurvedFrame>
-      {/* skills galaxy rear-right, raised + tilted so it is visible
-          in the home overview (old panel hid behind services frame) */}
-      <SkillsGalaxy skills={skills} lang={lang} quality={quality} onZoneClick={onZoneClick} />
+      {/* skills reactor front-centre foreground (Belal's original),
+          never behind the services frame */}
+      <SkillsReactor skills={skills} lang={lang} quality={quality} dark={dark} onZoneClick={onZoneClick} />
       {/* innovation + journey front installations */}
       <FrontPanel position={[-20, 0, 22]} rotationY={0.42} accent={LIME}
         zone="services" title={lang === 'bn' ? 'ইনোভেশন প্রদর্শনী' : 'Innovation Exhibition'}
