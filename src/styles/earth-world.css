@@ -1273,8 +1273,8 @@
   .live-monitor-bar { gap: 2px; padding: 5px 6px; justify-content: center; }
   .live-monitor-bar__title { display: none; }
   .live-monitor-bar button,
-  .live-monitor-bar a { min-width: 38px; min-height: 38px; padding: 7°x; }
-  .earth-hire { padding: 7°x 9px; font-size: 12.5px; }
+  .live-monitor-bar a { min-width: 38px; min-height: 38px; padding: 7px; }
+  .earth-hire { padding: 7px 9px; font-size: 12.5px; }
   .earth-stats dd { font-size: 9px; }
 }
 
@@ -1310,4 +1310,165 @@
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
+}
+
+/* --- Mobile review fix (360x740 / 390x844 / 844x390) ---
+ * Landscape overlaps, small touch targets, duplicate WhatsApp and the
+ * portrait card+controls stack taking half the screen. Navy/cyan/lime
+ * only, no green. */
+.earth-pills-wrap { position: relative; min-width: 0; display: flex; }
+.earth-pills-wrap .earth-pills { flex: 1 1 auto; }
+.earth-pills-hint {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  display: none; place-items: center; width: 22px; height: 22px;
+  border-radius: 50%; pointer-events: none;
+  background: rgba(11, 29, 51, 0.85); color: #d6f35b;
+  font-size: 16px; font-weight: 900; line-height: 1;
+}
+.earth-card__minimize { width: 44px; height: 44px; }
+.earth-card__eyebrow { margin-right: 52px; }
+
+@media (max-width: 860px) {
+  .earth-pills-wrap { grid-area: pills; }
+}
+@media (max-width: 640px) {
+  /* Swipe hint stays visible until the pill row is scrolled to its end
+   * (Contact reachable), then it fades out. */
+  .earth-pills-hint { display: grid; opacity: 1; transition: opacity 0.2s ease; }
+  .earth-pills-wrap.is-end .earth-pills-hint { opacity: 0; }
+  .earth-pills { padding-right: 30px; }
+  .earth-pills button { min-height: 44px; }
+  .earth-hire { min-height: 44px; }
+
+  /* 44px touch targets: dots scroll sideways on very narrow phones
+   * instead of shrinking below 44px. */
+  .earth-dots {
+    max-width: calc(100vw - 16px);
+    overflow-x: auto; scrollbar-width: none;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 6px; gap: 0;
+  }
+  .earth-dots::-webkit-scrollbar { display: none; }
+  .earth-dots button { width: 44px; height: 44px; flex: 0 0 44px; }
+  .earth-card__compact .earth-icon-button { width: 44px; height: 44px; }
+
+  /* Duplicate WhatsApp removed on phones: the floating round button
+   * stays, the card keeps View Work + CV in one row. */
+  .earth-card__whatsapp { display: none; }
+  .earth-card {
+    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+    max-height: 30dvh; padding: 10px 12px;
+  }
+  .earth-card h1 { font-size: 18px; padding-right: 48px; }
+  .earth-card__eyebrow { margin-bottom: 6px; font-size: 11px; }
+  .earth-stats { margin-top: 8px; gap: 4px; }
+  .earth-stats div { padding: 5px 4px; }
+  .earth-stats dt { font-size: 13px; }
+  .earth-card__actions { margin-top: 8px; flex-wrap: nowrap; }
+  .earth-card__actions .earth-cta,
+  .earth-card__actions .earth-ghost-button { min-height: 44px; padding: 8px 12px; }
+  .earth-drawer { bottom: calc(122px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 236px); }
+}
+@media (max-width: 360px) {
+  .earth-dots button { width: 44px; height: 44px; flex-basis: 44px; }
+}
+
+/* Phone landscape (short height): one-row topbar, no dots (pills carry
+ * navigation), skip-intro below the topbar clear of the AI button,
+ * card starts minimized (JS) and expands as a side sheet with sticky
+ * actions so View Work / WhatsApp / CV are always reachable. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .earth-topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "brand pills actions";
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    gap: 8px; padding: 6px 8px; border-radius: 16px;
+  }
+  .earth-brand__words { display: none; }
+  .earth-brand__mark { width: 36px; height: 36px; }
+  .earth-pills-wrap { grid-area: pills; }
+  .earth-pills { padding-right: 30px; }
+  .earth-pills button { min-height: 44px; padding: 7px 12px; font-size: 13px; }
+  .earth-pills-hint { display: grid; }
+  .earth-pills-wrap.is-end .earth-pills-hint { opacity: 0; }
+  .earth-topbar__actions .earth-icon-button { width: 40px; height: 40px; }
+  .earth-hire { min-height: 44px; padding: 7px 12px; font-size: 13px; }
+  .earth-mode .signin-prompt { top: calc(68px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
+
+  .earth-dots { display: none; }
+  .earth-skip-intro {
+    top: calc(68px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: auto; min-height: 44px; padding: 8px 16px; font-size: 13px;
+  }
+
+  .earth-card {
+    left: calc(10px + env(safe-area-inset-left, 0px)); right: auto;
+    top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: min(340px, calc(100vw - 150px));
+    max-height: calc(100dvh - 140px);
+    padding: 12px 14px; border-radius: 18px;
+  }
+  .earth-card.is-compact { width: min(300px, calc(100vw - 150px)); padding: 8px 10px 8px 14px; }
+  .earth-card__compact .earth-icon-button { width: 44px; height: 44px; }
+  .earth-card h1 { font-size: 19px; padding-right: 48px; }
+  .earth-card__intro { display: none; }
+  .earth-stats { grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 8px; }
+  .earth-stats div { padding: 6px 5px; }
+  .earth-stats dt { font-size: 14px; }
+  .earth-stats dd { font-size: 9.5px; }
+  .earth-card__actions {
+    position: sticky; bottom: -12px; margin-top: 10px; padding: 8px 0 2px;
+    background: var(--earth-glass-strong, var(--earth-glass));
+  }
+  .earth-card__actions .earth-cta,
+  .earth-card__actions .earth-ghost-button { min-height: 44px; padding: 8px 12px; font-size: 13px; }
+
+  .earth-controls {
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 150px);
+  }
+  .earth-hint { display: none; }
+  .earth-controls__row { flex-wrap: nowrap; gap: 6px; }
+  .earth-controls__row .earth-reset { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+  .earth-reset__label { display: none; }
+  .earth-controls__row .earth-icon-button { width: 44px; height: 44px; }
+  .earth-quality { min-height: 44px; }
+
+  .earth-whatsapp-pill {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: 48px; height: 48px; min-height: 48px; padding: 0;
+    justify-content: center; border-radius: 50%;
+  }
+  .earth-whatsapp-pill span { display: none; }
+  .earth-mode .belal-ai {
+    right: calc(66px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .earth-mode .belal-ai__launcher,
+  .earth-mode .belal-ai__launcher.is-open { width: 48px; height: 48px; }
+  .earth-mode .belal-ai__panel {
+    position: fixed; left: auto;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    width: min(400px, calc(100vw - 20px));
+    height: calc(100dvh - 140px); min-height: 0; max-height: calc(100dvh - 140px);
+  }
+
+  .earth-drawer {
+    top: calc(68px + env(safe-area-inset-top, 0px));
+    left: auto; right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: min(420px, calc(100vw - 380px)); min-width: 300px;
+    max-height: none; border-radius: 18px;
+  }
+  .live-monitor-panel.is-phone-sheet {
+    top: calc(68px + env(safe-area-inset-top, 0px)) !important;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .live-monitor-bar { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 }

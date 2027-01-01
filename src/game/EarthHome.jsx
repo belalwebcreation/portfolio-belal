@@ -404,6 +404,8 @@ export default function EarthHome({
   const [attempt, setAttempt] = useState(0)
   const [chunkReady, setChunkReady] = useState(false)
   const [intro, setIntro] = useState(false)
+  const [shortLandscape, setShortLandscape] = useState(false)
+  const [pillsAtEnd, setPillsAtEnd] = useState(false)
   const [assetProgress, setAssetProgress] = useState(null)
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [ownerFilter, setOwnerFilter] = useState('all')
@@ -413,7 +415,9 @@ export default function EarthHome({
 
   const bn = lang === 'bn'
   const exploring = exploringStore ?? localExploring
-  const cardCompact = cardOverride != null ? !cardOverride : Boolean(exploring)
+  // Short landscape phones: start minimized so the card never covers
+  // the whole screen; the visitor can still expand it manually.
+  const cardCompact = cardOverride != null ? !cardOverride : Boolean(exploring || shortLandscape)
   const activeZone = ZONES.some((item) => item.id === zone) ? zone : 'home'
 
   const whatsappLink = siteInfo?.whatsappLink
@@ -535,6 +539,15 @@ export default function EarthHome({
     document.querySelector('.earth-pills button.is-active')
       ?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }, [activeZone, drawerZone])
+
+  useEffect(() => {
+    const query = window.matchMedia?.('(max-height: 500px) and (orientation: landscape)')
+    if (!query) return undefined
+    const apply = () => setShortLandscape(query.matches)
+    apply()
+    query.addEventListener?.('change', apply)
+    return () => query.removeEventListener?.('change', apply)
+  }, [])
 
   useEffect(() => {
     if (drawerZone) drawerHeadingRef.current?.focus({ preventScroll: true })
@@ -1073,7 +1086,12 @@ export default function EarthHome({
           </span>
         </button>
 
-        <nav className="earth-pills" aria-label={s('mainNav', lang)}>
+        <div className={`earth-pills-wrap${pillsAtEnd ? ' is-end' : ''}`}>
+        <nav className="earth-pills" aria-label={s('mainNav', lang)}
+          onScroll={(event) => {
+            const el = event.currentTarget
+            setPillsAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 4)
+          }}>
           {PILL_ZONES.map((item) => (
             <button type="button" key={item.id}
               aria-current={activeZone === item.id || drawerZone === item.id ? 'true' : undefined}
@@ -1083,6 +1101,8 @@ export default function EarthHome({
             </button>
           ))}
         </nav>
+        <span className="earth-pills-hint" aria-hidden="true">›</span>
+        </div>
 
         <div className="earth-topbar__actions">
           <button type="button" className="earth-icon-button earth-lang-button"
@@ -1158,7 +1178,7 @@ export default function EarthHome({
               <button type="button" className="earth-cta" onClick={() => flyTo('projects')}>
                 {s('viewWork', lang)}<ArrowRight size={16} />
               </button>
-              <a className="earth-ghost-button" href={whatsappLink} target="_blank" rel="noreferrer">
+              <a className="earth-ghost-button earth-card__whatsapp" href={whatsappLink} target="_blank" rel="noreferrer">
                 <MessageCircle size={16} />{s('whatsapp', lang)}
               </a>
               <a className="earth-ghost-button" href="/Belal-Hossain-CV.pdf" download>
