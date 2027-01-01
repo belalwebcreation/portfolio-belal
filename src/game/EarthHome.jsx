@@ -198,7 +198,10 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
   const liveMonitor = useGameStore((state) => state.liveMonitor)
   const clearLiveMonitor = useGameStore((state) => state.clearLiveMonitor)
   const requestFly = useGameStore((state) => state.requestFly)
-  const [viewport, setViewport] = useState('desktop')
+  const isPhone = typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches
+  const [viewport, setViewport] = useState(isPhone ? 'mobile' : 'desktop')
+  const [panelSize, setPanelSize] = useState(() => ({ w: Math.max(280, Math.min(window.innerWidth - 16, 640)), h: Math.max(320, window.innerHeight - 200) }))
+  const panelRef = useRef(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [blocked, setBlocked] = useState(false)
   const bn = lang === 'bn'
@@ -207,7 +210,16 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
     if (flyBack) requestFly?.('projects')
   }, [clearLiveMonitor, requestFly])
 
-  useEffect(() => { setBlocked(false); setViewport('desktop') }, [liveMonitor?.key])
+  useEffect(() => { setBlocked(false); setViewport(window.matchMedia('(max-width: 640px)').matches ? 'mobile' : 'desktop') }, [liveMonitor?.key])
+  // Measure the phone sheet so desktop/tablet frames scale to fit its
+  // full width (never half-cut) and mobile runs native, unscaled.
+  useEffect(() => {
+    const el = panelRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(([entry]) => setPanelSize({ w: entry.contentRect.width, h: entry.contentRect.height }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [liveMonitor?.key, liveMonitor?.phase])
   useEffect(() => {
     if (!liveMonitor) return undefined
     const onKey = (event) => { if (event.key === 'Escape') close() }
@@ -238,8 +250,14 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
   if (!liveMonitor) return null
   const { url, title, item, phase } = liveMonitor
   const widths = { desktop: 1280, tablet: 820, mobile: 390 }
-  const frameW = widths[viewport]
-  const frameH = Math.round(768 * frameW / 960)
+  // Phone: sheet fills the screen; mobile viewport = sheet width at
+  // scale 1 (native touch scroll, whole site), desktop/tablet scale
+  // down to exactly the sheet width. Desktop keeps the 960x768 stage.
+  const sheetW = isPhone && panelSize.w > 0 ? panelSize.w : 960
+  const sheetH = isPhone && panelSize.h > 0 ? panelSize.h : 768
+  const frameW = isPhone && viewport === 'mobile' ? Math.round(sheetW) : widths[viewport]
+  const fitScale = isPhone ? sheetW / frameW : 960 / frameW
+  const frameH = isPhone ? Math.round(sheetH / fitScale) : Math.round(768 * frameW / 960)
   const sandbox = (() => {
     try {
       return new URL(url).origin !== window.location.origin
@@ -248,7 +266,7 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
   })()
   return (
     <>
-      <div id="live-monitor-panel" className="live-monitor-panel"
+      <div id="live-monitor-panel" ref={panelRef} className={`live-monitor-panel${isPhone ? ' is-phone-sheet' : ''}`}
         style={{ visibility: phase === 'live' ? 'visible' : 'hidden' }}>
         {phase === 'live' && !blocked && (
           <iframe
@@ -260,7 +278,7 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
             scrolling="yes"
             style={{
               width: frameW, height: frameH, border: 0,
-              transform: `scale(${960 / frameW})`, transformOrigin: '0 0',
+              transform: fitScale === 1 ? 'none' : `scale(${fitScale})`, transformOrigin: '0 0',
             }}
             onLoad={(event) => {
               try {

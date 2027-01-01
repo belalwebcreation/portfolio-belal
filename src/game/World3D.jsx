@@ -3552,7 +3552,8 @@ function EarthCamera({ onUserInteract }) {
     ))
     controls.dollyToCursor = true
     controls.infinityDolly = false
-    controls.truckSpeed = 2.2
+    controls.truckSpeed = window.matchMedia('(pointer: coarse)').matches ? 3.4 : 2.2
+    dom.style.touchAction = 'none'
     controls.rotateSpeed = 0.9
     // Start aimed at whatever the camera currently faces (home target on
     // first mount), so enabling earth mode never snaps the view.
@@ -3575,7 +3576,11 @@ function EarthCamera({ onUserInteract }) {
     }
     dom.addEventListener('wheel', onWheel, { passive: true })
     const onPointerDown = (event) => {
-      if (event.target === dom) cancelFlight()
+      if (event.target !== dom) return
+      cancelFlight()
+      // A touch must always hand control back, even if a flight was
+      // interrupted without clearing the disabled flag.
+      controls.enabled = true
     }
     dom.addEventListener('pointerdown', onPointerDown)
     // Ctrl/meta + left-drag = tilt+orbit (trackpads have no right-drag).

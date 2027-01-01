@@ -116,7 +116,7 @@ function SignInPrompt({ lang, onDismiss, onSignedIn }) {
 
 function ProjectPreviewDialog({ project, lang, onClose, onPrev, onNext }) {
   const [reloadKey, setReloadKey] = useState(0)
-  const [viewport, setViewport] = useState('desktop')
+  const [viewport, setViewport] = useState(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches ? 'mobile' : 'desktop'))
   const windowRef = useRef(null)
   const live = project.liveUrl || project.live
   const title = t(project.title, lang) || 'Project preview'
@@ -195,7 +195,7 @@ function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
   return (
     <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-label={coworker.name} onClick={onClose}>
       <div className="mx-auto my-4 max-w-2xl overflow-hidden rounded-[1.8rem] bg-white shadow-2xl dark:bg-nightcard sm:my-8" onClick={(e) => e.stopPropagation()}>
-        <div className={`relative h-36 bg-gradient-to-br from-[#173B2F] via-[#2E6B52] to-[#0F2A21] ${coworker.coverUrl ? '' : ''}`}>
+        <div className={`relative h-36 bg-gradient-to-br from-[#0B1D33] via-[#0E7490] to-[#050D18] ${coworker.coverUrl ? '' : ''}`}>
           {coworker.coverUrl && <img src={coworker.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
           <div className="hero-grid absolute inset-0" />
           <button onClick={onClose} aria-label="Close" className="glass absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full text-white"><X size={18} /></button>
