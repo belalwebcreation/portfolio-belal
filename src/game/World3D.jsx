@@ -2384,17 +2384,25 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     // can NEVER extend outside the monitor screen. No matrix3d /
     // scale transform on the iframe, so touch drag scrolls natively.
     const xs = corners.map((c) => c[0]); const ys = corners.map((c) => c[1])
-    const left = Math.min(...xs) - rect.left + 2
-    const top = Math.min(...ys) - rect.top + 2
-    const width = Math.max(...xs) - Math.min(...xs) - 4
-    const height = Math.max(...ys) - Math.min(...ys) - 4
+    const left = Math.round(Math.min(...xs) - rect.left)
+    const top = Math.round(Math.min(...ys) - rect.top)
+    const width = Math.round(Math.max(...xs) - Math.min(...xs))
+    const height = Math.round(Math.max(...ys) - Math.min(...ys))
     if (width < 80 || height < 64) { panel.style.visibility = 'hidden'; restoreScreen(); return }
     panel.style.visibility = 'visible'
-    panel.style.transform = 'none'
-    panel.style.left = `${left}px`
-    panel.style.top = `${top}px`
-    panel.style.width = `${width}px`
-    panel.style.height = `${height}px`
+    // Write geometry ONLY when the rounded rect actually changes.
+    // Writing left/top/width/height every frame (camera damping
+    // micro-moves) resized the iframe 60x/sec, which reset its
+    // scroll position and killed touch-drag scrolling on phones.
+    const rectKey = `${left},${top},${width},${height}`
+    if (panel.dataset.rect !== rectKey) {
+      panel.dataset.rect = rectKey
+      panel.style.transform = 'none'
+      panel.style.left = `${left}px`
+      panel.style.top = `${top}px`
+      panel.style.width = `${width}px`
+      panel.style.height = `${height}px`
+    }
     if (screenMat.current) screenMat.current.opacity = 0
   })
   return (
@@ -3671,7 +3679,14 @@ function EarthCamera({ onUserInteract }) {
     // Live monitor framing is close and level: relax the distance /
     // polar clamps or the controls would push the camera back and
     // tilt it, shrinking the monitor and misaligning the panel.
-    const live = Boolean(useGameStore.getState().liveMonitor)
+    const liveState = useGameStore.getState().liveMonitor
+    const live = Boolean(liveState)
+    // Freeze the camera while the preview is live: damping drift
+    // moved the panel under the user's finger and resized the
+    // iframe, so touch scroll never took hold. Canvas touch
+    // outside the panel still closes the preview (EarthHome).
+    if (liveState?.phase === 'live' && !flight.current) controls.enabled = false
+    else if (!live && !flight.current) controls.enabled = true
     controls.minDistance = live ? 3 : 7
     controls.maxPolarAngle = live ? 1.56 : 1.42
     const active = flight.current
