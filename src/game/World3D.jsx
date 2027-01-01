@@ -2493,15 +2493,24 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
    * Pavilion is angled rotationY 0.12 toward campus centre, so
    * local banner coords are rotated into world here; absolute
    * positions keep live-bezel iframe centre/corner maths exact. */
-  const layout = useMemo(() => items.map((_, i) => {
+  // Eight large project screens merged into the station's full
+  // hologram display: featured projects first, then the rest.
+  // (The projects drawer still lists every project.)
+  const shown = useMemo(() => [
+    ...items.filter((item) => item.featured),
+    ...items.filter((item) => !item.featured),
+  ].slice(0, 8), [items])
+  const layout = useMemo(() => shown.map((_, i) => {
     const col = i % 4
     const row = Math.floor(i / 4)
     const rot = 0.38
-    const dx = (col - 1.5) * 3.6
-    // Rows centred on the hologram glass only (scaled glass spans
-    // y 6.85..12.67); screenScale 0.68 keeps all three rows on it,
-    // clear of the desk top (y ~6.3) in front of the glass.
-    const dy = [11.65, 9.75, 7.85][row] ?? 7.85
+    // Glass (scale 9) spans ~18.9 wide x y 6.85..12.67. At
+    // screenScale 1.0 each bezel is 3.3 x 2.65: 4 columns at
+    // 4.1 spacing fill 15.6 of the glass width with 0.8 gaps,
+    // 2 rows at 2.95 spacing fill y 6.93..12.59 with a 0.3 gap,
+    // clear of the desk top (y ~6.3) and the label above.
+    const dx = (col - 1.5) * 4.1
+    const dy = [11.24, 8.29][row] ?? 8.29
     // Flush on the Monitoring Station hologram glass: the glass
     // front face is local x -0.294 (scale 9 => -2.65 along the
     // facing normal from the station centre, desk in front of it),
@@ -2516,10 +2525,10 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
       rotationY: rot - dx * 0.022,
       tilt: 0,
     }
-  }), [items])
+  }), [shown])
   return (
     <group>
-      {items.map((item, i) => {
+      {shown.map((item, i) => {
         const matched = itemMatchesFilter(item, filter, lang)
         return (
           <Monitor
@@ -2534,7 +2543,7 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
             rotationY={layout[i].rotationY}
             tilt={0}
             wallMounted
-            screenScale={0.68}
+            screenScale={1.0}
             onSelect={onSelectProject}
             onZoneClick={onZoneClick}
           />
