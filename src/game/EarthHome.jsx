@@ -198,8 +198,8 @@ const coworkerInitials = (name) => String(name || 'C').trim().split(/\s+/)
  * flies the camera head-on to the monitor (framing the whole bezel
  * big) and writes the projected glass rect onto #live-monitor-panel
  * every frame; the panel is inset inside that rect, so the display
- * can never leave the monitor. The iframe is native 100%x100% with
- * no transform/scale, so touch drag scrolls the site directly. It
+ * can never leave the monitor. The iframe lays out at 390px and is
+ * scaled to fill the glass exactly, so touch drag scrolls directly. It
  * mounts only after the camera settles (phase 'live') and unmounts
  * on close / canvas drag / wheel / Esc. Toolbar sits below. */
 function LiveMonitorPanel({ lang, onFullscreen, dialogOpen = false }) {
@@ -262,11 +262,13 @@ function LiveMonitorPanel({ lang, onFullscreen, dialogOpen = false }) {
             src={url}
             sandbox={sandbox}
             referrerPolicy="strict-origin-when-cross-origin"
-            scrolling="yes"
+            scrolling="auto"
             style={{
-              position: 'absolute', inset: 0, margin: 0, padding: 0,
-              width: '100%', height: '100%', border: 0, display: 'block',
-              transform: 'none', pointerEvents: 'auto',
+              // Size/scale come from earth-world.css (390px viewport
+              // scaled to fill the glass); inline width/transform here
+              // would override it and bring back the blank margins.
+              position: 'absolute', left: 0, top: 0, margin: 0, padding: 0,
+              border: 0, display: 'block', pointerEvents: 'auto',
               touchAction: 'pan-x pan-y', overscrollBehavior: 'contain',
             }}
             onLoad={(event) => {

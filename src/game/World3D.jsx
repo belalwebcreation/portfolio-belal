@@ -2365,14 +2365,18 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       panel.style.visibility = 'hidden'; restoreScreen(); return
     }
     const rect = gl.domElement.getBoundingClientRect()
-    // Screen corners in outer-group space, tilt applied (terrace height
-    // rides in group.matrixWorld via position[1]).
-    const cosT = Math.cos(tilt); const sinT = Math.sin(tilt)
+    // Screen corners from the ACTUAL head/screen mesh matrix (head
+    // position, tilt, hover scale, screen z=0.14 all included).
+    // The old hand-rolled outer-group maths (z=0.21, no head scale)
+    // produced a rect larger than the rendered glass, so the panel
+    // spilled past the bezel on the right/bottom with blank white.
+    const head = headRef.current
+    if (!head) { panel.style.visibility = 'hidden'; restoreScreen(); return }
+    head.updateWorldMatrix(true, false)
     const corners = [[-1.525, 1.22], [1.525, 1.22], [1.525, -1.22], [-1.525, -1.22]]
-      .map(([lx, ly]) => [lx * screenScale, ly * screenScale])
       .map(([lx, ly]) => {
-        scratch.v.set(lx, 2.75 + ly * cosT - 0.21 * sinT, ly * sinT + 0.21 * cosT)
-          .applyMatrix4(group.matrixWorld).project(camera)
+        scratch.v.set(lx * screenScale, ly * screenScale, 0.14)
+          .applyMatrix4(head.matrixWorld).project(camera)
         return [
           rect.left + ((scratch.v.x + 1) / 2) * rect.width,
           rect.top + ((1 - scratch.v.y) / 2) * rect.height,
@@ -2381,11 +2385,16 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       })
     if (corners.some((c) => c[2] > 1 || c[2] < -1)) { panel.style.visibility = 'hidden'; restoreScreen(); return }
     // Axis-aligned rect of the projected glass, inset 2px: the panel
-    // can NEVER extend outside the monitor screen. No matrix3d /
-    // scale transform on the iframe, so touch drag scrolls natively.
+    // can NEVER extend outside the monitor screen. No matrix3d;
+    // only a plain scale-to-fill, so touch drag scrolls natively.
     const xs = corners.map((c) => c[0]); const ys = corners.map((c) => c[1])
-    const left = Math.round(Math.min(...xs) - rect.left)
-    const top = Math.round(Math.min(...ys) - rect.top)
+    // Panel left/top are relative to its offsetParent, not the canvas:
+    // subtract that origin so alignment is exact on every layout.
+    const parentRect = panel.offsetParent?.getBoundingClientRect()
+    const originX = parentRect ? parentRect.left : rect.left
+    const originY = parentRect ? parentRect.top : rect.top
+    const left = Math.round(Math.min(...xs) - originX)
+    const top = Math.round(Math.min(...ys) - originY)
     const width = Math.round(Math.max(...xs) - Math.min(...xs))
     const height = Math.round(Math.max(...ys) - Math.min(...ys))
     if (width < 80 || height < 64) { panel.style.visibility = 'hidden'; restoreScreen(); return }
@@ -2402,6 +2411,15 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       panel.style.top = `${top}px`
       panel.style.width = `${width}px`
       panel.style.height = `${height}px`
+      // Scale-to-fill viewport: the site lays out at a fixed 390px
+      // mobile width (responsive sites fill it edge to edge, no
+      // max-width shell leaving blank right/bottom), then the iframe
+      // is scaled by exactly width/390 so it fills the whole glass.
+      // Height in viewport px is height/scale, so the scaled iframe
+      // height equals the panel height exactly — no blank footer.
+      const scale = width / 390
+      panel.style.setProperty('--live-scale', String(scale))
+      panel.style.setProperty('--live-vh', `${height / scale}px`)
     }
     if (screenMat.current) screenMat.current.opacity = 0
   })
