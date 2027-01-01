@@ -977,7 +977,7 @@
 /* Live monitor: single native iframe inside the monitor glass.
  * World3D writes left/top/width/height from the projected glass
  * rect (inset 2px) every frame — the panel can never extend
- * outside the monitor; the iframe's 390px viewport is scaled
+ * outside the monitor; the iframe's 430px viewport is scaled
  * to fill it exactly and touch drag scrolls the site directly. */
 .live-monitor-panel {
   position: absolute; left: 0; top: 0; width: 0; height: 0;
@@ -987,16 +987,16 @@
   touch-action: pan-x pan-y; overscroll-behavior: contain;
 }
 .live-monitor-panel iframe {
-  /* Fixed 390px layout viewport, scaled to fill the glass exactly
-     (World3D sets --live-scale = panelWidth/390 and --live-vh =
+  /* Fixed 430px layout viewport, scaled to fill the glass exactly
+     (World3D sets --live-scale = panelWidth/430 and --live-vh =
      panelHeight/scale). Scaled width = panel width, scaled height
      = panel height: no blank right side, no blank footer, and no
      forced scrollbar gutter. Touch scroll stays native. */
   position: absolute; left: 0; top: 0;
-  display: block; width: 390px; height: var(--live-vh, 312px);
+  display: block; width: 430px !important; height: var(--live-vh, 344px) !important; max-width: none !important;
   border: 0; margin: 0; padding: 0;
   background: #fff;
-  transform: scale(var(--live-scale, 1));
+  transform: scale(var(--live-scale, 1)) !important;
   transform-origin: 0 0;
   pointer-events: auto; touch-action: pan-x pan-y;
   overscroll-behavior: contain; -webkit-overflow-scrolling: touch;

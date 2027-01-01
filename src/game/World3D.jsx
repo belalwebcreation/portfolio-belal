@@ -2425,13 +2425,13 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       panel.style.top = `${top}px`
       panel.style.width = `${width}px`
       panel.style.height = `${height}px`
-      // Scale-to-fill viewport: the site lays out at a fixed 390px
+      // Scale-to-fill viewport: the site lays out at a fixed 430px
       // mobile width (responsive sites fill it edge to edge, no
       // max-width shell leaving blank right/bottom), then the iframe
-      // is scaled by exactly width/390 so it fills the whole glass.
+      // is scaled by exactly width/430 so it fills the whole glass.
       // Height in viewport px is height/scale, so the scaled iframe
       // height equals the panel height exactly — no blank footer.
-      const scale = width / 390
+      const scale = width / 430
       panel.style.setProperty('--live-scale', String(scale))
       panel.style.setProperty('--live-vh', `${height / scale}px`)
     }
