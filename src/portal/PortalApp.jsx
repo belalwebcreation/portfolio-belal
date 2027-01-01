@@ -6,6 +6,9 @@ import {
 import {apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession, verifySession, API_URL} from '../lib/api.js'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+// Portal follows the public site's saved language (Bangla by default).
+const PORTAL_LANG = (() => { try { return localStorage.getItem('lang') || 'bn' } catch { return 'bn' } })()
+const pt = (en, bn) => (PORTAL_LANG === 'bn' ? bn : en)
 const FACEBOOK_APP_ID = import.meta.env.VITE_FACEBOOK_APP_ID || ''
 const FACEBOOK_GRAPH_VERSION = import.meta.env.VITE_FACEBOOK_GRAPH_VERSION || 'v24.0'
 const roleLabel = (value) => ({
@@ -215,7 +218,7 @@ function LoginPage() {
 
   return <div className="grid min-h-screen place-items-center bg-[radial-gradient(900px_500px_at_90%_5%,rgba(37,99,235,.13),transparent_65%),#F4F7FC] px-5 py-10 dark:bg-[radial-gradient(900px_500px_at_90%_5%,rgba(20,184,166,.12),transparent_65%),#060D1A]">
     <div className="w-full max-w-5xl">
-      <a href="/" className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-primary dark:text-white"><ArrowLeft size={17} />Back to portfolio</a>
+      <a href="/" className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-primary dark:text-white"><ArrowLeft size={17} />{pt('Back to portfolio', 'পোর্টফোলিওতে ফিরুন')}</a>
       <section className="grid overflow-hidden rounded-[2rem] border border-line bg-white shadow-lift dark:border-white/10 dark:bg-nightcard lg:grid-cols-[.88fr_1.12fr]">
         <div className="relative hidden min-h-[570px] flex-col justify-between overflow-hidden bg-primary p-10 text-white dark:bg-[#0B2924] lg:flex">
           <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" />
@@ -233,11 +236,11 @@ function LoginPage() {
         </div>
         <div className="p-7 sm:p-10 lg:p-12">
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary text-white dark:bg-accent dark:text-deep"><UserRound size={23} /></div>
-          <p className="mt-6 text-xs font-extrabold uppercase tracking-[.2em] text-teal-700 dark:text-accent">{adminMode ? 'Admin sign-in' : 'Client & collaborator portal'}</p>
-          <h1 className="mt-2 font-display text-3xl font-extrabold text-primary dark:text-white sm:text-4xl">{adminMode ? 'Sign in to admin' : 'Welcome to your workspace'}</h1>
-          <p className="mt-3 max-w-lg leading-relaxed text-muted dark:text-slate-400">Sign in or create an account to manage your projects. We’ll open the right workspace for your account automatically.</p>
-        {!hasApi && <p role="status" className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">The API is not connected. Set <code>VITE_API_URL</code> in the frontend build environment. Social sign-in needs the live API.</p>}
-        {hasApi && !GOOGLE_CLIENT_ID && <p role="status" className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">Google sign-in is missing <code>VITE_GOOGLE_CLIENT_ID</code> in this frontend build. Add the same Google Web client ID to the frontend build environment and backend <code>GOOGLE_CLIENT_ID</code>, then redeploy.</p>}
+          <p className="mt-6 text-xs font-extrabold uppercase tracking-[.2em] text-teal-700 dark:text-accent">{adminMode ? pt('Admin sign-in', 'অ্যাডমিন সাইন-ইন') : pt('Client & collaborator portal', 'ক্লায়েন্ট ও সহযোগী পোর্টাল')}</p>
+          <h1 className="mt-2 font-display text-3xl font-extrabold text-primary dark:text-white sm:text-4xl">{adminMode ? pt('Sign in to admin', 'অ্যাডমিনে সাইন ইন করুন') : pt('Welcome to your workspace', 'আপনার ওয়ার্কস্পেসে স্বাগতম')}</h1>
+          <p className="mt-3 max-w-lg leading-relaxed text-muted dark:text-slate-400">{pt('Sign in or create an account to manage your projects. We’ll open the right workspace for your account automatically.', 'প্রজেক্ট পরিচালনার জন্য সাইন ইন করুন বা অ্যাকাউন্ট খুলুন। আপনার অ্যাকাউন্টের সঠিক ওয়ার্কস্পেস স্বয়ংক্রিয়ভাবে খুলে যাবে।')}</p>
+        {!hasApi && <p role="status" className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">{import.meta.env.DEV ? <>The API is not connected. Set <code>VITE_API_URL</code> in the frontend build environment.</> : pt('Sign-in is temporarily unavailable. Please try again later.', 'সাইন-ইন সাময়িকভাবে বন্ধ আছে। পরে আবার চেষ্টা করুন।')}</p>}
+        {hasApi && !GOOGLE_CLIENT_ID && <p role="status" className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">{import.meta.env.DEV ? <>Google sign-in is missing <code>VITE_GOOGLE_CLIENT_ID</code> in this frontend build.</> : pt('Google sign-in is temporarily unavailable.', 'Google সাইন-ইন সাময়িকভাবে বন্ধ আছে।')}</p>}
         {error && <p role="alert" className="mt-4 rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
           {adminMode && <form onSubmit={submitPassword} className="mt-7 grid gap-3" aria-label="Admin email and password sign-in">
             <label className="grid gap-1.5 text-sm font-bold text-primary dark:text-slate-200">Email
@@ -251,8 +254,8 @@ function LoginPage() {
             {hasApi && GOOGLE_CLIENT_ID ? <div className="relative min-h-12">
               <div ref={googleContainer} className="flex min-h-12 justify-center" />
               {!googleReady && <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-full border border-line text-sm font-semibold text-muted dark:border-white/10 dark:text-slate-400">{csrfToken ? 'Loading Google sign-in…' : 'Preparing secure sign-in…'}</div>}
-            </div> : <button type="button" disabled className="btn w-full justify-center border border-line !py-3 text-muted opacity-70 dark:border-white/10"><Globe size={18} />Google sign-in is not configured</button>}
-            <button type="button" onClick={signInWithFacebook} disabled={!hasApi || !FACEBOOK_APP_ID || busy || !csrfToken || !facebookReady} className="btn w-full justify-center bg-[#1877F2] !py-3 text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"><Facebook size={18} fill="currentColor" />Continue with Facebook</button>
+            </div> : <button type="button" disabled className="btn w-full justify-center border border-line !py-3 text-muted opacity-70 dark:border-white/10"><Globe size={18} />{pt('Google sign-in is unavailable', 'Google সাইন-ইন এখন পাওয়া যাচ্ছে না')}</button>}
+            <button type="button" onClick={signInWithFacebook} disabled={!hasApi || !FACEBOOK_APP_ID || busy || !csrfToken || !facebookReady} className="btn w-full justify-center bg-[#1877F2] !py-3 text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"><Facebook size={18} fill="currentColor" />{pt('Continue with Facebook', 'Facebook দিয়ে চালিয়ে যান')}</button>
           </div>
           <div className="mt-6 flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-muted dark:bg-nightelev dark:text-slate-400"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-teal-700 dark:text-accent" /><p>Use your Google account to open the workspace linked to it. Admin access is assigned automatically to the configured admin email.</p></div>
           <div className="mt-6 border-t border-line pt-5 text-sm leading-relaxed text-muted dark:border-white/10 dark:text-slate-500">Want to work with the studio? <a className="font-bold text-primary underline decoration-accent decoration-2 underline-offset-4 dark:text-white" href="/coworker/apply">Apply as a collaborator</a>. CV and portfolio evidence are reviewed before access is approved.</div>

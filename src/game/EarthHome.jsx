@@ -52,7 +52,7 @@ const STR = {
   hireMe: { en: 'Hire Me', bn: 'Hire Me' },
   expand: { en: 'Expand intro card', bn: 'পরিচিতি কার্ড বড় করুন' },
   minimize: { en: 'Minimize intro card', bn: 'পরিচিতি কার্ড ছোট করুন' },
-  hint: { en: 'Drag to look around · Scroll or pinch to zoom · Click a landmark', bn: 'ড্র্যাগ করে ঘুরুন · স্ক্রল/পিঞ্চে জুম · ল্যান্ডমার্কে ক্লিক করুন' },
+  hint: { en: 'Drag to move · Right-drag or two fingers to rotate · Scroll or pinch to zoom', bn: 'ড্র্যাগে সরান · রাইট-ড্র্যাগ/দুই আঙুলে ঘোরান · স্ক্রল/পিঞ্চে জুম' },
   reset: { en: 'Reset view', bn: 'ভিউ রিসেট' },
   soundOn: { en: 'Turn sound on', bn: 'সাউন্ড চালু করুন' },
   soundOff: { en: 'Turn sound off', bn: 'সাউন্ড বন্ধ করুন' },
@@ -382,6 +382,14 @@ export default function EarthHome({
   const [attempt, setAttempt] = useState(0)
   const [chunkReady, setChunkReady] = useState(false)
   const [intro, setIntro] = useState(false)
+  const [drawerPaused, setDrawerPaused] = useState(false)
+  useEffect(() => {
+    // Mobile drawer covers the scene: pause rendering once the fly-to
+    // has settled (2.6s), saving battery/GPU behind the drawer.
+    if (!drawerZone || window.innerWidth > 640) { setDrawerPaused(false); return undefined }
+    const timer = window.setTimeout(() => setDrawerPaused(true), 2600)
+    return () => window.clearTimeout(timer)
+  }, [drawerZone])
   const [shortLandscape, setShortLandscape] = useState(false)
   const [pillsAtEnd, setPillsAtEnd] = useState(false)
   const [assetProgress, setAssetProgress] = useState(null)
@@ -585,8 +593,13 @@ export default function EarthHome({
   useEffect(() => {
     if (!chunkReady || !requestFly) return undefined
     try {
-      if (window.sessionStorage.getItem('bw-intro')) return undefined
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
+      if (window.sessionStorage.getItem('bw-intro')
+        || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        // No intro flight: still frame home with the portrait pullback
+        // for this viewport, or reloads keep the raw camera framing.
+        requestFly('home')
+        return undefined
+      }
       window.sessionStorage.setItem('bw-intro', '1')
     } catch { return undefined }
     setIntro(true)
@@ -594,6 +607,25 @@ export default function EarthHome({
     const glide = window.setTimeout(() => requestFly('home'), 350)
     const done = window.setTimeout(() => setIntro(false), 2900)
     return () => { window.clearTimeout(glide); window.clearTimeout(done) }
+  }, [chunkReady, requestFly])
+  // Reframe on rotate/resize across the portrait boundary: the
+  // pullback is only computed during a flight.
+  useEffect(() => {
+    if (!chunkReady || !requestFly) return undefined
+    let lastPortrait = window.innerHeight > window.innerWidth
+    const onResize = () => {
+      const portrait = window.innerHeight > window.innerWidth
+      if (portrait === lastPortrait) return
+      lastPortrait = portrait
+      if (useGameStore.getState().liveMonitor) return
+      requestFly(useGameStore.getState().zone || 'home')
+    }
+    window.addEventListener('orientationchange', onResize)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('orientationchange', onResize)
+      window.removeEventListener('resize', onResize)
+    }
   }, [chunkReady, requestFly])
   const skipIntro = useCallback(() => {
     setIntro(false)
@@ -1014,7 +1046,7 @@ export default function EarthHome({
             <Suspense fallback={null}>
               <World3D
                 earthMode
-                paused={dialogOpen}
+                paused={dialogOpen || drawerPaused}
                 safeRenderer={attempt > 0}
                 projects={publicProjects}
                 demos={liveDemos}

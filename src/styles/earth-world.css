@@ -1489,3 +1489,10 @@
   }
   .earth-dots button { width: auto; height: 40px; flex: 1 1 0; min-width: 0; }
 }
+
+/* 3D UI audit: profile card ghosting through the translucent mobile
+   drawer, and narrow pill tap targets (Blog/Team under 44px wide). */
+@media (max-width: 640px) {
+  .earth-root.has-drawer .earth-card { visibility: hidden; }
+}
+.earth-pills button { min-width: 44px; }

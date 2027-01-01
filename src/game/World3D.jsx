@@ -2,9 +2,23 @@ import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, 
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
-  CameraControls, ContactShadows, Environment, Float, Lightformer,
+  CameraControls, ContactShadows, Environment, Float as DreiFloat, Lightformer,
   RoundedBox, Sparkles, useGLTF,
 } from '@react-three/drei'
+
+const REDUCED_MOTION = typeof window !== 'undefined'
+  && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// Reduced motion: every Float in the scene becomes still.
+function Float({ speed = 1, rotationIntensity = 1, floatIntensity = 1, ...props }) {
+  return (
+    <DreiFloat
+      speed={REDUCED_MOTION ? 0 : speed}
+      rotationIntensity={REDUCED_MOTION ? 0 : rotationIntensity}
+      floatIntensity={REDUCED_MOTION ? 0 : floatIntensity}
+      {...props}
+    />
+  )
+}
 import { useGameStore } from './store.js'
 import Showroom from './showroom/Showroom.jsx'
 import { SHOWROOM_ZONE_CENTERS, SHOWROOM_ZONE_HIT, SHOWROOM_ZONE_VIEWS } from './showroom/showroomLayout.js'
@@ -1994,7 +2008,7 @@ function usePortraitTexture() {
 function HomeGate({ lang, dark, quality }) {
   const portrait = usePortraitTexture()
   const gem = useRef(null)
-  useFrame((_, dt) => { if (gem.current) gem.current.rotation.y += dt * 0.7 })
+  useFrame((_, dt) => { if (gem.current && !REDUCED_MOTION) gem.current.rotation.y += dt * 0.7 })
   return (
     <group position={[0, 0, 20]}>
       {/* BW monolith arch — arch-gate.glb replaces pillars + beam only;
@@ -3709,7 +3723,9 @@ function EarthCamera({ onUserInteract }) {
     controls.maxPolarAngle = live ? 1.56 : 1.42
     const active = flight.current
     if (active) {
-      active.t += dt / active.duration
+      // Flight uses real elapsed time (capped higher): at <20fps the
+      // 0.05 damping cap made journeys run in slow motion.
+      active.t += Math.min(dtRaw, 0.2) / active.duration
       const k = smoothstep(active.t)
       scratch.pos.lerpVectors(active.fromPos, active.toPos, k)
       scratch.pos.y += Math.sin(k * Math.PI) * active.lift // parabolic arc

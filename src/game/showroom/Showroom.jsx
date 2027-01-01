@@ -16,6 +16,7 @@ const GOLD = '#C9A86A'; const WHITE = '#EAF3F8'
 // free for us when created imperatively: dispose on unmount/replace.
 const useDispose = (obj) => useEffect(() => () => obj?.dispose?.(), [obj])
 const t = (v, lang) => (typeof v === 'string' ? v : v?.[lang] ?? v?.en ?? v?.bn ?? '')
+const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 function textTexture(draw, w = 1024, h = 512) {
   const c = document.createElement('canvas'); c.width = w; c.height = h
@@ -255,10 +256,22 @@ function ServiceCard({ service, lang, position, onClick }) {
     </mesh>
   )
 }
-function SkillLabel({ name, on }) {
+function SkillLabel({ name, on, hovered }) {
   // Bigger name plates on phones, where the reactor is far from camera.
+  // Only front-half labels show (plus selected/hovered): 12 plates at
+  // radius 6.3 overlap each other and the orbs when all are visible.
   const narrow = useThree((state) => state.size.width < 640)
-  const plate = narrow ? [4.8, 1.2] : [3.7, 0.92]
+  const plate = narrow ? [4.1, 1.03] : [3.25, 0.81]
+  const group = useRef()
+  const world = useMemo(() => new THREE.Vector3(), [])
+  useFrame(({ camera }) => {
+    if (!group.current) return
+    group.current.getWorldPosition(world)
+    // Reactor centre is (0, 5.6, 30); show when this orb faces camera.
+    const ox = world.x; const oz = world.z - 30
+    const cx = camera.position.x; const cz = camera.position.z - 30
+    group.current.visible = Boolean(on || hovered || (ox * cx + oz * cz) > 0)
+  })
   const tex = useMemo(() => textTexture((x, w, h) => {
     x.fillStyle = on ? 'rgba(214,243,91,0.95)' : 'rgba(4,16,30,0.88)'
     x.beginPath(); x.roundRect(6, 22, w - 12, h - 44, 42); x.fill()
@@ -268,7 +281,7 @@ function SkillLabel({ name, on }) {
   }, 512, 128), [name, on])
   useDispose(tex)
   return (
-    <Billboard position={[0, 1.15, 0]}>
+    <Billboard ref={group} position={[0, 1.15, 0]}>
       <mesh renderOrder={12}>
         <planeGeometry args={plate} />
         <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} depthTest={false} />
@@ -311,7 +324,8 @@ function SkillsReactor({ skills, lang, quality, dark, onZoneClick }) {
   const plasma = useMemo(makePlasma, [])
   useDispose(plasma)
   useFrame(({ clock }, dt) => {
-    plasma.uniforms.uTime.value = clock.elapsedTime
+    if (!REDUCED_MOTION) plasma.uniforms.uTime.value = clock.elapsedTime
+    if (REDUCED_MOTION) return
     if (orbit.current) orbit.current.rotation.y += dt * 0.16
     if (ringA.current) { ringA.current.rotation.x += dt * 0.45; ringA.current.rotation.y += dt * 0.28 }
     if (ringB.current) { ringB.current.rotation.z += dt * 0.36; ringB.current.rotation.y -= dt * 0.22 }
@@ -326,8 +340,12 @@ function SkillsReactor({ skills, lang, quality, dark, onZoneClick }) {
         if (name && !flat.includes(name)) flat.push(name)
       }
     }
-    return flat.slice(0, 12)
-  }, [skills, lang])
+    const shown = flat.slice(0, 12)
+    // A skill picked in the drawer beyond the first 12 must still
+    // highlight in 3D: swap it into the last slot.
+    if (selected && flat.includes(selected) && !shown.includes(selected)) shown[shown.length - 1] = selected
+    return shown
+  }, [skills, lang, selected])
   const titleTex = useMemo(() => textTexture((x, w, h) => {
     x.clearRect(0, 0, w, h); x.font = '800 92px system-ui,sans-serif'; x.textAlign = 'center'
     x.fillStyle = LIME; x.fillText('✦', w / 2 - 240, 104)
@@ -353,12 +371,14 @@ function SkillsReactor({ skills, lang, quality, dark, onZoneClick }) {
         <cylinderGeometry args={[0.42, 0.75, 1.9, 12]} />
         <meshStandardMaterial color={GOLD} metalness={0.85} roughness={0.3} emissive={GOLD} emissiveIntensity={0.25} />
       </mesh>
-      <mesh position={[0, 10.6, 0]} renderOrder={8}>
-        <planeGeometry args={[10.5, 1.44]} />
+      {/* Title on the pedestal front, not above the core: at y=10.6 it
+          sat on the same sightline as the brand sign behind it. */}
+      <mesh position={[0, 1.95, 6.55]} renderOrder={8}>
+        <planeGeometry args={[7.6, 1.04]} />
         <meshBasicMaterial map={titleTex} transparent toneMapped={false} depthWrite={false} />
       </mesh>
       {/* navy/cyan/lime plasma core */}
-      <Float speed={1.5} rotationIntensity={0.1} floatIntensity={0.6}>
+      <Float speed={REDUCED_MOTION ? 0 : 1.5} rotationIntensity={REDUCED_MOTION ? 0 : 0.1} floatIntensity={REDUCED_MOTION ? 0 : 0.6}>
         <mesh ref={core} position={[0, 5.6, 0]} material={plasma} castShadow
           onClick={(e) => { e.stopPropagation(); onZoneClick?.('skills') }}
           onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
@@ -376,31 +396,37 @@ function SkillsReactor({ skills, lang, quality, dark, onZoneClick }) {
       </mesh>
       {/* orbiting glowing orbs, each with its skill name */}
       <group ref={orbit}>
-        {names.map((name, i) => {
-          const a = (i / Math.max(names.length, 1)) * Math.PI * 2
-          const on = selected === name
-          return (
-            <group key={name} position={[Math.cos(a) * 6.3, 5.6 + Math.sin(i * 1.7) * 1.35, Math.sin(a) * 6.3]}>
-              <mesh scale={on ? 1.4 : 1}
-                onClick={(e) => { e.stopPropagation(); setSelectedSkill(on ? null : name); onZoneClick?.('skills') }}
-                onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
-                onPointerOut={() => { document.body.style.cursor = '' }}>
-                <sphereGeometry args={[0.62, 24, 24]} />
-                <meshStandardMaterial color={on ? LIME : WHITE} emissive={on ? LIME : CYAN}
-                  emissiveIntensity={on ? 1.9 : 1.25} metalness={0.2} roughness={0.2} />
-              </mesh>
-              <Billboard>
-                <mesh renderOrder={3}>
-                  <circleGeometry args={[1.25, 24]} />
-                  <meshBasicMaterial color={CYAN} transparent opacity={0.15} depthWrite={false} blending={THREE.AdditiveBlending} />
-                </mesh>
-              </Billboard>
-              <SkillLabel name={name} on={on} />
-            </group>
-          )
-        })}
+        {names.map((name, i) => (
+          <SkillOrb key={name} name={name} index={i} count={names.length}
+            on={selected === name}
+            onPick={() => { setSelectedSkill(selected === name ? null : name); onZoneClick?.('skills') }} />
+        ))}
       </group>
       <pointLight position={[0, 6.2, 0]} intensity={dark ? 70 : 18} distance={34} decay={1.8} color={CYAN} />
+    </group>
+  )
+}
+
+function SkillOrb({ name, index, count, on, onPick }) {
+  const [hovered, setHovered] = useState(false)
+  const a = (index / Math.max(count, 1)) * Math.PI * 2
+  return (
+    <group position={[Math.cos(a) * 6.3, 5.6 + Math.sin(index * 1.7) * 1.35, Math.sin(a) * 6.3]}>
+      <mesh scale={on ? 1.4 : hovered ? 1.18 : 1}
+        onClick={(e) => { e.stopPropagation(); onPick() }}
+        onPointerOver={(e) => { e.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer' }}
+        onPointerOut={() => { setHovered(false); document.body.style.cursor = '' }}>
+        <sphereGeometry args={[0.62, 24, 24]} />
+        <meshStandardMaterial color={on ? LIME : WHITE} emissive={on ? LIME : CYAN}
+          emissiveIntensity={on ? 1.9 : 1.25} metalness={0.2} roughness={0.2} />
+      </mesh>
+      <Billboard>
+        <mesh renderOrder={3}>
+          <circleGeometry args={[1.25, 24]} />
+          <meshBasicMaterial color={CYAN} transparent opacity={0.15} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </mesh>
+      </Billboard>
+      <SkillLabel name={name} on={on} hovered={hovered} />
     </group>
   )
 }
@@ -411,7 +437,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
   const journeyLines = useMemo(() => (timeline || []).slice(0, 5)
     .map((e) => `${e.year || e.period || ''} ${t(e.title, lang)}`.trim()), [timeline, lang])
   const holo = useRef()
-  useFrame(({ clock }) => { if (holo.current) holo.current.rotation.y = clock.elapsedTime * 0.07 })
+  useFrame(({ clock }) => { if (holo.current && !REDUCED_MOTION) holo.current.rotation.y = clock.elapsedTime * 0.07 })
   return (
     <group>
       {/* seamless dark reflective floor + fake reflection streaks */}
