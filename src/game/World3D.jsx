@@ -2497,11 +2497,16 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
     const col = i % 4
     const row = Math.floor(i / 4)
     const rot = 0.38
-    const dx = (col - 1.5) * 3.8
-    const dy = [11, 8.7, 6.4][row] ?? 6.4
-    // Flush on the Monitoring Station hologram glass (scale 9:
-    // glass plane is 2.79 units in front of the station centre).
-    const dz = 2.97
+    const dx = (col - 1.5) * 3.6
+    // Rows centred on the hologram glass only (scaled glass spans
+    // y 6.85..12.67); screenScale 0.68 keeps all three rows on it,
+    // clear of the desk top (y ~6.3) in front of the glass.
+    const dy = [11.65, 9.75, 7.85][row] ?? 7.85
+    // Flush on the Monitoring Station hologram glass: the glass
+    // front face is local x -0.294 (scale 9 => -2.65 along the
+    // facing normal from the station centre, desk in front of it),
+    // so screens sit just proud of the glass at dz -2.45.
+    const dz = -2.45
     return {
       position: [
         -30 + dx * Math.cos(rot) + dz * Math.sin(rot),
@@ -2529,19 +2534,23 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
             rotationY={layout[i].rotationY}
             tilt={0}
             wallMounted
-            screenScale={0.8}
+            screenScale={0.68}
             onSelect={onSelectProject}
             onZoneClick={onZoneClick}
           />
         )
       })}
       {/* ONE large Monitoring Station (PolyPhantom, CC BY 4.0)
-          REPLACES the project monitor wall: original uncompressed
-          4K-texture GLB at scale 9 (~18 wide x 12.7 high), hologram
-          glass facing the showroom centre (model front is local -X,
-          hence rotationY = PI/2 + 0.38). Project screens above sit
-          flush on its glass; live iframe, click and drawer unchanged. */}
-      <GlbSlot name="monitoring-station" position={[-30, 0, -6]} rotation={[0, Math.PI / 2 + 0.38, 0]} scale={9}>
+          REPLACES the project monitor wall: compressed GLB at
+          scale 9 (~18 wide x 12.7 high). Model geodetry: hologram
+          glass at local x -0.31, desk/table extending to local
+          x +0.57 — the desk front is local +X, so rotationY =
+          -PI/2 + 0.38 puts the desk toward the showroom centre
+          (operator side) with the glass behind it; the previous
+          +PI/2 + 0.38 had the table reversed. Project screens
+          above sit flush on its glass; live iframe, click and
+          drawer unchanged. */}
+      <GlbSlot name="monitoring-station" position={[-30, 0, -6]} rotation={[0, -Math.PI / 2 + 0.38, 0]} scale={9}>
         {null}
       </GlbSlot>
       <LabelPlane

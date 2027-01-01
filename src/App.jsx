@@ -412,9 +412,12 @@ export default function App() {
 
       <Suspense fallback={(
         <div className={'earth-root' + (dark ? ' is-dark' : ' is-light')} role="status">
-          <div className="earth-loading">
-            <span className="earth-loading__mark" aria-hidden="true">BW</span>
-            <p>{L === 'bn' ? '3D স্টুডিও লোড হচ্ছে…' : 'Loading the 3D studio…'}</p>
+          <div className="earth-loading" aria-label={L === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}>
+            <div className="earth-loading__logo" aria-hidden="true">
+              <span className="earth-loading__mark">BW</span>
+              <span className="earth-loading__brand">BelalWeb<em>Creation</em></span>
+              <span className="earth-loading__slogan">Your Vision, Our Expertise.</span>
+            </div>
             <div className="earth-loading__bar" aria-hidden="true"><i className="is-indeterminate" /></div>
           </div>
         </div>

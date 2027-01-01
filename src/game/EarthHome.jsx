@@ -58,7 +58,6 @@ const STR = {
   soundOff: { en: 'Turn sound off', bn: 'সাউন্ড বন্ধ করুন' },
   quality: { en: '3D quality', bn: '3D কোয়ালিটি' },
   loading: { en: 'Loading the 3D studio…', bn: '3D স্টুডিও লোড হচ্ছে…' },
-  loadingAssets: { en: 'Loading scene assets', bn: 'সিনের অ্যাসেট লোড হচ্ছে' },
   fallbackTitle: { en: 'The 3D view could not start here', bn: 'এখানে 3D ভিউ চালু করা যায়নি' },
   fallbackBody: {
     en: 'Your browser or device could not initialise WebGL. Everything is still reachable from the menus above — or reach me directly:',
@@ -996,20 +995,18 @@ export default function EarthHome({
       )}
 
       {showLoading && (
-        <div className="earth-loading" role="status" aria-live="polite">
-          <span className="earth-loading__mark" aria-hidden="true">BW</span>
-          <p>{s('loading', lang)}</p>
+        <div className="earth-loading" role="status" aria-label={s('loading', lang)}>
+          <div className="earth-loading__logo" aria-hidden="true">
+            <span className="earth-loading__mark">BW</span>
+            <span className="earth-loading__brand">BelalWeb<em>Creation</em></span>
+            <span className="earth-loading__slogan">Your Vision, Our Expertise.</span>
+           </div>
           <div className="earth-loading__bar" aria-hidden="true">
             <i style={assetProgress?.active
               ? { width: `${Math.max(4, Math.min(100, assetProgress.progress))}%` }
               : undefined}
               className={assetProgress?.active ? '' : 'is-indeterminate'} />
           </div>
-          <small>
-            {assetProgress?.active
-              ? `${s('loadingAssets', lang)}${assetProgress.item ? `: ${assetProgress.item}` : ''} · ${assetProgress.progress}%`
-              : (bn ? 'বড় 3D অ্যাসেট লোড হতে একটু সময় লাগতে পারে' : 'Large 3D assets may take a moment')}
-          </small>
         </div>
       )}
 

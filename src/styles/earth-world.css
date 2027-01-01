@@ -796,6 +796,41 @@
   font-size: 18px;
   font-weight: 900;
 }
+/* Floating BelalWebCreation logo while the showroom loads — no
+   loading info text, just the brand mark gently bobbing over a
+   soft glow, with the slim progress bar underneath. */
+.earth-loading__logo {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px 0 4px;
+  animation: earth-logo-float 2.6s ease-in-out infinite;
+}
+.earth-loading__logo .earth-loading__mark {
+  width: 68px; height: 68px;
+  border-radius: 20px;
+  font-size: 24px;
+  box-shadow: 0 18px 42px rgba(0, 207, 255, 0.28), 0 0 0 1px rgba(214, 243, 91, 0.35);
+}
+.earth-loading__brand {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  color: var(--earth-ink);
+}
+.earth-loading__brand em { font-style: normal; color: #d6f35b; }
+.earth-root.is-light .earth-loading__brand em { color: #5c7a12; }
+.earth-loading__slogan {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--earth-muted);
+}
+@keyframes earth-logo-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
 .earth-loading p { margin: 0; font-size: 16px; font-weight: 900; }
 .earth-loading small { color: var(--earth-muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .earth-loading__bar {
@@ -934,6 +969,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .earth-drawer,
+  .earth-loading__logo,
   .earth-loading__bar i.is-indeterminate { animation: none; }
   .earth-root * { transition-duration: 0.01ms !important; }
 }
