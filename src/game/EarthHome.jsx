@@ -403,8 +403,10 @@ export default function EarthHome({
   const exploring = exploringStore ?? localExploring
   // Short landscape phones: start minimized so the card never covers
   // the whole screen; the visitor can still expand it manually.
-  const cardCompact = cardOverride != null ? !cardOverride : Boolean(exploring || shortLandscape)
   const activeZone = ZONES.some((item) => item.id === zone) ? zone : 'home'
+  // Intro flight sets the shared exploring flag; only the visitor's own
+  // exploring (or leaving Home) should collapse the headline card.
+  const cardCompact = cardOverride != null ? !cardOverride : Boolean(localExploring || activeZone !== 'home' || shortLandscape)
 
   const whatsappLink = siteInfo?.whatsappLink
     || (siteInfo?.whatsapp

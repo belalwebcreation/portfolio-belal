@@ -5,7 +5,7 @@ export default {
     colors: {
       primary:'#173B2F', deep:'#0F2A21', secondary:'#2E6B52', accent:'#3F7A4E',
       lime:'#D6F35B', gold:'#C9A86A', ink:'#142019', muted:'#55645A', line:'#DDE4DF',
-      night:'#0E1B15', nightcard:'#16241C', nightelev:'#1E3026'
+      night:'#050D18', nightcard:'#0A1828', nightelev:'#10233A'
     },
     fontFamily: {
       sans:['DM Sans','Hind Siliguri','system-ui','sans-serif'],

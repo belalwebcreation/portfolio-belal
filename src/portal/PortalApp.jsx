@@ -216,7 +216,7 @@ function LoginPage() {
     }, { scope: 'email,public_profile', return_scopes: true })
   }
 
-  return <div className="grid min-h-screen place-items-center bg-[radial-gradient(900px_500px_at_90%_5%,rgba(37,99,235,.13),transparent_65%),#F4F7FC] px-5 py-10 dark:bg-[radial-gradient(900px_500px_at_90%_5%,rgba(20,184,166,.12),transparent_65%),#060D1A]">
+  return <div className="grid min-h-screen place-items-center bg-[#F4F7FC] bg-[image:radial-gradient(900px_500px_at_90%_5%,rgba(37,99,235,.13),transparent_65%)] px-5 py-10 dark:bg-[#060D1A] dark:bg-[image:radial-gradient(900px_500px_at_90%_5%,rgba(20,184,166,.12),transparent_65%)]">
     <div className="w-full max-w-5xl">
       <a href="/" className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-primary dark:text-white"><ArrowLeft size={17} />{pt('Back to portfolio', 'পোর্টফোলিওতে ফিরুন')}</a>
       <section className="grid overflow-hidden rounded-[2rem] border border-line bg-white shadow-lift dark:border-white/10 dark:bg-nightcard lg:grid-cols-[.88fr_1.12fr]">

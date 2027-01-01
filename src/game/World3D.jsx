@@ -3677,6 +3677,15 @@ function EarthCamera({ onUserInteract }) {
       // the portrait pullback would shrink the monitor again.
       const pullback = view.exact ? 1 : clamp(1.15 / Math.max(0.45, aspect), 1, 1.55)
       if (pullback > 1) toPos.sub(toTarget).multiplyScalar(pullback).add(toTarget)
+      // Centre the object in the space left of the desktop drawer
+      // (424px wide + 16px margin), not under it.
+      if (!view.exact && !request.point && request.zone !== 'home' && window.innerWidth > 860) {
+        const dist = toPos.distanceTo(toTarget)
+        const worldWidth = 2 * dist * Math.tan((camera.fov * Math.PI) / 360) * aspect
+        const right = toTarget.clone().sub(toPos).cross(camera.up).normalize()
+        right.multiplyScalar((worldWidth * 220) / window.innerWidth)
+        toPos.add(right); toTarget.add(right)
+      }
       const fromPos = camera.position.clone()
       const fromTarget = controls.getTarget(new THREE.Vector3())
       const travel = fromPos.distanceTo(toPos)
@@ -3789,7 +3798,7 @@ function ZoneHitPlanes({ onZoneClick }) {
   })
   return (
     <group>
-      {GAME_ZONES.map((zone) => {
+      {GAME_ZONES.filter((zone) => zone !== 'contact').map((zone) => {
         const [cx, cz] = ZONE_CENTERS[zone]
         const [width, depth, height] = ZONE_HIT[zone]
         const material = (
@@ -3820,7 +3829,9 @@ function ZoneHitPlanes({ onZoneClick }) {
 function StudioEnvironment({ dark, quality }) {
   // Low quality skips the 1.4 MB dusk HDR download entirely and uses
   // the tiny baked Lightformer cubemap instead.
-  if (dark && quality !== 'low') {
+  // 1.4 MB HDR only where it pays off: High quality on a wide screen.
+  // Phones/tablets use the baked Lightformer cubemap below.
+  if (dark && quality === 'high' && window.innerWidth > 1024) {
     // Real dusk HDRI (CC0, docs/CAMPUS-ASSETS.md) — glass reflections
     // pick up the blue-hour sky; background stays the scene colour.
     return <Environment files="/env/dusk.hdr" environmentIntensity={0.9} />
@@ -3845,6 +3856,10 @@ function StudioEnvironment({ dark, quality }) {
 
 function Scene({ projects, demos, services, skills, timeline, coworkers, lang, dark, filter, quality, earthMode, onSelectProject, onSelectCoworker, onZoneClick, onUserInteract, onFps }) {
   const items = useMemo(() => projectItems(projects, demos), [projects, demos])
+  // Showroom panels must fly the camera too, like ZoneHitPlanes do;
+  // calling onZoneClick alone opened the drawer without moving.
+  const requestFly = useGameStore((state) => state.requestFly)
+  const flyAndOpen = useCallback((zone) => { requestFly(zone); onZoneClick?.(zone) }, [requestFly, onZoneClick])
   // Mutable per-frame state shared by rover + camera (no React re-renders).
   const shared = useMemo(() => ({
     roverPos: new THREE.Vector3(0, 0, 24),
@@ -3915,7 +3930,7 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
         />
       )}
       {/* Phase 1 sci-fi showroom: no buildings/trees/roads/campus. */}
-      <Showroom lang={lang} dark={dark} quality={quality} services={services} skills={skills} timeline={timeline} onZoneClick={onZoneClick} />
+      <Showroom lang={lang} dark={dark} quality={quality} services={services} skills={skills} timeline={timeline} onZoneClick={flyAndOpen} />
       <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
       <group position={[27.2, 0, 25.4]} scale={0.72}>
         <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />

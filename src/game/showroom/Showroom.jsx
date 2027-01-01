@@ -38,17 +38,22 @@ function panelTexture(title, lines, accent) {
     })
   })
 }
-const brandTexture = () => textTexture((x, w, h) => {
+// Shrink canvas font until the text fits max width (no clipping).
+const fitFont = (x, text, max, size, weight = 700, min = 26) => {
+  do { x.font = `${weight} ${size}px system-ui,sans-serif`; size -= 2 }
+  while (x.measureText(text).width > max && size >= min)
+}
+const brandTexture = (dark) => textTexture((x, w, h) => {
   x.clearRect(0, 0, w, h); x.textBaseline = 'middle'
   x.font = '800 185px system-ui,sans-serif'
   const a = x.measureText('BelalWeb').width; const b = x.measureText('Creation').width
   const start = (w - a - b) / 2; x.textAlign = 'left'
   x.shadowColor = 'rgba(0,207,255,0.55)'; x.shadowBlur = 26
-  x.fillStyle = WHITE; x.fillText('BelalWeb', start, 150)
+  x.fillStyle = dark ? WHITE : '#14202E'; x.fillText('BelalWeb', start, 150)
   x.shadowColor = 'rgba(214,243,91,0.6)'
-  x.fillStyle = LIME; x.fillText('Creation', start + a, 150)
+  x.fillStyle = dark ? LIME : '#3F6B00'; x.fillText('Creation', start + a, 150)
   x.shadowBlur = 0; x.textAlign = 'center'
-  x.font = '500 88px system-ui,sans-serif'; x.fillStyle = WHITE
+  x.font = '500 88px system-ui,sans-serif'; x.fillStyle = dark ? WHITE : '#33475C'
   x.fillText('Your Vision, Our Expertise.', w / 2, 370)
 }, 2048, 560)
 
@@ -77,11 +82,11 @@ function BEmblem() {
   }, [])
   useDispose(geo)
   const ref = useRef()
-  useFrame(({ clock }) => { if (ref.current) ref.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.22 })
+  useFrame(({ clock }) => { if (ref.current && !REDUCED_MOTION) ref.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.22 })
   return (
-    <Float speed={1.4} floatIntensity={0.55} rotationIntensity={0.12}>
+    <Float speed={REDUCED_MOTION ? 0 : 1.4} floatIntensity={REDUCED_MOTION ? 0 : 0.55} rotationIntensity={REDUCED_MOTION ? 0 : 0.12}>
       <mesh ref={ref} geometry={geo} position={[0, 4.6, 0]} rotation={[0, 0, -0.06]} castShadow>
-        <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={0.85} metalness={0.45} roughness={0.2} envMapIntensity={1.8} />
+        <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={0.3} metalness={0.1} roughness={0.2} envMapIntensity={1.8} />
       </mesh>
     </Float>
   )
@@ -198,7 +203,7 @@ function CurvedFrame({ position, rotationY, accent, title, zone, onClick, childr
       {[11.85, 0.15].map((y) => (
         <mesh key={y} position={[0, y, 0.25]}>
           <boxGeometry args={[18.6, 0.14, 0.14]} />
-          <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={1.5} />
+          <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.55} />
         </mesh>
       ))}
       <mesh position={[-4.6, 10.55, 0.02]} renderOrder={7}>
@@ -216,7 +221,7 @@ function FrontPanel({ position, rotationY, title, lines, accent, onClick, zone }
   const tex = useMemo(() => panelTexture(title, lines, accent), [title, lines, accent])
   useDispose(tex)
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={hov ? 1.04 : 1} onClick={(e) => { e.stopPropagation(); onClick?.() }} onPointerOver={(e) => { e.stopPropagation(); setHov(true); if (zone) setHoverZone(zone); document.body.style.cursor = 'pointer' }} onPointerOut={() => { setHov(false); setHoverZone(null); document.body.style.cursor = '' }}>
+    <group position={position} rotation={[0, rotationY, 0]} scale={hov ? 1.04 : 1} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick?.() }} onPointerOver={(e) => { e.stopPropagation(); setHov(true); if (zone) setHoverZone(zone); document.body.style.cursor = 'pointer' }} onPointerOut={() => { setHov(false); setHoverZone(null); document.body.style.cursor = '' }}>
       {hov && <HoverOutline w={11.2} h={4.4} y={1.9} label={title} />}
       <RoundedBox args={[10.5, 3.6, 0.55]} radius={0.28} position={[0, 1.9, 0]} rotation={[-0.1, 0, 0]} castShadow>
         <meshStandardMaterial color="#0A1A28" metalness={0.65} roughness={0.3} envMapIntensity={1.4} />
@@ -243,12 +248,14 @@ function ServiceCard({ service, lang, position, onClick }) {
     x.fillStyle = WHITE; x.font = '700 52px system-ui,sans-serif'
     const title = t(service.title, lang); x.fillText(title.slice(0, 30), 118, 92)
     x.font = '400 38px system-ui,sans-serif'; x.fillStyle = '#B9D2DE'
-    x.fillText(t(service.description || service.summary, lang).slice(0, 52), 48, 168)
+    const d = t(service.desc || service.description || service.summary, lang)
+    fitFont(x, d, w - 96, 38, 400, 24)
+    x.fillText(d, 48, 168)
   }, 1024, 224), [service, lang])
   useDispose(tex)
   return (
     <mesh position={position} scale={hov ? 1.05 : 1} renderOrder={7}
-      onClick={(e) => { e.stopPropagation(); onClick?.() }}
+      onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick?.() }}
       onPointerOver={(e) => { e.stopPropagation(); setHov(true); document.body.style.cursor = 'pointer' }}
       onPointerOut={() => { setHov(false); document.body.style.cursor = '' }}>
       <planeGeometry args={[11.8, 2.58]} />
@@ -277,7 +284,8 @@ function SkillLabel({ name, on, hovered }) {
     x.beginPath(); x.roundRect(6, 22, w - 12, h - 44, 42); x.fill()
     x.strokeStyle = on ? LIME : CYAN; x.lineWidth = 5; x.stroke()
     x.fillStyle = on ? '#0A1A08' : WHITE; x.textAlign = 'center'; x.textBaseline = 'middle'
-    x.font = '800 64px system-ui,sans-serif'; x.fillText(String(name).slice(0, 18), w / 2, h / 2 + 2)
+    fitFont(x, String(name), w - 60, 64, 800)
+    x.fillText(String(name), w / 2, h / 2 + 2)
   }, 512, 128), [name, on])
   useDispose(tex)
   return (
@@ -347,9 +355,11 @@ function SkillsReactor({ skills, lang, quality, dark, onZoneClick }) {
     return shown
   }, [skills, lang, selected])
   const titleTex = useMemo(() => textTexture((x, w, h) => {
-    x.clearRect(0, 0, w, h); x.font = '800 92px system-ui,sans-serif'; x.textAlign = 'center'
-    x.fillStyle = LIME; x.fillText('✦', w / 2 - 240, 104)
-    x.fillStyle = WHITE; x.fillText(lang === 'bn' ? 'স্কিলস রিঅ্যাক্টর' : 'Skills Reactor', w / 2 + 40, 104)
+    x.clearRect(0, 0, w, h); x.textAlign = 'center'
+    x.fillStyle = 'rgba(5,16,28,0.94)'
+    x.beginPath(); x.roundRect(90, 6, w - 180, h - 12, 40); x.fill()
+    x.font = '800 78px system-ui,sans-serif'; x.fillStyle = WHITE
+    x.fillText(lang === 'bn' ? '✦ স্কিলস রিঅ্যাক্টর' : '✦ Skills Reactor', w / 2, 98)
   }, 1024, 140), [lang])
   useDispose(titleTex)
   return (
@@ -380,7 +390,7 @@ function SkillsReactor({ skills, lang, quality, dark, onZoneClick }) {
       {/* navy/cyan/lime plasma core */}
       <Float speed={REDUCED_MOTION ? 0 : 1.5} rotationIntensity={REDUCED_MOTION ? 0 : 0.1} floatIntensity={REDUCED_MOTION ? 0 : 0.6}>
         <mesh ref={core} position={[0, 5.6, 0]} material={plasma} castShadow
-          onClick={(e) => { e.stopPropagation(); onZoneClick?.('skills') }}
+          onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onZoneClick?.('skills') }}
           onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
           onPointerOut={() => { document.body.style.cursor = '' }}>
           <sphereGeometry args={[2.05, quality === 'low' ? 28 : 44, quality === 'low' ? 28 : 44]} />
@@ -413,7 +423,7 @@ function SkillOrb({ name, index, count, on, onPick }) {
   return (
     <group position={[Math.cos(a) * 6.3, 5.6 + Math.sin(index * 1.7) * 1.35, Math.sin(a) * 6.3]}>
       <mesh scale={on ? 1.4 : hovered ? 1.18 : 1}
-        onClick={(e) => { e.stopPropagation(); onPick() }}
+        onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onPick() }}
         onPointerOver={(e) => { e.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer' }}
         onPointerOut={() => { setHovered(false); document.body.style.cursor = '' }}>
         <sphereGeometry args={[0.62, 24, 24]} />
@@ -432,9 +442,9 @@ function SkillOrb({ name, index, count, on, onPick }) {
 }
 
 export default function Showroom({ lang, dark, quality, services = [], skills = [], timeline = [], onZoneClick }) {
-  const brand = useMemo(brandTexture, [])
+  const brand = useMemo(() => brandTexture(dark), [dark])
   useDispose(brand)
-  const journeyLines = useMemo(() => (timeline || []).slice(0, 5)
+  const journeyLines = useMemo(() => (timeline || []).slice(-5)
     .map((e) => `${e.year || e.period || ''} ${t(e.title, lang)}`.trim()), [timeline, lang])
   const holo = useRef()
   useFrame(({ clock }) => { if (holo.current && !REDUCED_MOTION) holo.current.rotation.y = clock.elapsedTime * 0.07 })
@@ -490,7 +500,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
           <meshBasicMaterial color={CYAN} transparent opacity={0.32} depthWrite={false} />
         </instancedMesh>
       </group>
-      <mesh position={[0, 10.4, 5.55]} renderOrder={7} onClick={(e) => { e.stopPropagation(); onZoneClick?.('home') }}>
+      <mesh position={[0, 10.4, 5.55]} renderOrder={7} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onZoneClick?.('home') }}>
         <planeGeometry args={[12.4, 3.39]} />
         <meshBasicMaterial map={brand} transparent toneMapped={false} depthWrite={false} />
       </mesh>
@@ -520,8 +530,8 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       <SkillsReactor skills={skills} lang={lang} quality={quality} dark={dark} onZoneClick={onZoneClick} />
       {/* innovation + journey front installations */}
       <FrontPanel position={[-20, 0, 22]} rotationY={0.42} accent={LIME}
-        zone="services" title={lang === 'bn' ? 'ইনোভেশন প্রদর্শনী' : 'Innovation Exhibition'}
-        lines={[lang === 'bn' ? 'Explore • Learn • Innovate' : 'Explore • Learn • Innovate']} onClick={() => onZoneClick?.('services')} />
+        zone="services" title={lang === 'bn' ? 'আমাদের সেবা' : 'What I Build'}
+        lines={(services || []).slice(3, 6).map((s) => t(s.title, lang))} onClick={() => onZoneClick?.('services')} />
       <FrontPanel position={[20, 0, 22]} rotationY={-0.42} accent={CYAN}
         zone="journey" title={lang === 'bn' ? 'আমাদের যাত্রা' : 'Our Journey'}
         lines={journeyLines.length ? journeyLines : ['2016 Start', '2019 Growth', '2022 Expansion', '2025 Beyond']} onClick={() => onZoneClick?.('journey')} />

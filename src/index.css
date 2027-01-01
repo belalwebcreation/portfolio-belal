@@ -575,14 +575,14 @@ textarea.input { min-height: 103px; resize: vertical; }
 .belal-ai__launcher:not(.is-open):hover::after,.belal-ai__launcher:not(.is-open):focus-visible::after { transform: translate(0,-50%); }
 @media (max-width: 900px) { .belal-ai { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); } }
 /* Cohesive dark emerald lower sections (no abrupt white in dark mode) */
-.portfolio-theme.is-dark { --page: #0a1f16; --surface: #10271c; --surface-soft: #173527; --line: #274536; }
+.portfolio-theme.is-dark { --page: #050D18; --surface: #0A1828; --surface-soft: #10233A; --line: #1E3A52; }
 .is-dark .content-section, .is-dark .work-section, .is-dark .services-section,
 .is-dark .about-section, .is-dark .journey-section, .is-dark .skills-section,
-.is-dark .editorial-section { background: linear-gradient(180deg, #0a1f16, #0d271b); }
+.is-dark .editorial-section { background: linear-gradient(180deg, #050D18, #081426); }
 .is-dark .project-card, .is-dark .service-card, .is-dark .skill-card,
 .is-dark .editorial-card, .is-dark .demo-card, .is-dark .contact-form-card,
-.is-dark .card { background: rgba(23,59,47,.55); border-color: rgba(214,243,91,.16); backdrop-filter: blur(8px); }
-.is-dark .hero-stack { background: #0a1f16; }
+.is-dark .card { background: rgba(10,24,40,.55); border-color: rgba(214,243,91,.16); backdrop-filter: blur(8px); }
+.is-dark .hero-stack { background: #050D18; }
 
 /* ===== Realism cohesion: hero glow/particles continue down the page =====
    Additive, dark-mode only, and scoped to .portfolio-theme (the public
@@ -660,3 +660,7 @@ textarea.input { min-height: 103px; resize: vertical; }
   .project-preview-dialog__frame { width: 100% !important; }
   .project-preview-dialog__body { flex: 1; min-height: 0; }
 }
+
+/* Portfolio audit: dark-mode contrast + one navy/lime identity. */
+.portfolio-theme.is-dark .signin-prompt__eyebrow { color: #38BDF8; }
+.portfolio-theme.is-dark .belal-ai__error { color: #ff9d9d; }

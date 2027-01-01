@@ -74,7 +74,7 @@ function GooglePromptButton({ lang, onSignedIn }) {
       container.current.innerHTML = ''
       window.google.accounts.id.renderButton(container.current, {
         theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with',
-        width: Math.min(280, container.current.clientWidth || 280), locale: lang === 'bn' ? 'bn' : 'en',
+        width: Math.min(260, (container.current.clientWidth || 280) - 20), locale: lang === 'bn' ? 'bn' : 'en',
       })
       setReady(true)
     }
@@ -269,6 +269,19 @@ function BlogPostModal({ post, lang, onClose }) {
   )
 }
 
+// Saved tech values sometimes lost their commas in admin
+// ("MongoDBExpressReactNode.js"); split known joined strings so each
+// technology renders as its own tag. Correct data passes through.
+const JOINED_TECH = {
+  MongoDBExpressReactNodejs: ['MongoDB', 'Express', 'React', 'Node.js'],
+  'MongoDBExpressReactNode.js': ['MongoDB', 'Express', 'React', 'Node.js'],
+  GoogleDrive: ['Google Drive'],
+  TraccarJavaScriptLeafletCaddy: ['Traccar', 'JavaScript', 'Leaflet', 'Caddy'],
+}
+const normalizeTech = (tech) => (Array.isArray(tech) ? tech : [tech].filter(Boolean))
+  .flatMap((item) => String(item).split(',').map((x) => x.trim()).filter(Boolean))
+  .flatMap((item) => JOINED_TECH[item.replace(/\s/g, '')] || item.split('/').map((x) => x.trim()).filter(Boolean))
+
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'bn')
   const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light') // dark emerald by default
@@ -315,7 +328,7 @@ export default function App() {
       apiFetch(path).then((items) => { if (live && Array.isArray(items) && items.length) update(map(items)) }).catch(() => {})
     }
     get('/api/v1/public/services', setServices, (items) => items.map((item) => ({ ...item, id: item._id || item.id })))
-    get('/api/v1/public/projects', setProjects, (items) => items.map((item) => ({ ...item, live: item.liveUrl || item.live || null, tech: item.tech || [], hidden: item.hidden ?? item.slug === 'travel-agency-platform' })))
+    get('/api/v1/public/projects', setProjects, (items) => items.map((item) => ({ ...item, live: item.liveUrl || item.live || null, tech: normalizeTech(item.tech), hidden: item.hidden ?? item.slug === 'travel-agency-platform' })))
     get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ ...item, id: item._id || item.id })))
     get('/api/v1/public/demos', setDemos, (items) => items.map((item) => ({ ...item, live: item.liveUrl || item.live || null })))
     get('/api/v1/public/blogs', setBlogPosts)
