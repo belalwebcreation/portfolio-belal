@@ -12,6 +12,7 @@ import {
 } from './data/content.js'
 import { apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession } from './lib/api.js'
 import BelalWebAI from './components/BelalWebAI.jsx'
+import { useDialogFocus } from './lib/useDialogFocus.js'
 import ProjectSitePreview from './components/ProjectSitePreview.jsx'
 import './styles/earth-world.css'
 
@@ -117,7 +118,7 @@ function SignInPrompt({ lang, onDismiss, onSignedIn }) {
 function ProjectPreviewDialog({ project, lang, onClose, onPrev, onNext }) {
   const [reloadKey, setReloadKey] = useState(0)
   const [viewport, setViewport] = useState(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches ? 'mobile' : 'desktop'))
-  const windowRef = useRef(null)
+  const windowRef = useDialogFocus(onClose)
   const live = project.liveUrl || project.live
   const title = t(project.title, lang) || 'Project preview'
   let host = ''
@@ -183,17 +184,16 @@ function CoworkerAvatar({ coworker, size = 'h-11 w-11 text-sm' }) {
     : <span style={style} className={`${sizeClass} grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-secondary to-accent font-display font-extrabold text-white ring-2 ring-accent/30`}>{coworkerInitials(coworker.name)}</span>
 }
 function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
+  const dialogRef = useDialogFocus(onClose)
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
-  }, [onClose])
+    return () => { document.body.style.overflow = '' }
+  }, [])
   const links = [[coworker.githubUrl, Github, 'GitHub'], [coworker.linkedinUrl, Linkedin, 'LinkedIn'],
     [coworker.facebookUrl, Facebook, 'Facebook'], [coworker.websiteUrl, Globe, 'Website']].filter(([url]) => url)
   const own = projects.filter((x) => x.coworker && (x.coworker.id === coworker.id || x.coworker.slug === coworker.slug))
   return (
-    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-label={coworker.name} onClick={onClose}>
+    <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-label={coworker.name} onClick={onClose}>
       <div className="mx-auto my-4 max-w-2xl overflow-hidden rounded-[1.8rem] bg-white shadow-2xl dark:bg-nightcard sm:my-8" onClick={(e) => e.stopPropagation()}>
         <div className={`relative h-36 bg-gradient-to-br from-[#0B1D33] via-[#0E7490] to-[#050D18] ${coworker.coverUrl ? '' : ''}`}>
           {coworker.coverUrl && <img src={coworker.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
@@ -242,15 +242,14 @@ function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
 }
 
 function BlogPostModal({ post, lang, onClose }) {
+  const dialogRef = useDialogFocus(onClose)
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
-  }, [onClose])
+    return () => { document.body.style.overflow = '' }
+  }, [])
   const body = t(post.body, lang) || t(post.desc, lang)
   return (
-    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t(post.title, lang)} onClick={onClose}>
+    <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t(post.title, lang)} onClick={onClose}>
       <article className="mx-auto my-8 max-w-2xl overflow-hidden rounded-[1.8rem] bg-white shadow-2xl dark:bg-nightcard" onClick={(e) => e.stopPropagation()}>
         {post.cover && <img src={post.cover} alt="" className="h-56 w-full object-cover" />}
         <div className="px-6 py-7 sm:px-8">
@@ -312,10 +311,11 @@ export default function App() {
     if (!hasApi) return
     let live = true
     const get = (path, update, map = (items) => items) => {
-      apiFetch(path).then((items) => { if (live && Array.isArray(items)) update(map(items)) }).catch(() => {})
+      // An empty API array must not wipe the verified seed content.
+      apiFetch(path).then((items) => { if (live && Array.isArray(items) && items.length) update(map(items)) }).catch(() => {})
     }
     get('/api/v1/public/services', setServices, (items) => items.map((item) => ({ ...item, id: item._id || item.id })))
-    get('/api/v1/public/projects', setProjects, (items) => items.map((item) => ({ ...item, live: item.liveUrl || item.live || null, tech: item.tech || [] })))
+    get('/api/v1/public/projects', setProjects, (items) => items.map((item) => ({ ...item, live: item.liveUrl || item.live || null, tech: item.tech || [], hidden: item.hidden ?? item.slug === 'travel-agency-platform' })))
     get('/api/v1/public/coworkers', setCoworkers, (items) => items.map((item) => ({ ...item, id: item._id || item.id })))
     get('/api/v1/public/demos', setDemos, (items) => items.map((item) => ({ ...item, live: item.liveUrl || item.live || null })))
     get('/api/v1/public/blogs', setBlogPosts)
@@ -324,7 +324,9 @@ export default function App() {
       const map = Object.fromEntries(items.map((x) => [x.key, x.value]))
       const whatsapp = typeof map.whatsapp === 'string' && map.whatsapp.trim() ? map.whatsapp.trim() : site.whatsapp
       const email = typeof map.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(map.email.trim()) ? map.email.trim() : site.email
-      setSiteInfo({ ...site, whatsapp, email, whatsappLink: 'https://wa.me/' + whatsapp.replace(/\D/g, '') })
+      const slogan = typeof map.slogan === 'string' && map.slogan.trim() ? map.slogan.trim() : site.slogan
+      const maintenanceMode = map.maintenanceMode === true || map.maintenanceMode === 'true'
+      setSiteInfo({ ...site, whatsapp, email, slogan, maintenanceMode, whatsappLink: 'https://wa.me/' + whatsapp.replace(/\D/g, '') })
     }).catch(() => {})
     get('/api/v1/public/testimonials', setTestimonials)
     get('/api/v1/public/skills', setSkills, (items) => {
@@ -349,8 +351,13 @@ export default function App() {
   }, [dark])
 
   const liveDemos = useMemo(() => demos.filter((demo) => demo.liveUrl || demo.live), [demos])
+  // Full-screen modal dialogs only (preview / coworker / blog): while one
+  // is open the 3D frameloop pauses behind it and Escape closes just the
+  // dialog, not the drawer/account menu/AI panel underneath. Small
+  // overlays (sign-in prompt, AI panel, drawer) keep the world running.
+  const dialogOpen = Boolean(previewProject || profile || openPost)
   const L = lang
-  const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }))
+  const updateForm = (key, value) => { setSent(''); setForm((current) => ({ ...current, [key]: value })) }
 
   async function logoutAccount() {
     if (hasApi) await apiFetch('/api/v1/auth/logout', { method: 'POST' }).catch(() => {})
@@ -377,11 +384,13 @@ export default function App() {
     try {
       if (hasApi) {
         await apiFetch('/api/v1/public/contacts', { method: 'POST', body: form })
+        setForm({ name: '', email: '', phone: '', company: '', service: '', budget: '', timeline: '', message: '' })
         setSent('delivered')
       } else {
         const saved = JSON.parse(localStorage.getItem('inquiries') || '[]')
         saved.push({ ...form, at: new Date().toISOString() })
         localStorage.setItem('inquiries', JSON.stringify(saved))
+        setForm({ name: '', email: '', phone: '', company: '', service: '', budget: '', timeline: '', message: '' })
         setSent('local')
       }
     } catch {
@@ -416,7 +425,7 @@ export default function App() {
             <div className="earth-loading__logo" aria-hidden="true">
               <span className="earth-loading__mark">BW</span>
               <span className="earth-loading__brand">BelalWeb<em>Creation</em></span>
-              <span className="earth-loading__slogan">Your Vision, Our Expertise.</span>
+              <span className="earth-loading__slogan">{siteInfo.slogan || 'Your Vision, Our Expertise.'}</span>
             </div>
             <div className="earth-loading__bar" aria-hidden="true"><i className="is-indeterminate" /></div>
           </div>
@@ -431,14 +440,16 @@ export default function App() {
           form={form} updateForm={updateForm} submit={submit}
           sent={sent} sending={sending} sendError={sendError} hasApi={hasApi}
           onPreview={setPreviewProject} onCoworker={setProfile} onBlog={setOpenPost}
+          dialogOpen={dialogOpen}
         />
       </Suspense>
 
+      {siteInfo.maintenanceMode && <p role="status" style={{ position: 'fixed', zIndex: 60, top: 0, left: 0, right: 0, margin: 0, padding: '8px 16px', textAlign: 'center', background: '#92400e', color: '#fff', fontSize: 13, fontWeight: 700 }}>{L === 'bn' ? 'সাইটে রক্ষণাবেক্ষণ চলছে — কিছু সেবা সাময়িকভাবে সীমিত থাকতে পারে।' : 'Scheduled maintenance is in progress — some services may be temporarily limited.'}</p>}
       <a className="earth-whatsapp-pill" href={siteInfo.whatsappLink} target="_blank" rel="noreferrer"
         aria-label={L === 'bn' ? 'WhatsApp-এ যোগাযোগ করুন' : 'Chat on WhatsApp'}>
         <MessageCircle size={19} /><span>WhatsApp</span>
       </a>
-      <BelalWebAI lang={L} />
+      <BelalWebAI lang={L} dialogOpen={dialogOpen} />
       {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} onSignedIn={completePromptSignIn} />}
       {profile && <CoworkerProfileModal coworker={profile} projects={projects} lang={L} onClose={() => setProfile(null)} />}
       {openPost && <BlogPostModal post={openPost} lang={L} onClose={() => setOpenPost(null)} />}

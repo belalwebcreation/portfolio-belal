@@ -42,12 +42,12 @@ const application = {
   summary: 'Builds Windows desktop tools and web apps.',
 }
 
-test('accepting a coworker creates a published profile linked to the account', async () => {
+test('accepting a coworker creates an unpublished profile linked to the account (consent first)', async () => {
   const models = fakeModels()
   const result = await ensureCoworkerProfile({ user: approvedUser(), application, actorId: 'admin-1', models })
   assert.equal(result.created, true); assert.equal(result.linked, true)
   assert.equal(result.profile.slug, 'md-omar-faruque')
-  assert.equal(result.profile.published, true)
+  assert.equal(result.profile.published, false)
   const [profile] = models.CoworkerProfile.profiles
   assert.equal(profile.user, 'user-faruque')
   assert.equal(profile.specialty.en, 'Software Developer')
@@ -111,5 +111,5 @@ test('payload drops unsafe portfolio URLs and keeps slug from the name', () => {
   const payload = profilePayloadFromAccount(approvedUser(), { ...application, portfolioUrl: 'javascript:alert(1)' })
   assert.equal(payload.websiteUrl, '')
   assert.equal(payload.slug, 'md-omar-faruque')
-  assert.equal(payload.published, true)
+  assert.equal(payload.published, false)
 })

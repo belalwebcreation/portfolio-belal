@@ -3917,6 +3917,9 @@ export default function World3D({
   dark = true,
   filter = 'all',
   earthMode = true,
+  // True while a modal dialog covers the canvas: stop rendering frames
+  // behind it (last frame stays on screen, resumes on close).
+  paused = false,
   onSelectProject,
   onSelectCoworker,
   onZoneClick,
@@ -4008,6 +4011,7 @@ export default function World3D({
   return (
     <div ref={wrapRef} style={{ width: '100%', height: '100%' }}>
     <Canvas
+      frameloop={paused ? 'never' : 'always'}
       dpr={dpr}
       gl={{
         // True hardware MSAA at every quality (creation-time flag, so

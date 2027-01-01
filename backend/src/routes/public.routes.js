@@ -1,12 +1,12 @@
 import {Router} from 'express'
   import rateLimit from 'express-rate-limit'
-import {Project,Service,Skill,Testimonial,BlogPost,DemoWebsite,ContactMessage,SiteSetting,AnalyticsEvent,CoworkerProfile} from '../models/index.js'
+import {Project,Service,Skill,Testimonial,BlogPost,DemoWebsite,GalleryImage,ContactMessage,SiteSetting,AnalyticsEvent,CoworkerProfile} from '../models/index.js'
 import {publicCoworker} from '../utils/coworker.js'
 import {asyncHandler} from '../utils/asyncHandler.js'
 import {sendMail} from '../utils/mailer.js'
 const r=Router()
 const contactLimiter=rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false})
-const PUBLIC_SETTING_KEYS=['whatsapp','email','slogan']
+const PUBLIC_SETTING_KEYS=['whatsapp','email','slogan','maintenanceMode']
 r.get('/site-settings',asyncHandler(async(req,res)=>res.json(await SiteSetting.find({key:{$in:PUBLIC_SETTING_KEYS}}).select('key value -_id'))))
 const withCoworker=(doc)=>{const o=doc.toObject(); o.coworker=publicCoworker(doc.coworker); return o}
 r.get('/projects',asyncHandler(async(req,res)=>{
@@ -34,6 +34,8 @@ r.get('/skills',asyncHandler(async(req,res)=>res.json(await Skill.find().sort({o
 r.get('/testimonials',asyncHandler(async(req,res)=>res.json(await Testimonial.find({approved:true,published:true}).sort({order:1}))))
 r.get('/blogs',asyncHandler(async(req,res)=>res.json(await BlogPost.find({$or:[{status:'published'},{status:'scheduled',publishAt:{$lte:new Date()}}]}).sort({publishAt:-1,createdAt:-1}))))
 r.get('/demos',asyncHandler(async(req,res)=>res.json(await DemoWebsite.find({published:true}).sort({order:1}))))
+// Gallery images managed in admin; legacy rows without `published` stay visible.
+r.get('/gallery',asyncHandler(async(req,res)=>res.json(await GalleryImage.find({published:{$ne:false}}).sort({order:1,createdAt:-1}))))
 r.post('/contacts',contactLimiter,asyncHandler(async(req,res)=>{
   const body=req.body||{}
   const name=String(body.name||'').trim().slice(0,120)
@@ -46,7 +48,7 @@ r.post('/contacts',contactLimiter,asyncHandler(async(req,res)=>{
     service:String(body.service||'').slice(0,160),budget:String(body.budget||'').slice(0,120),timeline:String(body.timeline||'').slice(0,120),
     reference:'INQ-'+Date.now(),
   })
-  await sendMail({to:process.env.ADMIN_EMAIL,subject:`New website inquiry ${doc.reference}`,text:`${name} (${email}) sent a website inquiry.\n\n${message}\n\nService: ${doc.service||'Not specified'}\nCompany: ${doc.company||'Not specified'}`})
+  void sendMail({to:process.env.ADMIN_EMAIL,subject:`New website inquiry ${doc.reference}`,text:`${name} (${email}) sent a website inquiry.\n\n${message}\n\nService: ${doc.service||'Not specified'}\nCompany: ${doc.company||'Not specified'}`})
   res.status(201).json({ok:true,reference:doc.reference}) }))
 export default r
 r.post('/analytics',asyncHandler(async(req,res)=>{

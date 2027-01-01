@@ -6,6 +6,7 @@ export const site = {
   whatsapp: '+8801791453976',
   whatsappLink: 'https://wa.me/8801791453976',
   email: 'belalwebcreation@gmail.com',
+  slogan: 'Your Vision, Our Expertise.',
   location: { en: 'Rajshahi, Bangladesh', bn: 'রাজশাহী, বাংলাদেশ' },
   socials: [
     { label: 'Facebook', url: 'https://facebook.com/belalwebcreation' },
@@ -100,7 +101,7 @@ export const projects = [
     desc:{en:'A branded dashboard built over an existing Traccar GPS system, with live tracking, route playback, device management and reports. Access is protected; request a walkthrough.',
           bn:'বিদ্যমান Traccar GPS সিস্টেমের উপর তৈরি ব্র্যান্ডেড ড্যাশবোর্ড—লাইভ ট্র্যাকিং, রুট প্লেব্যাক, ডিভাইস ম্যানেজমেন্ট ও রিপোর্টসহ। প্রবেশাধিকার সুরক্ষিত; ডেমো দেখতে যোগাযোগ করুন।'},
     tech:['Traccar','JavaScript','Leaflet','Caddy'], live:'https://sojibauto.duckdns.org/', date:'2026-12' },
-  { slug:'travel-agency-platform', featured:false, category:{en:'Web Application',bn:'ওয়েব অ্যাপ্লিকেশন'},
+  { slug:'travel-agency-platform', featured:false, hidden:true, category:{en:'Web Application',bn:'ওয়েব অ্যাপ্লিকেশন'},
     title:{en:'Enterprise Travel Agency Platform',bn:'এন্টারপ্রাইজ ট্রাভেল এজেন্সি প্ল্যাটফর্ম'},
     desc:{en:'A hybrid B2C booking and B2B agent-management platform in development, planned around five portals, booking workflows, agent wallets and payment integration.',
           bn:'ডেভেলপমেন্ট চলমান হাইব্রিড B2C বুকিং ও B2B এজেন্ট ম্যানেজমেন্ট প্ল্যাটফর্ম—পাঁচটি পোর্টাল, বুকিং ফ্লো, এজেন্ট ওয়ালেট এবং পেমেন্ট ইন্টিগ্রেশন নিয়ে তৈরি হচ্ছে।'},

@@ -15,6 +15,9 @@ const userSchema=new Schema({
   coworkerSpecialty:{type:String,default:''},
   role:{type:Schema.Types.ObjectId,ref:'Role'},
   isActive:{type:Boolean,default:true},
+  // Bumped on logout so already-issued access tokens die at once instead
+  // of living out their 15 minutes (checked in authenticate()).
+  tokenVersion:{type:Number,default:0},
 },opts)
 userSchema.index({'providerAccounts.key':1},{unique:true,sparse:true})
 export const User=mongoose.model('User',userSchema)
@@ -34,23 +37,23 @@ const coworkerProfileSchema=new Schema({
   githubUrl:{type:String,default:''},linkedinUrl:{type:String,default:''},
   facebookUrl:{type:String,default:''},websiteUrl:{type:String,default:''},
   user:{type:Schema.Types.ObjectId,ref:'User',default:null},
-  published:{type:Boolean,default:true},order:{type:Number,default:0},
+  published:{type:Boolean,default:false},order:{type:Number,default:0},
 },opts)
 // One showcase profile per login account; manually added profiles with
 // no account (user: null) stay allowed. Explicit index name so it does
 // not clash with the older non-unique user_1 index in production.
 coworkerProfileSchema.index({user:1},{unique:true,name:'coworker_profile_user_unique',partialFilterExpression:{user:{$type:'objectId'}}})
 export const CoworkerProfile=mongoose.model('CoworkerProfile',coworkerProfileSchema)
-export const Project=mongoose.model('Project',new Schema({slug:{type:String,unique:true},title:bi,desc:bi,category:bi,tech:[String],liveUrl:String,githubUrl:String,thumbnail:String,screenshots:[String],featured:Boolean,published:{type:Boolean,default:false},order:Number,deletedAt:Date,
+export const Project=mongoose.model('Project',new Schema({slug:{type:String,unique:true,required:true,trim:true},title:bi,desc:bi,category:bi,tech:[String],liveUrl:String,githubUrl:String,thumbnail:String,screenshots:[String],featured:Boolean,published:{type:Boolean,default:false},order:Number,deletedAt:Date,
   // Coworker showcase: null = Belal's own project.
   coworker:{type:Schema.Types.ObjectId,ref:'CoworkerProfile',default:null,index:true},
   coworkerRole:bi},opts))
 export const Service=mongoose.model('Service',new Schema({title:bi,desc:bi,features:[bi],tech:[String],order:Number,published:{type:Boolean,default:true}},opts))
 export const Skill=mongoose.model('Skill',new Schema({name:String,group:bi,icon:String,proficiency:String,order:Number,featured:Boolean},opts))
-export const Testimonial=mongoose.model('Testimonial',new Schema({clientName:String,designation:String,company:String,photo:String,content:bi,rating:Number,approved:{type:Boolean,default:false},published:{type:Boolean,default:false},order:Number},opts))
-export const BlogPost=mongoose.model('BlogPost',new Schema({slug:{type:String,unique:true},title:bi,body:bi,category:String,tags:[String],cover:String,status:{type:String,enum:['draft','published','scheduled'],default:'draft'},publishAt:Date},opts))
+export const Testimonial=mongoose.model('Testimonial',new Schema({clientName:String,designation:String,company:String,photo:String,content:bi,rating:{type:Number,min:1,max:5},approved:{type:Boolean,default:false},published:{type:Boolean,default:false},order:Number},opts))
+export const BlogPost=mongoose.model('BlogPost',new Schema({slug:{type:String,unique:true,required:true,trim:true},title:bi,body:bi,category:String,tags:[String],cover:String,status:{type:String,enum:['draft','published','scheduled'],default:'draft'},publishAt:Date},opts))
 export const DemoWebsite=mongoose.model('DemoWebsite',new Schema({title:bi,desc:bi,category:String,liveUrl:String,thumbnail:String,published:{type:Boolean,default:false},order:Number},opts))
-export const GalleryImage=mongoose.model('GalleryImage',new Schema({url:String,alt:bi,title:bi,category:String,order:Number},opts))
+export const GalleryImage=mongoose.model('GalleryImage',new Schema({url:String,alt:bi,title:bi,category:String,published:{type:Boolean,default:true},order:Number},opts))
 export const ContactMessage=mongoose.model('ContactMessage',new Schema({user:{type:Schema.Types.ObjectId,ref:'User',index:true},name:{type:String,required:true},email:{type:String,required:true},phone:String,company:String,service:String,budget:String,timeline:String,message:{type:String,required:true},status:{type:String,enum:['new','in_progress','replied','closed'],default:'new'},priority:{type:String,default:'normal'},notes:[String],reference:{type:String,unique:true}},opts))
 export const ClientProject=mongoose.model('ClientProject',new Schema({
   user:{type:Schema.Types.ObjectId,ref:'User',required:true,index:true},

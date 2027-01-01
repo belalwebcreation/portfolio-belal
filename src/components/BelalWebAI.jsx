@@ -8,7 +8,7 @@ const welcomeFor = (lang) => lang === 'bn'
   ? 'আসসালামু আলাইকুম! আমি BelalWeb AI। MERN Stack বা আপনার ওয়েব প্রজেক্ট নিয়ে প্রশ্ন করুন।'
   : 'Hi, I’m BelalWeb AI. Ask me about the MERN Stack or planning a web project.'
 
-export default function BelalWebAI({ lang = 'en' }) {
+export default function BelalWebAI({ lang = 'en', dialogOpen = false }) {
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState(() => [{ id: 'welcome', role: 'assistant', content: welcomeFor(lang) }])
   const [input, setInput] = useState('')
@@ -31,11 +31,12 @@ export default function BelalWebAI({ lang = 'en' }) {
   }, [messages, sending, open])
 
   useEffect(() => {
-    if (!open) return undefined
+    // A modal dialog above the panel owns Escape (closes first, alone).
+    if (!open || dialogOpen) return undefined
     const closeOnEscape = (event) => { if (event.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [open])
+  }, [open, dialogOpen])
 
   async function sendMessage(raw = input) {
     const content = String(raw || '').trim()

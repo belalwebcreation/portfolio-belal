@@ -53,7 +53,7 @@ const publicUser = (u) => {
 const findRole = async (name) => Role.findOneAndUpdate({ name }, { $setOnInsert: { name, permissions: [] } }, { upsert: true, new: true })
 const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex')
 const issueSession = async (res, user) => {
-  const accessToken = jwt.sign({ sub: user.id }, process.env.JWT_ACCESS_SECRET, { expiresIn: '15m' })
+  const accessToken = jwt.sign({ sub: user.id, tv: user.tokenVersion || 0 }, process.env.JWT_ACCESS_SECRET, { expiresIn: '15m' })
   const refreshToken = jwt.sign({ sub: user.id, jti: randomUUID() }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' })
   await UserSession.create({ user: user.id, refreshTokenHash: hashToken(refreshToken), expiresAt: new Date(Date.now() + 7 * 864e5) })
   res.cookie('refreshToken', refreshToken, cookieOptions(7 * 864e5))
@@ -200,13 +200,20 @@ r.post('/refresh', refreshLimiter, asyncHandler(async (req, res) => {
   const matched = candidates.find((session) => isRefreshHashAccepted(session, presentedHash))
   if (!matched) return res.status(401).json({ error: 'Session revoked' })
   const user = await User.findById(payload.sub).populate('role')
-  if (!user || !user.isActive) return res.status(401).json({ error: 'Account inactive' })
+  if (!user || !user.isActive) {
+    // Suspended (or deleted) account: kill every refresh session so a
+    // later reactivation cannot silently revive an old cookie; the user
+    // must sign in again. Access tokens already fail authenticate()'s
+    // isActive check on the next request.
+    if (user) await UserSession.deleteMany({ user: user.id })
+    return res.status(401).json({ error: 'Account inactive' })
+  }
   const refreshToken = jwt.sign({ sub: user.id, jti: randomUUID() }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' })
   Object.assign(matched, rotatedSessionFields(matched.refreshTokenHash, hashToken(refreshToken)))
   matched.expiresAt = new Date(Date.now() + 7 * 864e5)
   await matched.save()
   res.cookie('refreshToken', refreshToken, cookieOptions(7 * 864e5))
-  res.json({ accessToken: jwt.sign({ sub: user.id }, process.env.JWT_ACCESS_SECRET, { expiresIn: '15m' }), user: publicUser(user) })
+  res.json({ accessToken: jwt.sign({ sub: user.id, tv: user.tokenVersion || 0 }, process.env.JWT_ACCESS_SECRET, { expiresIn: '15m' }), user: publicUser(user) })
 }))
 
 r.post('/logout', asyncHandler(async (req, res) => {
@@ -215,6 +222,11 @@ r.post('/logout', asyncHandler(async (req, res) => {
     try {
       const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET)
       await UserSession.deleteOne({ user: payload.sub, $or: [{ refreshTokenHash: hashToken(token) }, { previousRefreshTokenHash: hashToken(token) }] })
+      // Revoke outstanding access tokens too, not just the refresh
+      // session: bumping tokenVersion invalidates every access token
+      // issued so far. Other devices keep their refresh sessions and
+      // silently mint a fresh access token on their next 401/refresh.
+      await User.updateOne({ _id: payload.sub }, { $inc: { tokenVersion: 1 } })
     } catch {}
   }
   res.clearCookie('refreshToken', cookieOptions())

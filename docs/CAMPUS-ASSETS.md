@@ -1,21 +1,23 @@
-# Campus assets — sources & licences
+# Environment asset — source & licence
 
-All downloaded assets are **CC0** (public domain dedication) from
-[Poly Haven](https://polyhaven.com). No attribution required;
-recorded here for provenance. Downloaded 2027-01-01, 1K JPG maps
-converted to WebP (quality 72–80) to keep total assets < 5 MB.
+The one downloaded asset still in use is **CC0** (public domain
+dedication) from [Poly Haven](https://polyhaven.com). No attribution
+required; recorded here for provenance. Downloaded 2027-01-01.
 
 | Local file | Source asset | Source URL |
 |---|---|---|
-| `public/textures/concrete/{albedo,normal,roughness}.webp` | Concrete Wall 008 | https://polyhaven.com/a/concrete_wall_008 |
-| `public/textures/asphalt/{albedo,normal,roughness}.webp` | Asphalt 02 | https://polyhaven.com/a/asphalt_02 |
-| `public/textures/pavers/{albedo,normal,roughness}.webp` | Stone Tiles 02 | https://polyhaven.com/a/stone_tiles_02 |
 | `public/env/dusk.hdr` | Venice Sunset (1K HDR) | https://polyhaven.com/a/venice_sunset |
 
-Direct files: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<asset>/<asset>_{diff,nor_gl,rough}_1k.jpg`
-and `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/venice_sunset_1k.hdr`.
+Direct file:
+`https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/venice_sunset_1k.hdr`.
 Licence: https://polyhaven.com/license (CC0).
 
-Total size: textures ~1.21 MB + HDR ~1.44 MB = ~2.65 MB.
-If a texture file is missing at runtime, `campusMaterials.js`
-swaps in a procedural canvas texture instead of rendering black.
+Size: HDR ~1.44 MB. It is loaded only in dark mode above Low quality
+(`StudioEnvironment` in `src/game/World3D.jsx`); Low quality uses a
+locally baked Lightformer cubemap instead, so keep this file.
+
+The former corporate-campus scene (`src/game/campus/`) and its PBR
+textures (`public/textures/{concrete,asphalt,pavers}/`, ~1.21 MB) were
+removed as dead code when the sci-fi showroom replaced the campus;
+nothing imported them. They remain recoverable from git history
+(`backup/pre-showroom` and earlier) if the campus is ever revived.

@@ -40,6 +40,20 @@ async function seedAdmin() {
     if (!user.passwordHash) user.passwordHash = await bcrypt.hash(password, 12)
     await user.save()
   }
+  // Exactly one Super Admin: if ADMIN_EMAIL changed, demote the previous
+  // holder(s) instead of leaving a second full-access account behind.
+  const clientRole = await Role.findOne({ name: 'Client' })
+  const coworkerRole = await Role.findOne({ name: 'Coworker' })
+  if (clientRole) {
+    await User.updateMany(
+      { role: role.id, _id: { $ne: user.id }, accountType: 'coworker', coworkerStatus: 'approved' },
+      { $set: { role: coworkerRole?.id || clientRole.id } },
+    )
+    await User.updateMany(
+      { role: role.id, _id: { $ne: user.id } },
+      { $set: { role: clientRole.id } },
+    )
+  }
   console.info('Super Admin ready')
 }
 

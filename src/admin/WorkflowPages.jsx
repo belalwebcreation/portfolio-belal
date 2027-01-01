@@ -23,6 +23,8 @@ export function ClientProjectsPage({ notify }) {
   const [items, setItems] = useState(null)
   const [status, setStatus] = useState('all')
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  useEffect(() => { const timer = setTimeout(() => setDebouncedQuery(query), 300); return () => clearTimeout(timer) }, [query])
   const [drafts, setDrafts] = useState({})
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState('')
@@ -31,11 +33,11 @@ export function ClientProjectsPage({ notify }) {
     let active = true
     setItems(null)
     setError('')
-    apiFetch(`/api/v1/admin/client-projects?status=${status}&q=${encodeURIComponent(query)}`, { auth: true })
+    apiFetch(`/api/v1/admin/client-projects?status=${status}&q=${encodeURIComponent(debouncedQuery)}`, { auth: true })
       .then((data) => { if (active) setItems(data) })
       .catch((requestError) => { if (active) { setError(requestError.message); setItems([]) } })
     return () => { active = false }
-  }, [status, query, reloadKey])
+  }, [status, debouncedQuery, reloadKey])
   const draftFor = (item) => drafts[item._id] || {
     status: item.status,
     quoteAmount: item.quoteAmount ?? '',
@@ -149,13 +151,15 @@ export function CoworkerTasksPage({ notify }) {
 export function ActivityPage() {
   const [items, setItems] = useState(null)
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  useEffect(() => { const timer = setTimeout(() => setDebouncedQuery(query), 200); return () => clearTimeout(timer) }, [query])
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
     apiFetch('/api/v1/admin/audit-log', { auth: true }).then((data) => { if (active) setItems(data) }).catch((requestError) => { if (active) { setError(requestError.message); setItems([]) } })
     return () => { active = false }
   }, [])
-  const filtered = (items || []).filter((item) => [item.action, item.entity, item.actor?.name, item.actor?.email].some((value) => String(value || '').toLowerCase().includes(query.toLowerCase())))
+  const filtered = (items || []).filter((item) => [item.action, item.entity, item.actor?.name, item.actor?.email].some((value) => String(value || '').toLowerCase().includes(debouncedQuery.toLowerCase())))
   return <div>
     <div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="flex items-center gap-2 text-2xl font-extrabold text-primary dark:text-white"><Activity size={21} />Activity log</h1><p className="mt-1 text-sm text-muted">Admin decisions, project changes, and coworker task updates.</p></div><button type="button" disabled={!filtered.length} onClick={() => downloadCsv('admin-activity.csv', [['Time', 'Actor', 'Email', 'Action', 'Entity', 'Entity ID'], ...filtered.map((item) => [item.createdAt, item.actor?.name, item.actor?.email, item.action, item.entity, item.entityId])])} className="btn border border-line !py-2.5 dark:border-white/10"><Download size={16} />Export CSV</button></div>
     <label className="mt-5 grid max-w-md gap-1 text-xs font-bold text-muted">Filter activity<input className="input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Action, admin, entity" /></label>

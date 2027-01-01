@@ -47,7 +47,10 @@ export async function verifySession() {
     credentials: 'include',
     headers: { Authorization: `Bearer ${token}` },
   }).catch(() => null)
-  if (!response?.ok) return null
+  // Network failure (offline) is not proof the session ended: keep the
+  // stored user so a refresh while offline does not log the user out.
+  if (!response) return getUser()
+  if (!response.ok) return null
   const data = await response.json().catch(() => null)
   if (!data?.user) return null
   setSession(token, data.user)
@@ -69,6 +72,9 @@ async function refreshOnce() {
   // sign-in loop back to /login. Verify the token instead.
   const user = await verifySession()
   if (user) return { accessToken: getToken(), user }
+  // Offline with a stored session: keep it; only a definitive server
+  // rejection (refresh + verify both answered non-OK) clears the session.
+  if (!response && getToken() && getUser()) return { accessToken: getToken(), user: getUser() }
   clearSession()
   return null
 }
@@ -85,16 +91,16 @@ export function restoreSession() {
   return restorePromise
 }
 
-export async function apiFetch(path, { method = 'GET', body, auth = false } = {}) {
+export async function apiFetch(path, { method = 'GET', body, auth = false, _retried = false } = {}) {
   if (!hasApi) throw new Error('API not configured')
   const res = await fetch(`${API_URL}${path}`, {
     method, credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...(auth && getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
-  if (res.status === 401 && auth) {
+  if (res.status === 401 && auth && !_retried) {
     // Refresh the short-lived bearer token through the httpOnly cookie, then retry once.
-    if (await restoreSession()) return apiFetch(path, { method, body, auth })
+    if (await restoreSession()) return apiFetch(path, { method, body, auth, _retried: true })
   }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)

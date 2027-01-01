@@ -19,10 +19,10 @@ const fileTypeIsValid = (buffer, contentType) => {
   if (contentType === 'image/jpeg') return buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
   return false
 }
-const fileNameFromHeader = (value, kind) => {
+export const fileNameFromHeader = (value, kind) => {
   let name = String(value || `${kind}.pdf`)
   try { name = decodeURIComponent(name) } catch {}
-  return name.split(/[\\/]/).pop().replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(0, 180) || `${kind}.pdf`
+  return name.split(/[\\/]/).pop().replace(/[^\p{L}\p{M}\p{N}._ -]/gu, '_').slice(0, 180) || `${kind}.pdf`
 }
 const safeApplication = (application) => ({
   id: application.id,
@@ -67,23 +67,20 @@ r.post('/client/requests', asyncHandler(async (req, res) => {
 }))
 
 r.get('/client/projects', asyncHandler(async (req, res) => {
-  if (req.user.accountType !== 'client') return res.status(403).json({ error: 'Client account access is required.' })
   const projects = await ClientProject.find({ user: req.user.id }).sort({ createdAt: -1 }).limit(100)
   res.json(projects)
 }))
 r.post('/client/projects', projectRequestLimiter, asyncHandler(async (req, res) => {
-  if (req.user.accountType !== 'client') return res.status(403).json({ error: 'Client account access is required.' })
   const service = String(req.body?.service || '').trim().slice(0, 120)
   const brief = String(req.body?.brief || '').trim()
   const title = String(req.body?.title || service || 'New project request').trim().slice(0, 160)
   if (brief.length < 20 || brief.length > 5000) return res.status(422).json({ error: 'Project details must be between 20 and 5000 characters.' })
   const reference = `PR-${Date.now()}-${randomBytes(3).toString('hex').toUpperCase()}`
   const project = await ClientProject.create({ user: req.user.id, reference, title, service, brief })
-  await sendMail({ to: process.env.ADMIN_EMAIL, subject: `New project request ${reference}`, text: `${req.user.name} (${req.user.email}) submitted a project request.\n\n${title}\n${service}\n\n${brief}\n\nReview it in the admin Projects page.` })
+  void sendMail({ to: process.env.ADMIN_EMAIL, subject: `New project request ${reference}`, text: `${req.user.name} (${req.user.email}) submitted a project request.\n\n${title}\n${service}\n\n${brief}\n\nReview it in the admin Projects page.` })
   res.status(201).json(project)
 }))
 r.patch('/client/projects/:id/decision', asyncHandler(async (req, res) => {
-  if (req.user.accountType !== 'client') return res.status(403).json({ error: 'Client account access is required.' })
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Quoted project not found.' })
   const decision = String(req.body?.decision || '')
   if (!['approved', 'declined'].includes(decision)) return res.status(422).json({ error: 'Choose approve or decline.' })
@@ -93,7 +90,7 @@ r.patch('/client/projects/:id/decision', asyncHandler(async (req, res) => {
   project.approvedAt = decision === 'approved' ? new Date() : undefined
   await project.save()
   await AuditLog.create({ actor: req.user.id, action: `client_project_${decision}`, entity: 'ClientProject', entityId: project.id })
-  await sendMail({ to: process.env.ADMIN_EMAIL, subject: `Client ${decision}: ${project.reference}`, text: `${req.user.name} (${req.user.email}) ${decision} the quote for ${project.title} (${project.reference}).` })
+  void sendMail({ to: process.env.ADMIN_EMAIL, subject: `Client ${decision}: ${project.reference}`, text: `${req.user.name} (${req.user.email}) ${decision} the quote for ${project.title} (${project.reference}).` })
   res.json(project)
 }))
 
@@ -102,6 +99,9 @@ r.get('/coworker/applications/me', asyncHandler(async (req, res) => {
   res.json({ application: application ? safeApplication(application) : null })
 }))
 r.post('/coworker/applications', asyncHandler(async (req, res) => {
+  if (['Super Admin', 'Admin', 'Content Manager', 'Support Manager'].includes(req.user.role?.name)) {
+    return res.status(403).json({ error: 'Administrator accounts cannot apply as coworkers.' })
+  }
   const specialty = String(req.body?.specialty || '').trim().slice(0, 80)
   const customSpecialty = specialty === 'other' ? String(req.body?.customSpecialty || '').trim().slice(0, 80) : ''
   const portfolioUrl = String(req.body?.portfolioUrl || '').trim().slice(0, 500)
@@ -170,6 +170,9 @@ r.patch('/coworker/tasks/:id', asyncHandler(async (req, res) => {
   const before = JSON.stringify([task.status, task.coworkerNote, task.deliverableUrl])
   const status = String(req.body?.status || '')
   if (!['assigned', 'in_progress', 'review', 'completed', 'blocked'].includes(status)) return res.status(422).json({ error: 'Choose a valid task status.' })
+  if (status === 'completed' && task.status !== 'completed') {
+    return res.status(403).json({ error: 'Send the task for review; the admin marks it completed.' })
+  }
   const coworkerNote = String(req.body?.coworkerNote ?? task.coworkerNote).trim().slice(0, 1500)
   const deliverableUrl = String(req.body?.deliverableUrl ?? task.deliverableUrl).trim().slice(0, 500)
   if (deliverableUrl && !/^https:\/\//i.test(deliverableUrl)) return res.status(422).json({ error: 'Deliverable links must use HTTPS.' })
@@ -177,7 +180,7 @@ r.patch('/coworker/tasks/:id', asyncHandler(async (req, res) => {
   await task.save()
   await AuditLog.create({ actor: req.user.id, action: `coworker_task_${status}`, entity: 'CoworkerTask', entityId: task.id })
   const changed = before !== JSON.stringify([task.status, task.coworkerNote, task.deliverableUrl])
-  if (changed) await sendMail({ to: process.env.ADMIN_EMAIL, subject: `Coworker task update: ${task.title}`, text: `${req.user.name} updated “${task.title}” to ${status}.\n${coworkerNote}\n${deliverableUrl}` })
+  if (changed) void sendMail({ to: process.env.ADMIN_EMAIL, subject: `Coworker task update: ${task.title}`, text: `${req.user.name} updated “${task.title}” to ${status}.\n${coworkerNote}\n${deliverableUrl}` })
   res.json(task)
 }))
 

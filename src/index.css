@@ -409,7 +409,9 @@ textarea.input { min-height: 103px; resize: vertical; }
 .belal-ai__composer { display: flex; min-height: 52px; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 8px 10px 8px 14px; }
 .belal-ai__composer input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; }
 .belal-ai__composer input::placeholder { color: var(--muted); }
-.belal-ai__composer input:focus-visible { outline: none; }
+.belal-ai__composer input:focus-visible { outline: 2px solid var(--lime, #d6f35b); outline-offset: 2px; border-radius: 8px; }
+.belal-ai__composer:focus-within { box-shadow: inset 0 0 0 2px rgba(214,243,91,.55); }
+.belal-ai__launcher:focus-visible, .belal-ai__close:focus-visible, .belal-ai__composer button:focus-visible, .belal-ai__suggestions button:focus-visible { outline: 3px solid #0891B2; outline-offset: 3px; }
 .belal-ai__composer button { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 12px; background: var(--forest); color: var(--lime); cursor: pointer; }
 .belal-ai__composer button:disabled { cursor: not-allowed; opacity: .45; }
 .belal-ai__footnote { display: grid; gap: 3px; margin: 0; border-top: 1px solid var(--line); padding: 8px 13px 10px; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }

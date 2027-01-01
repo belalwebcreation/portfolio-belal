@@ -7,6 +7,8 @@ import PortalApp from './portal/PortalApp.jsx'
 // /admin is code-split so public visitors never download the dashboard bundle.
 const AdminApp = lazy(() => import('./admin/AdminApp.jsx'))
 const path = location.pathname.replace(/\/$/, '') || '/'
+// Friendly alias: /my-projects opens the client portal project list.
+if (path === '/my-projects') location.replace('/client#my-projects')
 const isAdmin = path === '/admin'
 const isPortal = path === '/login' || path === '/signup' || path === '/client' || path.startsWith('/client/') || path === '/coworker' || path.startsWith('/coworker/')
 // Every other public path (including '/') is the single realistic 3D earth

@@ -42,7 +42,7 @@ export function sanitizeCoworkerPayload(body = {}) {
     linkedinUrl: cleanUrl(body.linkedinUrl),
     facebookUrl: cleanUrl(body.facebookUrl),
     websiteUrl: cleanUrl(body.websiteUrl),
-    published: body.published !== false,
+    published: body.published === true,
     order: Number.isFinite(Number(body.order)) ? Number(body.order) : 0,
   }
 }
@@ -50,7 +50,7 @@ export function sanitizeCoworkerPayload(body = {}) {
 // Public shape of a coworker profile. Unpublished profiles never leak:
 // a project assigned to a draft coworker shows no profile publicly.
 export function publicCoworker(profile) {
-  if (!profile || profile.published === false) return null
+  if (!profile || profile.published !== true) return null
   const p = typeof profile.toObject === 'function' ? profile.toObject() : profile
   return {
     id: String(p._id || p.id || ''), slug: p.slug || '', name: p.name || '',

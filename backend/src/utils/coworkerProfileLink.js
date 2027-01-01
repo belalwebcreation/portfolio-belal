@@ -1,4 +1,4 @@
-// Auto-create + link a public CoworkerProfile for an approved coworker
+// Auto-create + link a CoworkerProfile (unpublished until consent) for an approved coworker
 // account. Used when admin approves a coworker application and by the
 // backfill endpoint for accounts approved before this feature existed.
 // Idempotent: one profile per user account (unique partial index on
@@ -28,15 +28,16 @@ export function profilePayloadFromAccount(user, application) {
     bio: { en: String(application?.summary || '').trim().slice(0, 2000), bn: '' },
     avatarUrl: user?.avatarUrl || '',
     websiteUrl: application?.portfolioUrl || '',
-    // Accepting the coworker is Belal's approval to showcase them.
-    published: true,
+    // Consent-safe: approval alone does not publish the profile.
+    // Admin publishes manually after the coworker agrees.
+    published: false,
   })
 }
 
 const profileSummary = (profile, flags) => ({
   profile: profile ? {
     id: String(profile._id || profile.id || ''), slug: profile.slug || '',
-    name: profile.name || '', published: profile.published !== false,
+    name: profile.name || '', published: profile.published === true,
   } : null,
   created: false, linked: false, skipped: false, ...flags,
 })

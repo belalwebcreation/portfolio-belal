@@ -10,6 +10,7 @@ import { projects as seedProjects, services as seedServices, demos as seedDemos,
 import { ActivityPage, ClientProjectsPage, CoworkerTasksPage } from './WorkflowPages.jsx'
 import ProjectSitePreview from '../components/ProjectSitePreview.jsx'
 import { toLocalInputValue, fromLocalInputValue } from '../lib/datetime.js'
+import { useDialogFocus } from '../lib/useDialogFocus.js'
 
 // Field types: text | textarea | bi (bilingual en/bn) | biArea | check | number | select | csv
 const bi = (name, label) => ({ name, label, type: 'bi' })
@@ -23,7 +24,7 @@ const ENTITIES = [
     seed: () => seedProjects.map((p, i) => ({ _id: localId() + i, slug: p.slug, title: p.title, desc: p.desc, category: p.category, tech: p.tech, liveUrl: p.live || '', featured: !!p.featured, published: true, order: i })),
     fields: [txt('slug', 'Slug (unique)'), bi('title', 'Title'), biArea('desc', 'Description'), bi('category', 'Category'),
       { name: 'tech', label: 'Tech stack (comma separated)', type: 'csv' }, { name: 'liveUrl', label: 'Live project URL', type: 'url' }, { name: 'githubUrl', label: 'GitHub repository URL', type: 'url' },
-      chk('featured', 'Featured'), chk('published', 'Published'), num('order', 'Display order'),
+      chk('featured', 'Featured'), chk('published', 'Published'), chk('hidden', 'Hidden from public site'), num('order', 'Display order'),
       { name: 'coworker', label: 'Project by (coworker)', type: 'coworkerSelect' },
       bi('coworkerRole', 'Coworker contribution (e.g. UI Design)'), txt('thumbnail', 'Thumbnail URL')] },
   { key: 'coworkers', label: 'Coworker profiles', icon: Users, titleOf: (x) => x.name || '(unnamed coworker)', seed: () => [],
@@ -41,7 +42,7 @@ const ENTITIES = [
     seed: () => seedSkills.flatMap((g, gi) => g.items.map((name, i) => ({ _id: localId() + gi + '-' + i, name, group: g.group, order: gi * 100 + i, featured: false }))),
     fields: [txt('name', 'Skill name'), bi('group', 'Group'), txt('icon', 'Icon name / URL'), txt('proficiency', 'Proficiency (e.g. Advanced)'), chk('featured', 'Featured'), num('order', 'Display order')] },
   { key: 'blogs', label: 'Blog', icon: Newspaper, titleOf: (x) => x.title?.en || x.slug || '(untitled)', seed: () => [],
-    fields: [txt('slug', 'Slug (unique)'), bi('title', 'Title'), biArea('body', 'Body'), txt('category', 'Category'),
+    fields: [{ ...txt('slug', 'Slug (unique, required)'), required: true, pattern: '[a-z0-9]+(?:-[a-z0-9]+)*', hint: 'Lowercase letters, numbers and hyphens, e.g. my-first-post' }, bi('title', 'Title'), biArea('body', 'Body'), txt('category', 'Category'),
       { name: 'tags', label: 'Tags (comma separated)', type: 'csv' }, txt('cover', 'Cover image URL'),
       { name: 'status', label: 'Status', type: 'select', options: ['draft', 'published', 'scheduled'] },
       { name: 'publishAt', label: 'Publish at (for scheduled)', type: 'datetime' }] },
@@ -52,7 +53,7 @@ const ENTITIES = [
     seed: () => seedDemos.map((d, i) => ({ _id: localId() + i, title: d.title, liveUrl: d.live || '', published: !!d.live, order: i })),
     fields: [bi('title', 'Title'), biArea('desc', 'Description'), txt('category', 'Category'), { name: 'liveUrl', label: 'Verified live URL (leave empty if none)', type: 'url' },
       { name: 'thumbnail', label: 'Thumbnail URL', type: 'url' }, chk('published', 'Published'), num('order', 'Display order')] },
-  { key: 'gallery', label: 'Gallery', icon: Images, titleOf: (x) => x.title?.en || x.url || '(image)', seed: () => [],
+  { key: 'gallery', label: 'Gallery', icon: Images, note: 'Admin only for now — gallery items are not shown on the public site yet.', titleOf: (x) => x.title?.en || x.url || '(image)', seed: () => [],
     fields: [{ name: 'url', label: 'Image URL', type: 'url' }, bi('title', 'Title'), bi('alt', 'Alt text'), txt('category', 'Category'), num('order', 'Display order')] },
   { key: 'settings', label: 'Settings', icon: Settings, titleOf: (x) => x.key || '(setting)',
     seed: () => [
@@ -61,6 +62,7 @@ const ENTITIES = [
       { _id: localId() + 'c', key: 'slogan', value: 'Your Vision, Our Expertise.' },
       { _id: localId() + 'd', key: 'maintenanceMode', value: false },
     ],
+    note: 'whatsapp, email and slogan are shown publicly; maintenanceMode=true shows a maintenance banner.',
     fields: [txt('key', 'Key (unique)'), { name: 'value', label: 'Value (text, or true/false)', type: 'text' }] },
 ]
 
@@ -112,7 +114,7 @@ function Field({ f, value, onChange, coworkers = [] }) {
     <input type="datetime-local" className={cls} value={toLocalInputValue(value)} onChange={(e) => onChange(fromLocalInputValue(e.target.value))} /></label>
   if (f.type === 'url') return <label className="text-sm">{f.label}
     <input type="url" inputMode="url" autoComplete="url" placeholder="https://…" className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>
-  return <label className="text-sm">{f.label}<input className={cls} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>
+  return <label className="text-sm">{f.label}{f.required && <span aria-hidden="true" className="text-red-600"> *</span>}<input className={cls} required={!!f.required} pattern={f.pattern} title={f.hint} aria-required={!!f.required} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />{f.hint && <span className="mt-1 block text-xs text-muted">{f.hint}</span>}</label>
 }
 
 function CrudPage({ entity, notify }) {
@@ -120,6 +122,10 @@ function CrudPage({ entity, notify }) {
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null) // null | {} new | item
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  useEffect(() => { const timer = setTimeout(() => setDebouncedQuery(query), 200); return () => clearTimeout(timer) }, [query])
+  const [dialogError, setDialogError] = useState('')
+  const dialogRef = useDialogFocus(() => setEditing(null), !!editing)
   const [busy, setBusy] = useState(false)
   const [coworkers, setCoworkers] = useState([])
   const needsCoworkers = entity.fields.some((f) => f.type === 'coworkerSelect')
@@ -140,16 +146,21 @@ function CrudPage({ entity, notify }) {
   useEffect(() => { load() }, [entity.key])
 
   const shown = useMemo(() => (items || []).filter((x) =>
-    JSON.stringify(x).toLowerCase().includes(query.toLowerCase())), [items, query])
+    JSON.stringify(x).toLowerCase().includes(debouncedQuery.toLowerCase())), [items, debouncedQuery])
 
   async function save(e) {
-    e.preventDefault(); setBusy(true)
+    e.preventDefault(); setBusy(true); setDialogError('')
     try {
       const payload = { ...editing }
       if (!payload.publishAt) delete payload.publishAt
       if (entity.key === 'settings' && typeof payload.value === 'string') {
         if (payload.value === 'true') payload.value = true
         else if (payload.value === 'false') payload.value = false
+      }
+      if (entity.key === 'blogs') {
+        payload.slug = String(payload.slug || '').trim().toLowerCase()
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug)) throw new Error('Blog slug is required — use lowercase letters, numbers and hyphens, for example my-first-post.')
+        if (!payload.title?.en?.trim()) throw new Error('Add the English blog title before saving.')
       }
       if (entity.key === 'projects') {
         payload.slug = String(payload.slug || '').trim().toLowerCase()
@@ -177,7 +188,7 @@ function CrudPage({ entity, notify }) {
         localSave(entity.key, next); setItems(next)
       }
       setEditing(null); notify(`${entity.label}: saved`)
-    } catch (err) { setError(err.message) } finally { setBusy(false) }
+    } catch (err) { setDialogError(err.message); setError(err.message) } finally { setBusy(false) }
   }
 
   async function remove(item) {
@@ -191,8 +202,8 @@ function CrudPage({ entity, notify }) {
 
   return <div>
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-xs font-bold uppercase tracking-[.16em] text-secondary dark:text-accent">Portfolio content</p><h1 className="mt-1 text-3xl font-extrabold tracking-tight text-primary dark:text-white">{entity.label}</h1><p className="mt-1 text-sm text-muted">Create, edit, and control what visitors can see.</p></div>
-      <button onClick={() => setEditing(emptyFor(entity))} className="btn bg-primary !py-2.5 text-white dark:bg-accent dark:text-primary"><Plus size={16} />{entity.key === 'projects' ? 'Add project' : `Add ${entity.label.replace(/s$/, '').toLowerCase()}`}</button>
+      <div><p className="text-xs font-bold uppercase tracking-[.16em] text-secondary dark:text-accent">Portfolio content</p><h1 className="mt-1 text-3xl font-extrabold tracking-tight text-primary dark:text-white">{entity.label}</h1><p className="mt-1 text-sm text-muted">{entity.note || 'Create, edit, and control what visitors can see.'}</p></div>
+      <button onClick={() => { setDialogError(''); setEditing(emptyFor(entity)) }} className="btn bg-primary !py-2.5 text-white dark:bg-accent dark:text-primary"><Plus size={16} />{entity.key === 'projects' ? 'Add project' : `Add ${entity.label.replace(/s$/, '').toLowerCase()}`}</button>
     </div>
     <div className="mt-4 flex flex-wrap items-end gap-3">
       <label className="relative block w-full max-w-sm">
@@ -205,9 +216,11 @@ function CrudPage({ entity, notify }) {
     {items === null ? <p className="mt-8 text-muted">Loading…</p>
       : shown.length === 0 ? <p className="card mt-6 text-muted dark:text-slate-400">No records yet. Use “New” to add the first one.</p>
       : entity.key === 'projects' ? <div className="mt-6 grid gap-3">{shown.map((x) => <article key={x._id} className="card flex flex-wrap items-center gap-4 !p-4 sm:flex-nowrap">
-          <ProjectSitePreview src={x.liveUrl} title={x.title?.en || x.slug} className="!h-14 !w-20 shrink-0 rounded-xl" />
+          {x.thumbnail
+            ? <img src={x.thumbnail} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-xl object-cover" />
+            : <span aria-hidden="true" className="grid h-14 w-20 shrink-0 place-items-center rounded-xl bg-slate-100 text-xs font-extrabold text-slate-500 dark:bg-nightelev dark:text-slate-400">{(x.title?.en || x.slug || 'BW').slice(0, 2).toUpperCase()}</span>}
           <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-bold text-primary dark:text-white">{entity.titleOf(x)}</h2><span className={`rounded-full px-2.5 py-1 text-[13px] font-bold ${x.published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{x.published ? 'Published' : 'Draft'}</span>{x.featured && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[13px] font-bold text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">Featured</span>}</div><p className="mt-1 truncate text-sm text-muted">{x.category?.en || x.category?.bn || (typeof x.category === 'string' ? x.category : '') || 'No category'}{x.slug ? ` · /${x.slug}` : ''}</p></div>
-          <div className="flex gap-2"><button aria-label={`Edit ${entity.titleOf(x)}`} onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2.5 dark:border-[#2A4034]"><Pencil size={15} /></button><button aria-label={`Delete ${entity.titleOf(x)}`} onClick={() => remove(x)} className="rounded-lg border border-line p-2.5 text-red-600 dark:border-[#2A4034]"><Trash2 size={15} /></button></div>
+          <div className="flex gap-2"><button aria-label={`Edit ${entity.titleOf(x)}`} onClick={() => { setDialogError(''); setEditing(JSON.parse(JSON.stringify(x))) }} className="rounded-lg border border-line p-2.5 dark:border-[#2A4034]"><Pencil size={15} /></button><button aria-label={`Delete ${entity.titleOf(x)}`} onClick={() => remove(x)} className="rounded-lg border border-line p-2.5 text-red-600 dark:border-[#2A4034]"><Trash2 size={15} /></button></div>
         </article>)}</div>
       : <div className="card mt-6 !p-0 overflow-x-auto"><table className="w-full text-left text-sm">
           <thead><tr className="border-b border-line dark:border-[#2A4034]"><th className="p-4">Title</th><th className="p-4">Status</th><th className="p-4 text-right">Actions</th></tr></thead>
@@ -224,12 +237,13 @@ function CrudPage({ entity, notify }) {
             </td>
             <td className="p-4 text-muted">{x.status || (x.published === undefined ? '—' : x.published ? 'Published' : 'Draft')}{x.featured ? ' · Featured' : ''}</td>
             <td className="p-4"><div className="flex justify-end gap-2">
-              <button aria-label="Edit" onClick={() => setEditing(JSON.parse(JSON.stringify(x)))} className="rounded-lg border border-line p-2 dark:border-[#2A4034]"><Pencil size={15} /></button>
+              <button aria-label="Edit" onClick={() => { setDialogError(''); setEditing(JSON.parse(JSON.stringify(x))) }} className="rounded-lg border border-line p-2 dark:border-[#2A4034]"><Pencil size={15} /></button>
               <button aria-label="Delete" onClick={() => remove(x)} className="rounded-lg border border-line p-2 text-red-600 dark:border-[#2A4034]"><Trash2 size={15} /></button>
             </div></td></tr>)}</tbody></table></div>}
 
-    {editing && <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true">
+    {editing && <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[60] overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={`${editing._id ? 'Edit' : 'New'} ${entity.label}`}>
       <form onSubmit={save} className="mx-auto my-8 max-w-2xl rounded-2xl bg-white p-6 shadow-xl dark:bg-nightcard">
+        {dialogError && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">{dialogError}</p>}
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-primary dark:text-white">{editing._id ? 'Edit' : 'New'} — {entity.label}</h2>
           <button type="button" aria-label="Close" onClick={() => setEditing(null)}><X /></button>
@@ -428,7 +442,7 @@ export default function AdminApp() {
   const [user, setUser] = useState(() => (getToken() ? getUser() : null))
   const [sessionReady, setSessionReady] = useState(() => !hasApi)
   const [page, setPage] = useState(() => location.hash.replace('#', '') || 'overview')
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light') // dark by default, matching the public site
   const [toast, setToast] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
   useEffect(() => { document.title = 'Admin — BelalWebCreation' }, [])
@@ -451,6 +465,11 @@ export default function AdminApp() {
   }, [sessionReady, user])
   useEffect(() => { localStorage.setItem('theme', dark ? 'dark' : 'light'); document.documentElement.classList.toggle('dark', dark) }, [dark])
   const go = (p) => { setPage(p); location.hash = p; setDrawerOpen(false) }
+  useEffect(() => {
+    const onHashChange = () => setPage(location.hash.replace('#', '') || 'overview')
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
   const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
   async function logout() {

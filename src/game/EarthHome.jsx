@@ -202,7 +202,7 @@ const coworkerInitials = (name) => String(name || 'C').trim().split(/\s+/)
  * no transform/scale, so touch drag scrolls the site directly. It
  * mounts only after the camera settles (phase 'live') and unmounts
  * on close / canvas drag / wheel / Esc. Toolbar sits below. */
-function LiveMonitorPanel({ lang, onFullscreen }) {
+function LiveMonitorPanel({ lang, onFullscreen, dialogOpen = false }) {
   const liveMonitor = useGameStore((state) => state.liveMonitor)
   const clearLiveMonitor = useGameStore((state) => state.clearLiveMonitor)
   const requestFly = useGameStore((state) => state.requestFly)
@@ -217,7 +217,8 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
   useEffect(() => { setBlocked(false) }, [liveMonitor?.key])
   useEffect(() => {
     if (!liveMonitor) return undefined
-    const onKey = (event) => { if (event.key === 'Escape') close() }
+    // Modal dialog above the monitor owns Escape; close it first, alone.
+    const onKey = (event) => { if (event.key === 'Escape' && !dialogOpen) close() }
     window.addEventListener('keydown', onKey)
     // Dragging / zooming the 3D canvas away removes the iframe at once.
     const canvas = document.querySelector('.earth-canvas canvas')
@@ -229,7 +230,7 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
       canvas?.removeEventListener('pointerdown', onCanvasInput)
       canvas?.removeEventListener('wheel', onCanvasInput)
     }
-  }, [liveMonitor, close])
+  }, [liveMonitor, close, dialogOpen])
   // Safety: if the flight-end signal is ever missed, go live anyway.
   useEffect(() => {
     if (liveMonitor?.phase !== 'flying') return undefined
@@ -341,6 +342,9 @@ export default function EarthHome({
   onPreview,
   onCoworker,
   onBlog,
+  // True while an App-level modal dialog covers the world: pause the 3D
+  // frameloop and let that dialog own Escape (see App.jsx).
+  dialogOpen = false,
 }) {
   const zone = useGameStore((state) => state.zone)
   const setZone = useGameStore((state) => state.setZone)
@@ -414,12 +418,10 @@ export default function EarthHome({
     [demos],
   )
 
-  // Enterprise Travel Agency is unfinished and not live yet — Belal asked
-  // to keep it out of the public showroom for now. Admin data is untouched;
-  // removing this filter brings it back everywhere at once.
+  // Projects flagged hidden (e.g. the unfinished Enterprise Travel Agency
+  // platform) stay out of the public showroom; toggle in Admin > Projects.
   const publicProjects = useMemo(
-    () => (projects || []).filter((project) => !/enterprise[\s-]*travel|travel[\s-]*agency/i
-      .test(`${project?.slug || ''} ${project?.title?.en || ''} ${project?.title?.bn || ''}`)),
+    () => (projects || []).filter((project) => !project?.hidden),
     [projects],
   )
 
@@ -491,9 +493,16 @@ export default function EarthHome({
   useEffect(() => {
     if (!drawerZone && !accountOpen) return undefined
     const onKey = (event) => {
-      if (event.key === 'Escape') { setDrawerZone(null); setAccountOpen(false) }
+      // One layer per Escape, topmost first: a modal dialog or the live
+      // monitor above the HUD owns the key; then the account menu; then
+      // the drawer. Flying home is the next press (effect below).
+      if (event.key !== 'Escape' || dialogOpen || liveMonitor) return
+      if (accountOpen) setAccountOpen(false)
+      else setDrawerZone(null)
     }
     const onPointer = (event) => {
+      // Clicks on a covering modal must not also dismiss the menu under it.
+      if (dialogOpen) return
       if (accountOpen && !accountRef.current?.contains(event.target)) setAccountOpen(false)
     }
     window.addEventListener('keydown', onKey)
@@ -502,7 +511,7 @@ export default function EarthHome({
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', onPointer)
     }
-  }, [drawerZone, accountOpen])
+  }, [drawerZone, accountOpen, dialogOpen, liveMonitor])
 
   // Keep the active zone pill visible in the horizontally scrolling
   // mobile nav instead of leaving it cut off at the edge.
@@ -548,15 +557,17 @@ export default function EarthHome({
     }
   }, [requestFly, setZone, sound, markExploring])
 
-  // Escape flies back home; the live monitor handles its own Escape.
+  // Escape flies back home only when nothing above the world is open:
+  // modal dialog, live monitor, account menu and drawer each consume
+  // their own Escape first (one layer per press).
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key !== 'Escape' || liveMonitor) return
-      if (zone !== 'home' || drawerZone) flyTo('home')
+      if (event.key !== 'Escape' || dialogOpen || liveMonitor || accountOpen || drawerZone) return
+      if (zone !== 'home') flyTo('home')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [liveMonitor, zone, drawerZone, flyTo])
+  }, [dialogOpen, liveMonitor, accountOpen, drawerZone, zone, flyTo])
 
   const handleZoneClick = useCallback((target) => {
     // Landmark clicked inside the 3D world: World3D already flew there, so
@@ -926,6 +937,18 @@ export default function EarthHome({
             </label>
           </div>
           <div className="earth-form__row">
+            <label>{bn ? 'ফোন (ঐচ্ছিক)' : 'Phone (optional)'}
+              <input name="phone" type="tel" autoComplete="tel" value={form?.phone || ''}
+                onChange={(event) => updateForm('phone', event.target.value)}
+                placeholder="+880…" />
+            </label>
+            <label>{bn ? 'কোম্পানি (ঐচ্ছিক)' : 'Company (optional)'}
+              <input name="company" autoComplete="organization" value={form?.company || ''}
+                onChange={(event) => updateForm('company', event.target.value)}
+                placeholder={bn ? 'আপনার প্রতিষ্ঠান' : 'Your organisation'} />
+            </label>
+          </div>
+          <div className="earth-form__row">
             <label>{s('service', lang)}
               <select name="service" value={form?.service || ''}
                 onChange={(event) => updateForm('service', event.target.value)}>
@@ -947,6 +970,11 @@ export default function EarthHome({
               </select>
             </label>
           </div>
+          <label>{bn ? 'বাজেট (ঐচ্ছিক)' : 'Budget (optional)'}
+            <input name="budget" value={form?.budget || ''}
+              onChange={(event) => updateForm('budget', event.target.value)}
+              placeholder={bn ? 'যেমন: ৳৫০,০০০ – ৳১,০০,০০০' : 'e.g. BDT 50,000 – 100,000'} />
+          </label>
           <label>{s('aboutProject', lang)}
             <textarea required name="message" rows={4} value={form?.message || ''}
               onChange={(event) => updateForm('message', event.target.value)}
@@ -984,6 +1012,7 @@ export default function EarthHome({
             <Suspense fallback={null}>
               <World3D
                 earthMode
+                paused={dialogOpen}
                 safeRenderer={attempt > 0}
                 projects={publicProjects}
                 demos={liveDemos}
@@ -1005,7 +1034,7 @@ export default function EarthHome({
         )}
       </div>
 
-      <LiveMonitorPanel lang={lang} onFullscreen={onPreview} />
+      <LiveMonitorPanel lang={lang} onFullscreen={onPreview} dialogOpen={dialogOpen} />
       {intro && (
         <button type="button" className="earth-skip-intro" onClick={skipIntro}>
           {bn ? 'ইন্ট্রো এড়িয়ে যান' : 'Skip intro'}
@@ -1017,7 +1046,7 @@ export default function EarthHome({
           <div className="earth-loading__logo" aria-hidden="true">
             <span className="earth-loading__mark">BW</span>
             <span className="earth-loading__brand">BelalWeb<em>Creation</em></span>
-            <span className="earth-loading__slogan">Your Vision, Our Expertise.</span>
+            <span className="earth-loading__slogan">{siteInfo?.slogan || 'Your Vision, Our Expertise.'}</span>
            </div>
           <div className="earth-loading__bar" aria-hidden="true">
             <i style={assetProgress?.active
@@ -1101,6 +1130,7 @@ export default function EarthHome({
                   <strong>{accountUser.name || (bn ? 'ক্লায়েন্ট অ্যাকাউন্ট' : 'Client account')}</strong>
                   {accountUser.email && <small>{accountUser.email}</small>}
                   <a href={accountDestination[0]}>{accountDestination[1]}<ArrowRight size={15} /></a>
+                  {accountUser?.accountType !== 'admin' && accountUser?.accountType !== 'coworker' && <a href="/client#my-projects">{bn ? 'আমার প্রজেক্ট' : 'My projects'}<ArrowRight size={15} /></a>}
                   <button type="button" onClick={() => { setAccountOpen(false); onLogout?.() }}>
                     <LogOut size={15} />{s('signOut', lang)}
                   </button>

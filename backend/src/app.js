@@ -1,7 +1,13 @@
-import express from 'express'; import cors from 'cors'; import helmet from 'helmet'; import rateLimit from 'express-rate-limit'
+import express from 'express'; import mongoose from 'mongoose'; import cors from 'cors'; import helmet from 'helmet'; import rateLimit from 'express-rate-limit'
 import authRoutes from './modules/auth.routes.js'; import publicRoutes from './routes/public.routes.js'; import assistantRoutes from './routes/assistant.routes.js'; import adminRoutes from './routes/admin.routes.js'; import portalRoutes from './routes/portal.routes.js'
 const app=express()
 app.use(helmet()); app.use(express.json({limit:'1mb'}))
+// Trust exactly this many proxy hops for req.ip (rate-limit keys).
+// Never `true`: that trusts a client-supplied X-Forwarded-For, letting
+// anyone spoof IPs and bypass rate limits. Render direct = 1 hop. The
+// Cloudflare Pages /api proxy adds another hop, but raising this to 2
+// would also trust spoofed XFF from clients hitting Render directly, so
+// only raise it if direct origin access is locked down first.
 const proxyHops=String(process.env.TRUST_PROXY_HOPS||(process.env.RENDER?'1':'')).trim()
 if(proxyHops){
   const count=Number(proxyHops)
@@ -10,7 +16,7 @@ if(proxyHops){
 }
 app.use(cors({origin:(process.env.CORS_ORIGINS||'http://localhost:5173').split(',').map(origin=>origin.trim()),credentials:true,exposedHeaders:['Content-Disposition']}))
 app.use('/api/v1',rateLimit({windowMs:15*60*1000,max:300}))
-app.get('/health',(req,res)=>res.json({ok:true}))
+app.get('/health',(req,res)=>{const ok=mongoose.connection.readyState===1;res.status(ok?200:503).json({ok,db:ok?'connected':'unavailable'})})
 app.use('/api/v1/auth',authRoutes); app.use('/api/v1/public',publicRoutes); app.use('/api/v1/assistant',assistantRoutes); app.use('/api/v1/admin',adminRoutes); app.use('/api/v1/portal',portalRoutes)
 app.use('/api',(req,res)=>res.status(404).json({error:'API route not found'}))
 app.use((err,req,res,next)=>{

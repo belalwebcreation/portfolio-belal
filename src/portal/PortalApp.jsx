@@ -36,7 +36,7 @@ function useAccountSession() {
 }
 
 function PortalShell({ user, workspace = 'client', title, subtitle, children, onLogout }) {
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light') // dark by default, matching the public site
   useEffect(() => {
     localStorage.setItem('theme', dark ? 'dark' : 'light')
     document.documentElement.classList.toggle('dark', dark)
@@ -44,13 +44,14 @@ function PortalShell({ user, workspace = 'client', title, subtitle, children, on
   return <div className="min-h-screen bg-[#F4F7FC] text-ink dark:bg-night dark:text-slate-100">
     <header className="border-b border-line bg-white/90 dark:border-white/10 dark:bg-nightcard/90">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-        <a href="/" className="font-display text-lg font-extrabold text-primary dark:text-white">Belal<span className="text-accent">WebCreation</span></a>
-        <div className="flex items-center gap-2">
+        <a href="/" className="min-w-0 truncate font-display text-base font-extrabold text-primary dark:text-white sm:text-lg">Belal<span className="text-accent">WebCreation</span></a>
+        <div className="flex shrink-0 items-center gap-2">
           <a href="/" className="btn hidden border border-line !px-4 !py-2 dark:border-white/10 sm:inline-flex">← Website</a>
           <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} className="grid h-10 w-10 place-items-center rounded-full border border-line dark:border-white/10">
             {dark ? <Sun size={17} /> : <Moon size={17} />}
           </button>
-          <button type="button" onClick={onLogout} className="btn border border-line !px-4 !py-2 text-sm dark:border-white/10"><LogOut size={16} />Sign out</button>
+          <a href={workspace === 'coworker' || user?.accountType === 'coworker' ? '/coworker' : '/client#my-projects'} className="btn hidden border border-line !px-4 !py-2 text-sm dark:border-white/10 md:inline-flex">{workspace === 'coworker' || user?.accountType === 'coworker' ? 'My workspace' : 'My projects'}</a>
+          <button type="button" onClick={onLogout} aria-label="Sign out" className="btn shrink-0 border border-line !px-3 !py-2 text-sm dark:border-white/10 sm:!px-4"><LogOut size={16} /><span className="hidden min-[380px]:inline">Sign out</span></button>
         </div>
       </div>
     </header>
@@ -78,14 +79,32 @@ function LoginPage() {
   const [googleReady, setGoogleReady] = useState(false)
   const [facebookReady, setFacebookReady] = useState(false)
   const params = new URLSearchParams(location.search)
-  const requestedNext = params.get('next') || '/client'
-  let safeNext = '/client'
+  const adminMode = params.get('mode') === 'admin'
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const requestedNext = params.get('next') || (adminMode ? '/admin' : '/client')
+  let safeNext = adminMode ? '/admin' : '/client'
   try {
     const candidate = new URL(requestedNext, location.origin)
-    if (candidate.origin === location.origin && !candidate.pathname.startsWith('/admin')) {
+    if (candidate.origin === location.origin && (adminMode || !candidate.pathname.startsWith('/admin'))) {
       safeNext = candidate.pathname + candidate.search + candidate.hash
     }
   } catch {}
+  async function submitPassword(event) {
+    event.preventDefault()
+    if (!hasApi) return setError('Account sign-in is unavailable until the API is configured.')
+    setBusy(true); setError('')
+    try {
+      const data = await apiFetch('/api/v1/auth/login', { method: 'POST', body: { email: email.trim(), password } })
+      setSession(data.accessToken, data.user)
+      const verifiedUser = await verifySession()
+      if (!verifiedUser) throw new Error('Sign-in succeeded but the session could not be verified. Please try again.')
+      if (adminMode && verifiedUser.accountType !== 'admin') throw new Error('This account does not have admin access.')
+      location.assign(verifiedUser.accountType === 'admin' ? '/admin' : verifiedUser.accountType === 'coworker' ? '/coworker' : safeNext)
+    } catch (requestError) {
+      setError(requestError.message || 'Sign-in could not be completed.')
+    } finally { setBusy(false) }
+  }
 
   async function finishLogin(provider, body) {
     if (!hasApi) return setError('Account sign-in is unavailable until VITE_API_URL is configured in the frontend build.')
@@ -214,12 +233,20 @@ function LoginPage() {
         </div>
         <div className="p-7 sm:p-10 lg:p-12">
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary text-white dark:bg-accent dark:text-deep"><UserRound size={23} /></div>
-          <p className="mt-6 text-xs font-extrabold uppercase tracking-[.2em] text-teal-700 dark:text-accent">Client & collaborator portal</p>
-          <h1 className="mt-2 font-display text-3xl font-extrabold text-primary dark:text-white sm:text-4xl">Welcome to your workspace</h1>
+          <p className="mt-6 text-xs font-extrabold uppercase tracking-[.2em] text-teal-700 dark:text-accent">{adminMode ? 'Admin sign-in' : 'Client & collaborator portal'}</p>
+          <h1 className="mt-2 font-display text-3xl font-extrabold text-primary dark:text-white sm:text-4xl">{adminMode ? 'Sign in to admin' : 'Welcome to your workspace'}</h1>
           <p className="mt-3 max-w-lg leading-relaxed text-muted dark:text-slate-400">Sign in or create an account to manage your projects. We’ll open the right workspace for your account automatically.</p>
         {!hasApi && <p role="status" className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">The API is not connected. Set <code>VITE_API_URL</code> in the frontend build environment. Social sign-in needs the live API.</p>}
         {hasApi && !GOOGLE_CLIENT_ID && <p role="status" className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">Google sign-in is missing <code>VITE_GOOGLE_CLIENT_ID</code> in this frontend build. Add the same Google Web client ID to the frontend build environment and backend <code>GOOGLE_CLIENT_ID</code>, then redeploy.</p>}
         {error && <p role="alert" className="mt-4 rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
+          {adminMode && <form onSubmit={submitPassword} className="mt-7 grid gap-3" aria-label="Admin email and password sign-in">
+            <label className="grid gap-1.5 text-sm font-bold text-primary dark:text-slate-200">Email
+              <input required type="email" autoComplete="username" className="input" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@example.com" /></label>
+            <label className="grid gap-1.5 text-sm font-bold text-primary dark:text-slate-200">Password
+              <input required type="password" autoComplete="current-password" className="input" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" /></label>
+            <button type="submit" disabled={busy || !hasApi} className="btn w-full justify-center bg-primary !py-3 text-white disabled:opacity-60 dark:bg-accent dark:text-deep">{busy ? 'Signing in…' : 'Sign in with password'}</button>
+            <p className="text-center text-xs font-semibold text-muted dark:text-slate-500">or continue with a social account below</p>
+          </form>}
           <div className="mt-7 grid gap-3">
             {hasApi && GOOGLE_CLIENT_ID ? <div className="relative min-h-12">
               <div ref={googleContainer} className="flex min-h-12 justify-center" />
@@ -298,7 +325,7 @@ function ClientDashboard({ user, onLogout }) {
           <button disabled={busy} className="btn w-fit bg-primary text-white dark:bg-accent dark:text-deep disabled:opacity-60">{busy ? 'Sending…' : 'Send project brief'}<Send size={16} /></button>
         </form>
       </section>
-      <section className="card !p-6 sm:!p-8">
+      <section id="my-projects" className="card scroll-mt-6 !p-6 sm:!p-8">
         <div className="flex items-center gap-3"><Clock3 size={20} className="text-accent" /><h2 className="font-display text-xl font-extrabold text-primary dark:text-white">Your projects</h2></div>
         {projects.length ? <div className="mt-5 grid gap-3">{projects.map((item) => <article key={item._id} className="rounded-2xl border border-line p-4 dark:border-white/10">
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-muted dark:text-slate-400">{item.reference} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Just now'}</span><span className={`rounded-full px-3 py-1 text-xs font-extrabold ${statusStyle(item.status)}`}>{(item.status || 'requested').replace('_', ' ')}</span></div>
@@ -468,6 +495,7 @@ function CoworkerApplicationPage({ user, onLogout }) {
 export default function PortalApp() {
   const { user, setUser, ready, sessionError } = useAccountSession()
   const path = location.pathname.replace(/\/+$/, '') || '/login'
+  useEffect(() => { document.documentElement.classList.toggle('dark', localStorage.getItem('theme') !== 'light') }, [])
   useEffect(() => {
     document.title = path === '/login' || path === '/signup' ? 'Sign in — BelalWebCreation' : path.startsWith('/coworker') ? 'Collaborator workspace — BelalWebCreation' : 'Client portal — BelalWebCreation'
   }, [path])

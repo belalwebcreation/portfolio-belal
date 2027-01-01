@@ -1467,3 +1467,17 @@
   .live-monitor-bar__close { width: auto; padding: 8px 12px; }
 
 }
+
+/* Audit fix: zone dots at 1024px (touch size) and 320px (all dots fit,
+   none clipped off-screen by the centred scroll row). */
+@media (max-width: 1024px) {
+  .earth-dots button { width: 40px; height: 40px; }
+}
+@media (max-width: 360px) {
+  .earth-dots {
+    left: 8px; right: 8px; transform: none;
+    max-width: none; overflow-x: visible;
+    justify-content: space-between; padding: 4px;
+  }
+  .earth-dots button { width: auto; height: 40px; flex: 1 1 0; min-width: 0; }
+}
