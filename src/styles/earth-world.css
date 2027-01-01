@@ -1288,24 +1288,35 @@
 .earth-canvas { touch-action: none; }
 .earth-canvas canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
-/* Phone live preview: full sheet, NOT the matrix3d-projected bezel.
- * The projected/transformed iframe ate touch scroll and clipped the
- * site half-off on narrow screens. Sheet = whole width, native
- * iframe (mobile viewport scale 1), desktop/tablet scaled to fit. */
+/* Phone live preview: monitor-sized panel, NOT a full sheet and NOT
+ * the matrix3d-projected bezel (projection ate touch scroll). Panel
+ * keeps the monitor screen ratio (960x768), centred with margin
+ * below the topbar and above the toolbar; iframe fills it natively
+ * at 100%x100% with no transform, so touch drag scrolls the site
+ * and the whole width is visible, never half-cut. */
 @media (max-width: 640px) {
-  .live-monitor-panel.is-phone-sheet {
+  .live-monitor-panel.is-phone-monitor {
     position: fixed !important;
-    left: 8px !important; right: 8px !important;
-    top: calc(118px + env(safe-area-inset-top, 0px)) !important;
-    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
-    width: auto !important; height: auto !important;
+    left: 12px !important; right: 12px !important;
+    top: calc(122px + env(safe-area-inset-top, 0px)) !important;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: calc((100vw - 24px) * 0.8);
+    margin-top: auto; margin-bottom: auto;
+    aspect-ratio: 960 / 768;
     transform: none !important;
-    border-radius: 14px;
+    border: 6px solid #0b1d33;
+    border-radius: 16px;
+    box-shadow: 0 0 0 2px rgba(214,243,91,.55), 0 18px 50px rgba(0,0,0,.5);
     z-index: 45;
+    pointer-events: auto;
     touch-action: pan-x pan-y;
     overscroll-behavior: contain;
   }
-  .live-monitor-panel.is-phone-sheet iframe {
+  .live-monitor-panel.is-phone-monitor iframe {
+    width: 100%; height: 100%;
+    pointer-events: auto;
     touch-action: pan-x pan-y;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -1466,9 +1477,18 @@
     width: min(420px, calc(100vw - 380px)); min-width: 300px;
     max-height: none; border-radius: 18px;
   }
-  .live-monitor-panel.is-phone-sheet {
+  .live-monitor-panel.is-phone-monitor {
     top: calc(68px + env(safe-area-inset-top, 0px)) !important;
     bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 50% !important; right: auto !important;
+    width: min(92vw, calc((100dvh - 150px) * 1.25)) !important;
+    margin-left: calc(min(92vw, calc((100dvh - 150px) * 1.25)) / -2);
   }
   .live-monitor-bar { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 640px) {
+  /* Close/Back always readable on phones: title yields, label shows. */
+  .live-monitor-bar__title { display: none; }
+  .live-monitor-bar button:last-child { width: auto; padding: 8px 12px; }
+  .live-monitor-bar button:last-child .live-monitor-bar__label { display: inline; }
 }

@@ -270,7 +270,7 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
   })()
   return (
     <>
-      <div id="live-monitor-panel" ref={panelRef} className={`live-monitor-panel${isPhone ? ' is-phone-sheet' : ''}`}
+      <div id="live-monitor-panel" ref={panelRef} className={`live-monitor-panel${isPhone ? ' is-phone-monitor' : ''}`}
         style={{ visibility: phase === 'live' ? 'visible' : 'hidden' }}>
         {phase === 'live' && !blocked && (
           <iframe
@@ -280,7 +280,9 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
             sandbox={sandbox}
             referrerPolicy="strict-origin-when-cross-origin"
             scrolling="yes"
-            style={{
+            style={isPhone ? {
+              width: '100%', height: '100%', border: 0, transform: 'none',
+            } : {
               width: frameW, height: frameH, border: 0,
               transform: fitScale === 1 ? 'none' : `scale(${fitScale})`, transformOrigin: '0 0',
             }}
