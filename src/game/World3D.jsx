@@ -2228,36 +2228,6 @@ const monitorKeyOf = (item) => item.slug || item._id || item.id || t(item.title,
 const isProtectedMonitor = (item) => item.slug === 'sojib-auto-gps'
   || /sojib/i.test(`${item.slug || ''} ${t(item.title, 'en')} ${item.liveUrl || item.live || ''}`)
 
-// Project the 4 screen corners to a CSS matrix3d homography so the single
-// live iframe panel (EarthHome) sits exactly inside this monitor's bezel,
-// perspective included. Returns null when behind / facing away.
-function screenHomography(corners, width, height) {
-  const [tl, tr, br, bl] = corners
-  // Solve H (3x3, h33=1) mapping (0,0)(w,0)(w,h)(0,h) -> corners.
-  const src = [[0, 0], [width, 0], [width, height], [0, height]]
-  const dst = [tl, tr, br, bl]
-  const A = []; const b = []
-  for (let i = 0; i < 4; i += 1) {
-    const [x, y] = src[i]; const [u, v] = dst[i]
-    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u)
-    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v)
-  }
-  for (let col = 0; col < 8; col += 1) { // Gaussian elimination
-    let piv = col
-    for (let r = col + 1; r < 8; r += 1) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r
-    if (Math.abs(A[piv][col]) < 1e-9) return null
-    ;[A[col], A[piv]] = [A[piv], A[col]]; [b[col], b[piv]] = [b[piv], b[col]]
-    for (let r = 0; r < 8; r += 1) {
-      if (r === col) continue
-      const f = A[r][col] / A[col][col]
-      for (let c = col; c < 8; c += 1) A[r][c] -= f * A[col][c]
-      b[r] -= f * b[col]
-    }
-  }
-  const h = b.map((v, i) => v / A[i][i])
-  return `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,1)`
-}
-
 function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotationY, tilt = 0, plaque, wallMounted = false, screenScale = 1, onSelect, onZoneClick }) {
   const texture = useMonitorTexture(item, lang)
   // Mutable ref, not React state: hover/zoom must never re-render.
@@ -2295,7 +2265,16 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     if (!live || isProtectedMonitor(item)) { onSelect?.(item); return }
     const store = useGameStore.getState()
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1)
-    const dist = aspect < 0.8 ? 11.5 : aspect < 1.25 ? 9 : 7.4
+    // Frame the WHOLE bezel big in the viewport (never clipped):
+    // distance from FOV 45 so bezel width/height fit the fractions
+    // below, leaving room for the topbar above and toolbar below.
+    const tanHalfFov = Math.tan((45 * Math.PI) / 360)
+    const widthFrac = aspect < 0.8 ? 0.94 : aspect < 1.2 ? 0.88 : 0.84
+    const heightFrac = aspect > 1.4 ? 0.64 : 0.7
+    const dist = Math.max(
+      (3.3 * screenScale) / (2 * tanHalfFov * aspect * widthFrac),
+      (2.65 * screenScale) / (2 * tanHalfFov * heightFrac),
+    )
     const nx = Math.sin(rotationY); const nz = Math.cos(rotationY)
     const cosT = Math.cos(tilt); const sinT = Math.sin(tilt)
     // Screen centre in world: terrace height + head height + tilt offset.
@@ -2309,15 +2288,19 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       key, url: live, item, phase: 'flying',
       title: t(item.title, lang) || t(item.title, 'en'),
     })
+    // Head-on along the screen normal, level with its centre: the
+    // projected glass is an axis-aligned rect, so the native iframe
+    // panel can sit exactly inside it with no transform at all.
     store.requestFly('projects', null, {
+      exact: true,
       pos: [
         center[0] + normal[0] * dist,
-        center[1] + normal[1] * dist + 0.35,
+        center[1] + normal[1] * dist,
         center[2] + normal[2] * dist,
       ],
       target: center,
     })
-  }, [item, key, live, lang, onSelect, position, rotationY, tilt])
+  }, [item, key, live, lang, onSelect, position, rotationY, tilt, screenScale])
 
   // Drawer "Preview" requests this monitor by key.
   const liveRequest = useGameStore((state) => state.liveRequest)
@@ -2366,6 +2349,12 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
     }
     if (!isLive) { restoreScreen(); return }
     const panel = document.getElementById('live-monitor-panel')
+    // While the camera is still flying in, keep the glass texture;
+    // the panel appears only once settled (phase 'live').
+    if (useGameStore.getState().liveMonitor?.phase !== 'live') {
+      if (panel) panel.style.visibility = 'hidden'
+      restoreScreen(); return
+    }
     if (!panel) { restoreScreen(); return }
     scratch.normal.set(
       Math.sin(rotationY) * Math.cos(tilt), -Math.sin(tilt), Math.cos(rotationY) * Math.cos(tilt),
@@ -2391,10 +2380,21 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
         ]
       })
     if (corners.some((c) => c[2] > 1 || c[2] < -1)) { panel.style.visibility = 'hidden'; restoreScreen(); return }
-    const transform = screenHomography(corners, 960, 768)
-    if (!transform) { panel.style.visibility = 'hidden'; restoreScreen(); return }
+    // Axis-aligned rect of the projected glass, inset 2px: the panel
+    // can NEVER extend outside the monitor screen. No matrix3d /
+    // scale transform on the iframe, so touch drag scrolls natively.
+    const xs = corners.map((c) => c[0]); const ys = corners.map((c) => c[1])
+    const left = Math.min(...xs) - rect.left + 2
+    const top = Math.min(...ys) - rect.top + 2
+    const width = Math.max(...xs) - Math.min(...xs) - 4
+    const height = Math.max(...ys) - Math.min(...ys) - 4
+    if (width < 80 || height < 64) { panel.style.visibility = 'hidden'; restoreScreen(); return }
     panel.style.visibility = 'visible'
-    panel.style.transform = transform
+    panel.style.transform = 'none'
+    panel.style.left = `${left}px`
+    panel.style.top = `${top}px`
+    panel.style.width = `${width}px`
+    panel.style.height = `${height}px`
     if (screenMat.current) screenMat.current.opacity = 0
   })
   return (
@@ -3633,7 +3633,9 @@ function EarthCamera({ onUserInteract }) {
       }
       // Portrait screens pull back so the island fits the narrow frame.
       const aspect = window.innerWidth / Math.max(1, window.innerHeight)
-      const pullback = clamp(1.15 / Math.max(0.45, aspect), 1, 1.55)
+      // Exact views (live monitor framing) already account for aspect;
+      // the portrait pullback would shrink the monitor again.
+      const pullback = view.exact ? 1 : clamp(1.15 / Math.max(0.45, aspect), 1, 1.55)
       if (pullback > 1) toPos.sub(toTarget).multiplyScalar(pullback).add(toTarget)
       const fromPos = camera.position.clone()
       const fromTarget = controls.getTarget(new THREE.Vector3())
@@ -3666,6 +3668,12 @@ function EarthCamera({ onUserInteract }) {
     const controls = controlsRef.current
     if (!controls) return
     const dt = Math.min(dtRaw, 0.05)
+    // Live monitor framing is close and level: relax the distance /
+    // polar clamps or the controls would push the camera back and
+    // tilt it, shrinking the monitor and misaligning the panel.
+    const live = Boolean(useGameStore.getState().liveMonitor)
+    controls.minDistance = live ? 3 : 7
+    controls.maxPolarAngle = live ? 1.56 : 1.42
     const active = flight.current
     if (active) {
       active.t += dt / active.duration

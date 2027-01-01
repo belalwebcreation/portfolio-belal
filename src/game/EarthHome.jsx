@@ -4,8 +4,8 @@ import {
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Briefcase, CheckCircle2, ChevronDown,
   ChevronUp, CodeXml, Download, ExternalLink, Eye, Gauge, House, LogOut, Mail,
-  MapPin, Maximize, MessageCircle, Monitor, Moon, Move, Newspaper, RefreshCw,
-  RotateCcw, Route, Send, Smartphone, Sun, Tablet, UserRound, Users, Volume2,
+  MapPin, Maximize, MessageCircle, Moon, Move, Newspaper, RefreshCw,
+  RotateCcw, Route, Send, Sun, UserRound, Users, Volume2,
   VolumeX, Wrench, X, ZoomIn,
 } from 'lucide-react'
 import { useGameStore } from './store.js'
@@ -194,18 +194,18 @@ const coworkerInitials = (name) => String(name || 'C').trim().split(/\s+/)
   .slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'C'
 
 
-/* Single live iframe projected into the active monitor's bezel. World3D
- * writes the matrix3d homography onto #live-monitor-panel every frame;
- * the iframe mounts only after the camera settles (phase 'live'), and
- * unmounts on close / canvas drag / wheel / Esc. Toolbar stays flat. */
+/* Single live iframe inside the active monitor's glass. World3D
+ * flies the camera head-on to the monitor (framing the whole bezel
+ * big) and writes the projected glass rect onto #live-monitor-panel
+ * every frame; the panel is inset inside that rect, so the display
+ * can never leave the monitor. The iframe is native 100%x100% with
+ * no transform/scale, so touch drag scrolls the site directly. It
+ * mounts only after the camera settles (phase 'live') and unmounts
+ * on close / canvas drag / wheel / Esc. Toolbar sits below. */
 function LiveMonitorPanel({ lang, onFullscreen }) {
   const liveMonitor = useGameStore((state) => state.liveMonitor)
   const clearLiveMonitor = useGameStore((state) => state.clearLiveMonitor)
   const requestFly = useGameStore((state) => state.requestFly)
-  const isPhone = typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches
-  const [viewport, setViewport] = useState(isPhone ? 'mobile' : 'desktop')
-  const [panelSize, setPanelSize] = useState(() => ({ w: Math.max(280, Math.min(window.innerWidth - 16, 640)), h: Math.max(320, window.innerHeight - 200) }))
-  const panelRef = useRef(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [blocked, setBlocked] = useState(false)
   const bn = lang === 'bn'
@@ -214,16 +214,7 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
     if (flyBack) requestFly?.('projects')
   }, [clearLiveMonitor, requestFly])
 
-  useEffect(() => { setBlocked(false); setViewport(window.matchMedia('(max-width: 640px)').matches ? 'mobile' : 'desktop') }, [liveMonitor?.key])
-  // Measure the phone sheet so desktop/tablet frames scale to fit its
-  // full width (never half-cut) and mobile runs native, unscaled.
-  useEffect(() => {
-    const el = panelRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(([entry]) => setPanelSize({ w: entry.contentRect.width, h: entry.contentRect.height }))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [liveMonitor?.key, liveMonitor?.phase])
+  useEffect(() => { setBlocked(false) }, [liveMonitor?.key])
   useEffect(() => {
     if (!liveMonitor) return undefined
     const onKey = (event) => { if (event.key === 'Escape') close() }
@@ -253,15 +244,6 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
 
   if (!liveMonitor) return null
   const { url, title, item, phase } = liveMonitor
-  const widths = { desktop: 1280, tablet: 820, mobile: 390 }
-  // Phone: sheet fills the screen; mobile viewport = sheet width at
-  // scale 1 (native touch scroll, whole site), desktop/tablet scale
-  // down to exactly the sheet width. Desktop keeps the 960x768 stage.
-  const sheetW = isPhone && panelSize.w > 0 ? panelSize.w : 960
-  const sheetH = isPhone && panelSize.h > 0 ? panelSize.h : 768
-  const frameW = isPhone && viewport === 'mobile' ? Math.round(sheetW) : widths[viewport]
-  const fitScale = isPhone ? sheetW / frameW : 960 / frameW
-  const frameH = isPhone ? Math.round(sheetH / fitScale) : Math.round(768 * frameW / 960)
   const sandbox = (() => {
     try {
       return new URL(url).origin !== window.location.origin
@@ -270,7 +252,7 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
   })()
   return (
     <>
-      <div id="live-monitor-panel" ref={panelRef} className={`live-monitor-panel${isPhone ? ' is-phone-monitor' : ''}`}
+      <div id="live-monitor-panel" className="live-monitor-panel"
         style={{ visibility: phase === 'live' ? 'visible' : 'hidden' }}>
         {phase === 'live' && !blocked && (
           <iframe
@@ -280,11 +262,10 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
             sandbox={sandbox}
             referrerPolicy="strict-origin-when-cross-origin"
             scrolling="yes"
-            style={isPhone ? {
-              width: '100%', height: '100%', border: 0, transform: 'none',
-            } : {
-              width: frameW, height: frameH, border: 0,
-              transform: fitScale === 1 ? 'none' : `scale(${fitScale})`, transformOrigin: '0 0',
+            style={{
+              width: '100%', height: '100%', border: 0, display: 'block',
+              transform: 'none', pointerEvents: 'auto',
+              touchAction: 'pan-x pan-y', overscrollBehavior: 'contain',
             }}
             onLoad={(event) => {
               try {
@@ -314,18 +295,6 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
             ? (bn ? 'Monitor-এর দিকে যাচ্ছে…' : 'Flying to the monitor…')
             : `${title} · ${bn ? 'লাইভ' : 'Live'}`}
         </span>
-        <div className="live-monitor-bar__viewports" role="group"
-          aria-label={bn ? 'ভিউপোর্ট' : 'Viewport'}>
-          {[['desktop', Monitor, bn ? 'ডেস্কটপ' : 'Desktop'],
-            ['tablet', Tablet, bn ? 'ট্যাবলেট' : 'Tablet'],
-            ['mobile', Smartphone, bn ? 'মোবাইল' : 'Mobile']].map(([key, Icon, label]) => (
-            <button type="button" key={key} aria-pressed={viewport === key}
-              className={viewport === key ? 'is-selected' : ''}
-              onClick={() => setViewport(key)}>
-              <Icon size={15} /><span className="live-monitor-bar__label">{label}</span>
-            </button>
-          ))}
-        </div>
         <button type="button" onClick={() => { setBlocked(false); setReloadKey((v) => v + 1) }}
           aria-label={bn ? 'রিফ্রেশ' : 'Refresh'}><RefreshCw size={15} /></button>
         <button type="button" aria-label={bn ? 'ফুলস্ক্রিন প্রিভিউ' : 'Fullscreen preview'}
@@ -336,9 +305,9 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
           aria-label={bn ? 'নতুন ট্যাবে খুলুন' : 'Open in new tab'}>
           <ExternalLink size={15} /><span className="live-monitor-bar__label">{bn ? 'লাইভ সাইট' : 'Open site'}</span>
         </a>
-        <button type="button" onClick={() => close()}
+        <button type="button" className="live-monitor-bar__close" onClick={() => close()}
           aria-label={bn ? 'বন্ধ করুন' : 'Close live monitor'}>
-          <X size={16} /><span className="live-monitor-bar__label">{bn ? 'বন্ধ' : 'Close'}</span>
+          <X size={16} /><span>{bn ? 'ফিরে যান' : 'Back'}</span>
         </button>
       </div>
     </>
