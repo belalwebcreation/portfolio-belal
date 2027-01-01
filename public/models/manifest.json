@@ -1,4 +1,4 @@
 {
-  "models": [],
+  "models": ["monitoring-station"],
   "draco": false
 }

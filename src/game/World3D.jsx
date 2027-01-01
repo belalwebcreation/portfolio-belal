@@ -2533,6 +2533,17 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
           />
         )
       })}
+      {/* Monitoring Station console (PolyPhantom, CC BY 4.0) in front
+          of the project wall; renders only when
+          public/models/monitoring-station.glb exists and is listed in
+          manifest.json — otherwise nothing changes. Live screens,
+          click and drawer behaviour above are untouched. */}
+      <GlbSlot name="monitoring-station" position={[-26.5, 0, 1.5]} rotation={[0, 0.38, 0]} scale={2.4}>
+        {null}
+      </GlbSlot>
+      <GlbSlot name="monitoring-station" position={[-33.5, 0, -1.5]} rotation={[0, 0.38, 0]} scale={2.4}>
+        {null}
+      </GlbSlot>
       {items.length === 0 && (
         <LabelPlane
           title={lang === 'bn' ? 'প্রজেক্ট আসছে শীঘ্রই' : 'Projects coming soon'}

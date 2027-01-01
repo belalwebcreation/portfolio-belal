@@ -1140,7 +1140,12 @@ export default function EarthHome({
       </section>
 
       <div className="earth-controls">
-        <p className="earth-hint"><Move size={14} />{s('hint', lang)}<ZoomIn size={14} /></p>
+        <p className="earth-hint"><Move size={14} />{s('hint', lang)}<ZoomIn size={14} />
+          <a href="https://sketchfab.com/3d-models/monitoring-station-ff50a8fa75d248ad8580b5e895ecd3d5"
+            target="_blank" rel="noreferrer" style={{ opacity: 0.75 }}>
+            Monitoring Station © PolyPhantom (CC BY 4.0)
+          </a>
+        </p>
         <div className="earth-controls__row">
           <button type="button" className="earth-ghost-button earth-reset" aria-label={s('reset', lang)} onClick={() => flyTo('home')}>
             <RotateCcw size={15} /><span className="earth-reset__label">{s('reset', lang)}</span>
