@@ -3553,7 +3553,10 @@ function EarthCamera({ onUserInteract }) {
     controls.dollyToCursor = true
     controls.infinityDolly = false
     controls.truckSpeed = window.matchMedia('(pointer: coarse)').matches ? 3.4 : 2.2
-    dom.style.touchAction = 'none'
+    // NOTE: `dom` is declared below — touching it here threw a TDZ
+    // ReferenceError in this effect, which the CanvasBoundary caught
+    // and misreported as "WebGL could not initialise" (3d407f5).
+    gl.domElement.style.touchAction = 'none'
     controls.rotateSpeed = 0.9
     // Start aimed at whatever the camera currently faces (home target on
     // first mount), so enabling earth mode never snaps the view.
@@ -3895,6 +3898,10 @@ export default function World3D({
   onSelectCoworker,
   onZoneClick,
   onUserInteract,
+  // Retry after a failed start: safest renderer settings (no MSAA,
+  // default GPU preference, DPR 1, no shadows) so a device that
+  // rejected the normal context attributes can still initialise.
+  safeRenderer = false,
 }) {
   const quality = useGameStore((s) => s.quality)
   // Mirror earthMode into the store (scene components read it there) and
@@ -3911,11 +3918,13 @@ export default function World3D({
   // on true 2x displays, low always 1x. The FPS governor steps
   // between the same integers (2 <-> 1), idle-only.
   const nativeDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1
-  const dprCap = quality === 'high'
-    ? (nativeDpr > 1 ? 2 : 1)
-    : quality === 'medium'
-      ? (nativeDpr >= 2 ? 2 : 1)
-      : 1
+  const dprCap = safeRenderer
+    ? 1
+    : quality === 'high'
+      ? (nativeDpr > 1 ? 2 : 1)
+      : quality === 'medium'
+        ? (nativeDpr >= 2 ? 2 : 1)
+        : 1
   const [dpr, setDpr] = useState(dprCap)
   const dprRef = useRef(dprCap)
   const fpsState = useRef({ low: 0, high: 0, lastChange: 0 })
@@ -3981,13 +3990,14 @@ export default function World3D({
         // True hardware MSAA at every quality (creation-time flag, so
         // it must never depend on quality) + renderer ACES from
         // frame 1. No EffectComposer anywhere.
-        antialias: true,
-        powerPreference: 'high-performance',
+        antialias: !safeRenderer,
+        powerPreference: safeRenderer ? 'default' : 'high-performance',
+        failIfMajorPerformanceCaveat: false,
         toneMapping: THREE.ACESFilmicToneMapping,
         outputColorSpace: THREE.SRGBColorSpace,
       }}
       camera={{ position: ZONE_VIEWS.home.pos, fov: 45, near: 0.7, far: 340 }}
-      shadows={quality === 'high' ? 'soft' : false}
+      shadows={!safeRenderer && quality === 'high' ? 'soft' : false}
       onCreated={({ gl }) => {
         maxAnisotropy = gl.capabilities.getMaxAnisotropy()
         gl.toneMapping = THREE.ACESFilmicToneMapping

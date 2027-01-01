@@ -166,8 +166,12 @@ class CanvasBoundary extends Component {
     return { failed: true }
   }
 
-  componentDidCatch() {
-    this.props.onError?.()
+  componentDidCatch(error) {
+    // Log the real cause: this boundary also catches plain JS errors
+    // (e.g. the 3d407f5 TDZ ReferenceError), not only WebGL failures,
+    // and the fallback card alone cannot tell them apart.
+    console.error('[World3D failed to start]', error)
+    this.props.onError?.(error)
   }
 
   render() {
@@ -379,6 +383,7 @@ export default function EarthHome({
   const requestFly = useGameStore((state) => state.requestFly)
   const requestLiveMonitor = useGameStore((state) => state.requestLiveMonitor)
   const liveMonitor = useGameStore((state) => state.liveMonitor)
+  const [drawerZone, setDrawerZone] = useState(null) // closed by default
   const handlePreview = useCallback((item) => {
     const live = item?.liveUrl || item?.live
     const protectedItem = item?.slug === 'sojib-auto-gps'
@@ -390,7 +395,6 @@ export default function EarthHome({
   const exploringStore = useGameStore((state) => state.exploring)
   const setExploringStore = useGameStore((state) => state.setExploring)
 
-  const [drawerZone, setDrawerZone] = useState(null) // closed by default
   const [accountOpen, setAccountOpen] = useState(false)
   const [cardOverride, setCardOverride] = useState(null) // null = auto (exploring)
   const [localExploring, setLocalExploring] = useState(false)
@@ -995,6 +999,7 @@ export default function EarthHome({
             <Suspense fallback={null}>
               <World3D
                 earthMode
+                safeRenderer={attempt > 0}
                 projects={publicProjects}
                 demos={liveDemos}
                 services={services}
