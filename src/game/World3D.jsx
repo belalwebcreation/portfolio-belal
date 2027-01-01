@@ -2486,7 +2486,7 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
 
 function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, onZoneClick }) {
   const filtering = filter && filter !== 'all'
-  /* Screens sit in 2 rows of small displays inside the curved LED
+  /* Screens sit on the single large Monitoring Station hologram glass
    * banner right of the pavilion sign (CampusBuildings ledWall,
    * banner centre local x 5.9, y 7.6, arc surface z D/2+0.55) —
    * no 18.6x9.3 black wall, no 12-monitor grid covering the glass.
@@ -2497,9 +2497,11 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
     const col = i % 4
     const row = Math.floor(i / 4)
     const rot = 0.38
-    const dx = (col - 1.5) * 4.15
-    const dy = [8.15, 5.35, 2.55][row] ?? 2.55
-    const dz = 0.35 - Math.abs(dx) * 0.055
+    const dx = (col - 1.5) * 3.8
+    const dy = [11, 8.7, 6.4][row] ?? 6.4
+    // Flush on the Monitoring Station hologram glass (scale 9:
+    // glass plane is 2.79 units in front of the station centre).
+    const dz = 2.97
     return {
       position: [
         -30 + dx * Math.cos(rot) + dz * Math.sin(rot),
@@ -2527,23 +2529,25 @@ function ProjectsPlaza({ items, lang, dark, quality, filter, onSelectProject, on
             rotationY={layout[i].rotationY}
             tilt={0}
             wallMounted
-            screenScale={1.12}
+            screenScale={0.8}
             onSelect={onSelectProject}
             onZoneClick={onZoneClick}
           />
         )
       })}
-      {/* Monitoring Station console (PolyPhantom, CC BY 4.0) in front
-          of the project wall; renders only when
-          public/models/monitoring-station.glb exists and is listed in
-          manifest.json — otherwise nothing changes. Live screens,
-          click and drawer behaviour above are untouched. */}
-      <GlbSlot name="monitoring-station" position={[-26.5, 0, 1.5]} rotation={[0, 0.38, 0]} scale={2.4}>
+      {/* ONE large Monitoring Station (PolyPhantom, CC BY 4.0)
+          REPLACES the project monitor wall: original uncompressed
+          4K-texture GLB at scale 9 (~18 wide x 12.7 high), hologram
+          glass facing the showroom centre (model front is local -X,
+          hence rotationY = PI/2 + 0.38). Project screens above sit
+          flush on its glass; live iframe, click and drawer unchanged. */}
+      <GlbSlot name="monitoring-station" position={[-30, 0, -6]} rotation={[0, Math.PI / 2 + 0.38, 0]} scale={9}>
         {null}
       </GlbSlot>
-      <GlbSlot name="monitoring-station" position={[-33.5, 0, -1.5]} rotation={[0, 0.38, 0]} scale={2.4}>
-        {null}
-      </GlbSlot>
+      <LabelPlane
+        title={lang === 'bn' ? 'আমাদের প্রজেক্ট' : 'Our Projects'}
+        width={9} height={2} position={[-30, 14.2, -6]} rotation={[0, 0.38, 0]}
+      />
       {items.length === 0 && (
         <LabelPlane
           title={lang === 'bn' ? 'প্রজেক্ট আসছে শীঘ্রই' : 'Projects coming soon'}

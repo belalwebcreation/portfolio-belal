@@ -12,7 +12,7 @@ from the manifest only, so absent models cause no failed requests:
 - `monitor-pedestal.glb` — project monitor pedestal + neck (×12)
 - `pine-tree.glb` — island trees (×18)
 - `contact-tower.glb` — Contact Tower body
-- `monitoring-station.glb` — "Monitoring Station" by PolyPhantom (https://sketchfab.com/3d-models/monitoring-station-ff50a8fa75d248ad8580b5e895ecd3d5), CC BY 4.0 — credit PolyPhantom wherever the showroom is presented. Two consoles in front of the Our Projects wall. Web copy optimized from the 33.1 MB 4K source: textures WebP max 2048 + meshopt, 0.84 MB, listed in manifest.json. Visible credit in the HUD hint line.
+- `monitoring-station.glb` — "Monitoring Station" by PolyPhantom (https://sketchfab.com/3d-models/monitoring-station-ff50a8fa75d248ad8580b5e895ecd3d5), CC BY 4.0 — credit PolyPhantom wherever the showroom is presented. ONE large station replacing the project monitor wall, project screens flush on its hologram glass. Original uncompressed 33.1 MB 4K-texture GLB as supplied (no compression, per owner instruction), listed in manifest.json. Visible credit in the HUD hint line.
 
 Absent or corrupt files keep the procedural scene. Meshopt-compressed
 models work out of the box; Draco models additionally need the decoder

@@ -477,8 +477,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       ))}
       {/* curved display frames: projects left (screens added by
           World3D ProjectsPlaza in front), services right with list */}
-      <CurvedFrame position={[-30, 0, -6]} rotationY={0.38} accent={LIME} zone="projects" onClick={() => onZoneClick?.('projects')}
-        title={lang === 'bn' ? 'আমাদের প্রজেক্ট' : 'Our Projects'} />
+      {/* Projects: single large Monitoring Station GLB (World3D ProjectsPlaza) replaces the curved frame/wall. */}
       <CurvedFrame position={[30, 0, -6]} rotationY={-0.38} accent={CYAN} zone="services" onClick={() => onZoneClick?.('services')}
         title={lang === 'bn' ? 'আমাদের সার্ভিস' : 'Our Services'}>
         {(services || []).slice(0, 3).map((sv, i) => (
