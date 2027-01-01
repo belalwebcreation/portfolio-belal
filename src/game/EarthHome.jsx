@@ -257,6 +257,7 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
             src={url}
             sandbox={sandbox}
             referrerPolicy="strict-origin-when-cross-origin"
+            scrolling="yes"
             style={{
               width: frameW, height: frameH, border: 0,
               transform: `scale(${960 / frameW})`, transformOrigin: '0 0',

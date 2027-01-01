@@ -155,12 +155,12 @@ function ProjectPreviewDialog({ project, lang, onClose, onPrev, onNext }) {
           {viewports.map(([key, Icon, label]) => <button type="button" key={key} aria-pressed={viewport === key} className={viewport === key ? 'is-selected' : ''} onClick={() => setViewport(key)}><Icon size={15} />{label}</button>)}
         </div>
         <div className="project-preview-dialog__actions">
-          {onPrev && <button type="button" onClick={onPrev} aria-label={lang === 'bn' ? 'আগের প্রজেক্ট' : 'Previous project'}><ChevronLeft size={16} /></button>}
-          {onNext && <button type="button" onClick={onNext} aria-label={lang === 'bn' ? 'পরের প্রজেক্ট' : 'Next project'}><ChevronRight size={16} /></button>}
+          {onPrev && <button type="button" className="project-preview-dialog__step" onClick={onPrev} aria-label={lang === 'bn' ? 'আগের প্রজেক্ট' : 'Previous project'}><ChevronLeft size={16} /></button>}
+          {onNext && <button type="button" className="project-preview-dialog__step" onClick={onNext} aria-label={lang === 'bn' ? 'পরের প্রজেক্ট' : 'Next project'}><ChevronRight size={16} /></button>}
           <button type="button" onClick={() => setReloadKey((value) => value + 1)} aria-label={lang === 'bn' ? 'প্রিভিউ রিফ্রেশ' : 'Refresh preview'}><RefreshCw size={16} />{lang === 'bn' ? 'রিফ্রেশ' : 'Refresh'}</button>
-          <button type="button" onClick={() => windowRef.current?.requestFullscreen?.().catch(() => {})} aria-label={lang === 'bn' ? 'ফুলস্ক্রিন' : 'Fullscreen'}><Maximize size={16} /></button>
+          <button type="button" className="project-preview-dialog__fullscreen" onClick={() => windowRef.current?.requestFullscreen?.().catch(() => {})} aria-label={lang === 'bn' ? 'ফুলস্ক্রিন' : 'Fullscreen'}><Maximize size={16} /></button>
           <a href={live} target="_blank" rel="noreferrer" aria-label={lang === 'bn' ? 'নতুন ট্যাবে খুলুন' : 'Open site in a new tab'}><ExternalLink size={16} />{lang === 'bn' ? 'নতুন ট্যাব' : 'Open site'}</a>
-          <button type="button" onClick={onClose} aria-label={lang === 'bn' ? 'প্রিভিউ বন্ধ করুন' : 'Close preview'}><X size={17} /></button>
+          <button type="button" className="project-preview-dialog__close" onClick={onClose} aria-label={lang === 'bn' ? 'প্রিভিউ বন্ধ করুন' : 'Close preview'}><X size={17} /><span>{lang === 'bn' ? 'ফিরে যান' : 'Back'}</span></button>
         </div>
       </header>
       <div className="project-preview-dialog__body">

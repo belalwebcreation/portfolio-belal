@@ -29,6 +29,7 @@ export default function ProjectSitePreview({ src, title, interactive = false, cl
       sandbox={frameSandbox}
       referrerPolicy="strict-origin-when-cross-origin"
       tabIndex={interactive ? 0 : -1}
+      scrolling={interactive ? 'yes' : 'no'}
       onError={() => setFailed(true)}
     />}
     {failed && <div className="project-site-preview__blocked">This project site does not allow an embedded preview.</div>}
