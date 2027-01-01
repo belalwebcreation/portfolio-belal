@@ -433,7 +433,7 @@ export default function App() {
 
       <a className="earth-whatsapp-pill" href={siteInfo.whatsappLink} target="_blank" rel="noreferrer"
         aria-label={L === 'bn' ? 'WhatsApp-এ যোগাযোগ করুন' : 'Chat on WhatsApp'}>
-        <MessageCircle size={19} />WhatsApp
+        <MessageCircle size={19} /><span>WhatsApp</span>
       </a>
       <BelalWebAI lang={L} />
       {showSignInPrompt && <SignInPrompt lang={L} onDismiss={dismissSignInPrompt} onSignedIn={completePromptSignIn} />}

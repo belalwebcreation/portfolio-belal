@@ -497,6 +497,14 @@ export default function EarthHome({
     }
   }, [drawerZone, accountOpen])
 
+  // Keep the active zone pill visible in the horizontally scrolling
+  // mobile nav instead of leaving it cut off at the edge.
+  useEffect(() => {
+    if (!window.matchMedia?.('(max-width: 640px)').matches) return
+    document.querySelector('.earth-pills button.is-active')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  }, [activeZone, drawerZone])
+
   useEffect(() => {
     if (drawerZone) drawerHeadingRef.current?.focus({ preventScroll: true })
     // No synthetic resize dispatch: the canvas is inset:0 and does not
@@ -1134,8 +1142,8 @@ export default function EarthHome({
       <div className="earth-controls">
         <p className="earth-hint"><Move size={14} />{s('hint', lang)}<ZoomIn size={14} /></p>
         <div className="earth-controls__row">
-          <button type="button" className="earth-ghost-button" onClick={() => flyTo('home')}>
-            <RotateCcw size={15} />{s('reset', lang)}
+          <button type="button" className="earth-ghost-button earth-reset" aria-label={s('reset', lang)} onClick={() => flyTo('home')}>
+            <RotateCcw size={15} /><span className="earth-reset__label">{s('reset', lang)}</span>
           </button>
           <button type="button" className="earth-icon-button" aria-pressed={sound}
             aria-label={sound ? s('soundOff', lang) : s('soundOn', lang)} onClick={toggleSound}>

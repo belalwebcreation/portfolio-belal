@@ -989,3 +989,170 @@
 .earth-skip-intro{position:absolute;z-index:60;right:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));min-height:44px;padding:10px 18px;border:1px solid var(--earth-line);border-radius:999px;background:var(--earth-glass-strong,var(--earth-glass));color:var(--earth-ink);font-weight:800;cursor:pointer}
 .earth-skip-intro:hover{border-color:var(--earth-lime)}
 @media (prefers-reduced-motion: reduce){.earth-skip-intro{display:none}}
+
+/* ------------------------------------------------------ phone layout fix
+ * Belal's mobile screenshot: the WhatsApp pill covered the quality
+ * control, the 62px AI launcher sat on the zone dots and the profile
+ * card, and the card/dots/controls stack collided. Phones (<640px) now
+ * get one clean bottom row — reset/sound/quality left, round AI +
+ * WhatsApp buttons right — with the dots above it and the card above
+ * the dots. Nothing overlaps; desktop and tablet are untouched. */
+@media (min-width: 641px) and (max-width: 860px) {
+  /* Tablet: keep the card and drawer clear of the AI launcher corner. */
+  .earth-card { right: 88px; }
+  .earth-drawer { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 640px) {
+  /* Compact top bar: brand + actions, then a scrolling pill row with a
+   * fade hint at the right edge (active pill auto-scrolls into view). */
+  .earth-topbar {
+    left: 8px; right: 8px;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    gap: 5px 8px;
+    padding: 7px;
+    border-radius: 16px;
+  }
+  .earth-brand__mark { width: 36px; height: 36px; border-radius: 11px; font-size: 13px; }
+  .earth-brand__words strong { font-size: 13.5px; }
+  .earth-topbar__actions { gap: 5px; }
+  .earth-topbar__actions .earth-icon-button { width: 36px; height: 36px; }
+  .earth-lang-button { min-width: 0; padding: 0 9px; font-size: 12px; }
+  .earth-hire { min-height: 36px; padding: 7px 11px; font-size: 13px; }
+  .earth-pills {
+    padding: 1px 22px 1px 1px;
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+  }
+  .earth-pills button {
+    min-height: 38px;
+    padding: 7px 12px;
+    font-size: 13px;
+    scroll-snap-align: center;
+  }
+  .earth-mode .signin-prompt {
+    top: calc(112px + env(safe-area-inset-top, 0px));
+    left: 10px; right: 10px;
+    width: auto;
+  }
+  .earth-skip-intro {
+    top: calc(112px + env(safe-area-inset-top, 0px));
+    right: 10px; bottom: auto;
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  /* Bottom row, left cluster: icon reset, sound, quality — one line. */
+  .earth-controls {
+    left: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 132px);
+  }
+  .earth-controls__row { flex-wrap: nowrap; gap: 6px; }
+  .earth-controls__row .earth-reset {
+    width: 44px; height: 44px; min-height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    flex: 0 0 auto;
+  }
+  .earth-reset__label { display: none; }
+  .earth-controls__row .earth-icon-button { width: 44px; height: 44px; }
+  .earth-quality { min-height: 44px; padding: 0 6px 0 10px; gap: 4px; }
+  .earth-quality select { max-width: 62px; padding: 6px 0; font-size: 12.5px; }
+
+  /* Bottom row, right cluster: round AI + WhatsApp, same baseline. */
+  .earth-whatsapp-pill {
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: 48px; height: 48px; min-height: 48px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .earth-whatsapp-pill span { display: none; }
+  .earth-whatsapp-pill svg { width: 23px; height: 23px; }
+  .earth-mode .belal-ai {
+    right: 66px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .earth-mode .belal-ai__launcher,
+  .earth-mode .belal-ai__launcher.is-open { width: 48px; height: 48px; }
+  .earth-mode .belal-ai__launcher svg { width: 22px; height: 22px; }
+  .earth-mode .belal-ai__launcher-badge {
+    min-width: 20px; height: 17px;
+    right: -3px; bottom: -2px;
+    font-size: 11px;
+  }
+  .earth-mode .belal-ai__panel {
+    position: fixed;
+    left: 10px; right: 10px;
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    height: min(520px, calc(100dvh - 190px));
+    min-height: min(380px, calc(100dvh - 190px));
+    max-height: calc(100dvh - 190px);
+  }
+
+  /* Zone dots: slim bar centred above the bottom row. */
+  .earth-dots {
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    gap: 1px;
+    padding: 5px 6px;
+  }
+  .earth-dots button { width: 36px; height: 36px; }
+  .earth-dots button span { width: 7px; height: 7px; }
+  .earth-dots button em { display: none; }
+
+  /* Profile card: compact sheet above the dots, canvas stays visible. */
+  .earth-card {
+    left: 10px; right: 10px;
+    bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+    max-height: 34dvh;
+    padding: 12px 14px;
+    border-radius: 18px;
+  }
+  .earth-card.is-compact { padding: 10px 12px 10px 14px; }
+  .earth-card__compact strong { font-size: 15px; }
+  .earth-card__compact small { font-size: 11.5px; }
+  .earth-card__compact .earth-icon-button { width: 38px; height: 38px; }
+  .earth-card h1 { font-size: 20px; }
+  .earth-stats { grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 10px; }
+  .earth-stats div { padding: 7px 6px; border-radius: 11px; }
+  .earth-stats dt { font-size: 14px; }
+  .earth-stats dd { font-size: 9.5px; }
+  .earth-card__actions { margin-top: 12px; gap: 7px; }
+  .earth-card__actions .earth-cta,
+  .earth-card__actions .earth-ghost-button {
+    min-height: 40px;
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+
+  /* Drawer sheet sits above the dots, below the top bar. */
+  .earth-drawer {
+    left: 8px; right: 8px;
+    bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 238px);
+    border-radius: 18px;
+  }
+  .earth-drawer__head { padding: 13px 15px 10px; }
+  .earth-drawer__head h2 { font-size: 19px; }
+  .earth-drawer__body { padding: 13px 15px 16px; }
+
+  .live-monitor-bar {
+    bottom: calc(192px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+    border-radius: 18px;
+  }
+}
+@media (max-width: 360px) {
+  .earth-quality select { max-width: 52px; }
+  .earth-dots button { width: 34px; height: 34px; }
+  .earth-brand__words { display: none; }
+}
+@media (max-width: 520px) {
+  /* Brand words would crowd the actions row; the BW mark stays. */
+  .earth-brand__words { display: none; }
+}

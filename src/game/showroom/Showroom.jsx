@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGameStore } from '../store.js'
 import * as THREE from 'three'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { Billboard, Float, RoundedBox } from '@react-three/drei'
 
 /* Phase 1 futuristic sci-fi showroom foundation (Belal reference):
@@ -256,6 +256,9 @@ function ServiceCard({ service, lang, position, onClick }) {
   )
 }
 function SkillLabel({ name, on }) {
+  // Bigger name plates on phones, where the reactor is far from camera.
+  const narrow = useThree((state) => state.size.width < 640)
+  const plate = narrow ? [4.8, 1.2] : [3.7, 0.92]
   const tex = useMemo(() => textTexture((x, w, h) => {
     x.fillStyle = on ? 'rgba(214,243,91,0.95)' : 'rgba(4,16,30,0.88)'
     x.beginPath(); x.roundRect(6, 22, w - 12, h - 44, 42); x.fill()
@@ -267,7 +270,7 @@ function SkillLabel({ name, on }) {
   return (
     <Billboard position={[0, 1.15, 0]}>
       <mesh renderOrder={12}>
-        <planeGeometry args={[3.7, 0.92]} />
+        <planeGeometry args={plate} />
         <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} depthTest={false} />
       </mesh>
     </Billboard>
