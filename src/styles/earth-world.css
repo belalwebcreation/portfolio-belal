@@ -1192,3 +1192,87 @@
   /* Brand words would crowd the actions row; the BW mark stays. */
   .earth-brand__words { display: none; }
 }
+
+/* ------------------------------------------- mobile audit + live preview
+ * Belal's phone screenshot: the live-monitor toolbar wrapped into three
+ * rows at bottom:192px and covered the monitor, with the profile card,
+ * dots and controls stacked under it. On phones the live preview now
+ * owns the bottom: card/dots/controls/WhatsApp/AI hide while it is open
+ * and the toolbar is ONE compact icon row (labels stay for screen
+ * readers via aria-label). Same pass fixes small touch targets and
+ * cramped drawer/form text found auditing 320/360/390px. */
+@media (max-width: 640px) {
+  .earth-root.has-live-monitor .earth-card,
+  .earth-root.has-live-monitor .earth-dots,
+  .earth-root.has-live-monitor .earth-controls { display: none; }
+  .earth-mode:has(.has-live-monitor) .earth-whatsapp-pill,
+  .earth-mode:has(.has-live-monitor) .belal-ai,
+  .earth-mode:has(.has-live-monitor) .signin-prompt { display: none; }
+
+  .live-monitor-bar {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  .live-monitor-bar__title {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 0 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .live-monitor-bar__label { display: none; }
+  .live-monitor-bar button,
+  .live-monitor-bar a {
+    flex: 0 0 auto;
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  /* Touch targets: top bar, pills, drawer controls. */
+  .earth-topbar__actions .earth-icon-button { width: 40px; height: 40px; }
+  .earth-hire { min-height: 40px; }
+  .earth-pills button { min-height: 40px; }
+  .earth-filter-row button { min-height: 40px; padding: 8px 14px; font-size: 13px; }
+  .earth-skill-row button { min-height: 42px; padding: 9px 15px; }
+  .earth-chip-button { min-height: 38px; padding: 8px 13px; }
+  .earth-item__actions button,
+  .earth-item__actions a { min-height: 40px; padding: 6px 2px; }
+  .earth-socials a { min-height: 40px; padding: 9px 14px; }
+  .earth-card__actions .earth-cta,
+  .earth-card__actions .earth-ghost-button { min-height: 44px; }
+
+  /* Drawer gets the space the dots row no longer needs to share, and
+   * its text stays readable; form fields at 16px stop iOS auto-zoom. */
+  .earth-drawer {
+    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 226px);
+  }
+  .earth-item p { font-size: 14px; }
+  .earth-form input,
+  .earth-form select,
+  .earth-form textarea { font-size: 16px; padding: 12px 13px; }
+  .earth-timeline li { grid-template-columns: 54px 14px minmax(0, 1fr); }
+  .earth-timeline li::before { left: calc(54px + 10px + 6px); }
+  .earth-account__panel { width: min(260px, calc(100vw - 24px)); }
+}
+@media (max-width: 360px) {
+  /* 320-360px: keep the single live row and top bar inside the screen. */
+  .live-monitor-bar { gap: 2px; padding: 5px 6px; justify-content: center; }
+  .live-monitor-bar__title { display: none; }
+  .live-monitor-bar button,
+  .live-monitor-bar a { min-width: 38px; min-height: 38px; padding: 7°x; }
+  .earth-hire { padding: 7°x 9px; font-size: 12.5px; }
+  .earth-stats dd { font-size: 9px; }
+}

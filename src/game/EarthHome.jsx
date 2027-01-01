@@ -297,7 +297,7 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
             <button type="button" key={key} aria-pressed={viewport === key}
               className={viewport === key ? 'is-selected' : ''}
               onClick={() => setViewport(key)}>
-              <Icon size={15} />{label}
+              <Icon size={15} /><span className="live-monitor-bar__label">{label}</span>
             </button>
           ))}
         </div>
@@ -309,11 +309,11 @@ function LiveMonitorPanel({ lang, onFullscreen }) {
         </button>
         <a href={url} target="_blank" rel="noreferrer"
           aria-label={bn ? 'নতুন ট্যাবে খুলুন' : 'Open in new tab'}>
-          <ExternalLink size={15} />{bn ? 'লাইভ সাইট' : 'Open site'}
+          <ExternalLink size={15} /><span className="live-monitor-bar__label">{bn ? 'লাইভ সাইট' : 'Open site'}</span>
         </a>
         <button type="button" onClick={() => close()}
           aria-label={bn ? 'বন্ধ করুন' : 'Close live monitor'}>
-          <X size={16} />{bn ? 'বন্ধ' : 'Close'}
+          <X size={16} /><span className="live-monitor-bar__label">{bn ? 'বন্ধ' : 'Close'}</span>
         </button>
       </div>
     </>
@@ -413,6 +413,15 @@ export default function EarthHome({
   const liveDemos = useMemo(
     () => (demos || []).filter((demo) => demo?.liveUrl || demo?.live),
     [demos],
+  )
+
+  // Enterprise Travel Agency is unfinished and not live yet — Belal asked
+  // to keep it out of the public showroom for now. Admin data is untouched;
+  // removing this filter brings it back everywhere at once.
+  const publicProjects = useMemo(
+    () => (projects || []).filter((project) => !/enterprise[\s-]*travel|travel[\s-]*agency/i
+      .test(`${project?.slug || ''} ${project?.title?.en || ''} ${project?.title?.bn || ''}`)),
+    [projects],
   )
 
   // Fresh lazy component per attempt so Retry can recover a failed chunk.
@@ -596,20 +605,20 @@ export default function EarthHome({
 
   const categories = useMemo(() => {
     const seen = new Map()
-    ;(projects || []).forEach((project) => {
+    ;publicProjects.forEach((project) => {
       const key = t(project?.category, 'en') || t(project?.category, lang)
       if (key && !seen.has(key)) seen.set(key, t(project?.category, lang) || key)
     })
     return [...seen.entries()].map(([key, label]) => ({ key, label }))
-  }, [projects, lang])
+  }, [publicProjects, lang])
 
-  const visibleProjects = useMemo(() => (projects || []).filter((project) => {
+  const visibleProjects = useMemo(() => publicProjects.filter((project) => {
     const key = t(project?.category, 'en') || t(project?.category, lang)
     const categoryOk = categoryFilter === 'all' || key === categoryFilter
     const ownerOk = ownerFilter === 'all'
       || (ownerFilter === 'coworker' ? Boolean(project?.coworker) : !project?.coworker)
     return categoryOk && ownerOk
-  }), [projects, categoryFilter, ownerFilter, lang])
+  }), [publicProjects, categoryFilter, ownerFilter, lang])
 
   // One filter string for the 3D world, mirroring the previous home.
   const worldFilter = categoryFilter !== 'all'
@@ -959,7 +968,7 @@ export default function EarthHome({
   /* ----------------------------------------------------------------- HUD */
 
   return (
-    <div className={`earth-root${dark ? ' is-dark' : ' is-light'}${drawerZone ? ' has-drawer' : ''}`}>
+    <div className={`earth-root${dark ? ' is-dark' : ' is-light'}${drawerZone ? ' has-drawer' : ''}${liveMonitor ? ' has-live-monitor' : ''}`}>
       <div className="earth-vignette" aria-hidden="true" />
       <div className="earth-canvas" ref={canvasWrapRef} aria-hidden={worldUnavailable || undefined}>
         {!worldUnavailable && webglOk && (
@@ -967,7 +976,7 @@ export default function EarthHome({
             <Suspense fallback={null}>
               <World3D
                 earthMode
-                projects={projects}
+                projects={publicProjects}
                 demos={liveDemos}
                 services={services}
                 skills={skills}
@@ -1116,7 +1125,7 @@ export default function EarthHome({
             <h1>{s('headline', lang)}</h1>
             <p className="earth-card__intro">{s('intro', lang)}</p>
             <dl className="earth-stats">
-              <div><dt>{projects.length}</dt><dd>{bn ? 'প্রজেক্ট' : 'Projects'}</dd></div>
+              <div><dt>{publicProjects.length}</dt><dd>{bn ? 'প্রজেক্ট' : 'Projects'}</dd></div>
               <div><dt>{liveDemos.length}</dt><dd>{bn ? 'লাইভ ডেমো' : 'Live demos'}</dd></div>
               <div><dt>2016</dt><dd>{bn ? 'সাল থেকে প্রযুক্তিতে' : 'In tech since'}</dd></div>
               <div><dt>ICT</dt><dd>{bn ? 'Division নিবন্ধিত ফ্রিল্যান্সার' : 'Division Registered Freelancer'}</dd></div>
