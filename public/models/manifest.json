@@ -1,7 +1,8 @@
 {
   "models": [
     "monitoring-station",
-    "skill-statue"
+    "skill-statue",
+    "hologram-planet-projector"
   ],
   "draco": false
 }

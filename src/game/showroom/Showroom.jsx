@@ -204,47 +204,6 @@ function SelectedHalo() {
   )
 }
 
-function CurvedFrame({ position, rotationY, accent, title, zone, onClick, children }) {
-  const [hov, setHov] = useState(false)
-  const setHoverZone = useGameStore((s) => s.setHoverZone)
-  const titleTex = useMemo(() => textTexture((x, w, h) => {
-    x.clearRect(0, 0, w, h); x.font = `800 84px ${FONT}`
-    x.fillStyle = accent; x.fillText('◆', 10, 96)
-    x.fillStyle = WHITE; x.fillText(title, 110, 96)
-  }, 1024, 140), [title, accent])
-  useDispose(titleTex)
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}
-      onPointerOver={(e) => { e.stopPropagation(); setHov(true); setHoverZone(zone); document.body.style.cursor = 'pointer' }}
-      onPointerOut={() => { setHov(false); setHoverZone(null); document.body.style.cursor = '' }}
-      onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick?.() }}>
-      {hov && <HoverOutline w={19.2} h={12.4} y={6} label={title} />}
-      <RoundedBox args={[18.4, 11.6, 0.7]} radius={0.55} position={[0, 6, -0.55]} castShadow receiveShadow>
-        <meshStandardMaterial color="#0A1622" metalness={0.72} roughness={0.32} envMapIntensity={1.5} />
-      </RoundedBox>
-      {/* curved metallic side cheeks */}
-      {[-9.2, 9.2].map((x) => (
-        <mesh key={x} position={[x, 6, 0.4]} castShadow>
-          <cylinderGeometry args={[0.62, 0.62, 11.6, 20]} />
-          <meshStandardMaterial color="#26343F" metalness={0.9} roughness={0.22} envMapIntensity={1.8} />
-        </mesh>
-      ))}
-      {/* emissive trim top/bottom */}
-      {[11.85, 0.15].map((y) => (
-        <mesh key={y} position={[0, y, 0.25]}>
-          <boxGeometry args={[18.6, 0.14, 0.14]} />
-          <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.55} />
-        </mesh>
-      ))}
-      <mesh position={[-4.6, 10.55, 0.02]} renderOrder={7}>
-        <planeGeometry args={[8.4, 1.15]} />
-        <meshBasicMaterial map={titleTex} transparent toneMapped={false} depthWrite={false} />
-      </mesh>
-      {children}
-    </group>
-  )
-}
-
 function FrontPanel({ position, rotationY, title, lines, accent, onClick, zone }) {
   const [hov, setHov] = useState(false); const groupRef = useRef()
   useEffect(() => () => { document.body.style.cursor = '' }, [])
@@ -271,29 +230,130 @@ function FrontPanel({ position, rotationY, title, lines, accent, onClick, zone }
 }
 
 
-function ServiceCard({ service, lang, position, onClick }) {
-  const [hov, setHov] = useState(false); const meshRef = useRef()
-  useEffect(() => () => { document.body.style.cursor = '' }, [])
-  useFrame((_, dt) => { if (meshRef.current) { const k = 1 - Math.exp(-dt * 10); const cur = meshRef.current.scale.x; meshRef.current.scale.setScalar(cur + ((hov ? 1.05 : 1) - cur) * k) } })
+/* Services hologram (Belal-supplied GLB, 649 KB, no compression
+ * needed): planet projector replaces the curved Services frame.
+ * Model bbox x/z ±0.93, y 0..2.23, hologram earth upper sphere.
+ * Services slide one by one on a holographic tab above the earth:
+ * auto-advance slowly, visitor can swipe/drag the tab or tap the
+ * arrows to slide manually; a plain click opens the services drawer.
+ * Whole unit stays inside Movable id="services" (admin drag-drop). */
+function ServiceHologram({ services, lang, onZoneClick }) {
+  const { scene } = useGLTF('/models/hologram-planet-projector.glb', false, true)
+  const list = services || []
+  const [idx, setIdx] = useState(0)
+  const [dir, setDir] = useState(1)
+  const pauseUntil = useRef(0)
+  const drag = useRef(null)
+  const tabRef = useRef(); const matRef = useRef()
+  const anim = useRef(1)
+  const go = (d, manual) => {
+    if (!list.length) return
+    setDir(d); anim.current = 0
+    setIdx((i) => (i + d + list.length) % list.length)
+    if (manual) pauseUntil.current = performance.now() + 9000
+  }
+  useEffect(() => { if (idx >= list.length) setIdx(0) }, [list.length, idx])
+  useEffect(() => {
+    if (REDUCED_MOTION || list.length < 2) return undefined
+    const id = setInterval(() => { if (performance.now() > pauseUntil.current) go(1, false) }, 4500)
+    return () => clearInterval(id)
+  }, [list.length])
+  const service = list[idx]
   const tex = useMemo(() => textTexture((x, w, h) => {
-    x.fillStyle = 'rgba(5,16,28,0.94)'; x.fillRect(0, 0, w, h)
-    x.strokeStyle = CYAN; x.lineWidth = 5; x.strokeRect(10, 10, w - 20, h - 20)
-    x.fillStyle = LIME; x.font = `800 54px ${FONT}`; x.fillText('◆', 42, 92)
-    x.fillStyle = WHITE
-    const title = t(service.title, lang); fitFont(x, title, w - 170, 52, 700, 34); x.fillText(title, 118, 92)
-    x.font = `400 34px ${FONT}`; x.fillStyle = '#B9D2DE'
-    const d = t(service.desc || service.description || service.summary, lang)
-    wrapText(x, d, w - 96, 2).forEach((line, i) => x.fillText(line, 48, 152 + i * 42))
-  }, 1024, 224), [service, lang])
+    x.clearRect(0, 0, w, h)
+    x.fillStyle = 'rgba(4,42,64,0.72)'
+    x.beginPath(); x.roundRect(8, 8, w - 16, h - 16, 36); x.fill()
+    x.strokeStyle = CYAN; x.lineWidth = 5; x.stroke()
+    x.strokeStyle = 'rgba(0,207,255,0.25)'; x.lineWidth = 2
+    for (let y = 40; y < h - 20; y += 26) { x.beginPath(); x.moveTo(24, y); x.lineTo(w - 24, y); x.stroke() }
+    x.fillStyle = LIME; x.font = `800 46px ${FONT}`
+    x.fillText(lang === 'bn' ? '◆ আমাদের সেবা' : '◆ Our Services', 56, 82)
+    x.textAlign = 'right'; x.fillStyle = WHITE; x.font = `700 42px ${FONT}`
+    x.fillText(list.length ? `${idx + 1} / ${list.length}` : '', w - 56, 82); x.textAlign = 'left'
+    if (service) {
+      x.fillStyle = WHITE
+      const title = t(service.title, lang); fitFont(x, title, w - 112, 72, 800, 40)
+      x.shadowColor = 'rgba(0,207,255,0.8)'; x.shadowBlur = 18
+      x.fillText(title, 56, 190); x.shadowBlur = 0
+      x.font = `400 42px ${FONT}`; x.fillStyle = '#CDEBF7'
+      const d = t(service.desc || service.description || service.summary, lang)
+      wrapText(x, d, w - 112, 3).forEach((line, i) => x.fillText(line, 56, 268 + i * 54))
+    }
+    list.forEach((_, i) => {
+      x.fillStyle = i === idx ? LIME : 'rgba(234,243,248,0.45)'
+      x.beginPath(); x.arc(w / 2 + (i - (list.length - 1) / 2) * 44, h - 44, i === idx ? 13 : 9, 0, 7); x.fill()
+    })
+  }, 1400, 520), [service, lang, idx, list])
   useDispose(tex)
+  const clone = useMemo(() => {
+    const copy = scene.clone(true)
+    copy.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+    return copy
+  }, [scene])
+  useFrame(({ clock }, dt) => {
+    anim.current = Math.min(1, anim.current + dt * 1.6)
+    const k = anim.current; const ease = 1 - (1 - k) ** 3
+    if (tabRef.current) {
+      tabRef.current.position.x = dir * (1 - ease) * 2.4
+      tabRef.current.position.y = 12.55 + (REDUCED_MOTION ? 0 : Math.sin(clock.elapsedTime * 0.9) * 0.16)
+    }
+    if (matRef.current) matRef.current.opacity = 0.25 + ease * 0.75
+  })
+  const px = (e) => e.nativeEvent?.clientX ?? e.clientX ?? 0
   return (
-    <mesh ref={meshRef} position={position} renderOrder={7}
-      onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick?.() }}
-      onPointerOver={(e) => { e.stopPropagation(); setHov(true); document.body.style.cursor = 'pointer' }}
-      onPointerOut={() => { setHov(false); document.body.style.cursor = '' }}>
-      <planeGeometry args={[11.8, 2.58]} />
-      <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
-    </mesh>
+    <group position={[30, 0, -6]} rotation={[0, -0.38, 0]}>
+      <mesh position={[0, 0.1, 0]} receiveShadow>
+        <cylinderGeometry args={[6.2, 6.6, 0.35, 56]} />
+        <meshStandardMaterial color="#0C1B2A" metalness={0.8} roughness={0.26} envMapIntensity={1.6} />
+      </mesh>
+      <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[6.25, 0.07, 10, 72]} />
+        <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={1.5} />
+      </mesh>
+      <Suspense fallback={null}>
+        <primitive object={clone} position={[0, 0.28, 0]} scale={4.8}
+          onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onZoneClick?.('services') }}
+          onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+          onPointerOut={() => { document.body.style.cursor = '' }} />
+      </Suspense>
+      {/* holographic tab above the earth */}
+      <group ref={tabRef} position={[0, 12.55, 0.4]}>
+        <mesh renderOrder={9}
+          onPointerDown={(e) => { e.stopPropagation(); drag.current = { x: px(e), moved: false }; e.target.setPointerCapture?.(e.pointerId) }}
+          onPointerMove={(e) => {
+            if (!drag.current) return
+            const dx = px(e) - drag.current.x
+            if (Math.abs(dx) > 46) { drag.current = { x: px(e), moved: true }; go(dx < 0 ? 1 : -1, true) }
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation()
+            const wasDrag = drag.current?.moved; drag.current = null
+            if (!wasDrag && e.delta <= 6) onZoneClick?.('services')
+          }}
+          onClick={(e) => e.stopPropagation()}
+          onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'grab' }}
+          onPointerOut={() => { document.body.style.cursor = '' }}>
+          <planeGeometry args={[12.6, 4.68]} />
+          <meshBasicMaterial ref={matRef} map={tex} transparent toneMapped={false} depthWrite={false} side={THREE.DoubleSide} />
+        </mesh>
+        {[-1, 1].map((d) => (
+          <mesh key={d} position={[d * 7.1, 0, 0.1]} renderOrder={10}
+            onClick={(e) => { e.stopPropagation(); go(d, true) }}
+            onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+            onPointerOut={() => { document.body.style.cursor = '' }}>
+            <circleGeometry args={[0.62, 32]} />
+            <meshBasicMaterial color="#04344D" transparent opacity={0.85} toneMapped={false} depthWrite={false} />
+          </mesh>
+        ))}
+        {[-1, 1].map((d) => (
+          <mesh key={`a${d}`} position={[d * 7.1, 0, 0.16]} rotation={[0, 0, d > 0 ? -Math.PI / 2 : Math.PI / 2]} renderOrder={11}>
+            <coneGeometry args={[0.3, 0.55, 3]} />
+            <meshBasicMaterial color={LIME} toneMapped={false} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+      <pointLight position={[0, 8.5, 3.5]} intensity={60} distance={34} decay={1.8} color={CYAN} />
+    </group>
   )
 }
 /* Skill statue (Belal): "YinChuan HuDieJun skill Demo" by ChamberSu1996,
@@ -320,14 +380,22 @@ function bladeTexture(sides, selected) {
   const x = c.getContext('2d'); x.clearRect(0, 0, 2048, 256)
   sides.forEach((list, side) => {
     const y = side * 128 + 64
+    // dark backing band so lettering reads on crimson AND silver metal
+    x.fillStyle = 'rgba(3,10,22,0.82)'; x.fillRect(0, side * 128 + 14, 2048, 100)
+    x.fillStyle = side ? 'rgba(214,243,91,0.9)' : 'rgba(0,207,255,0.9)'
+    x.fillRect(0, side * 128 + 14, 2048, 5); x.fillRect(0, side * 128 + 109, 2048, 5)
     list.forEach((name, i) => {
       const cx = ((i + 0.5) / Math.max(1, list.length)) * 2048
       const on = name === selected
       x.save(); x.translate(cx, y); x.textAlign = 'center'; x.textBaseline = 'middle'
-      x.font = `800 ${on ? 58 : 50}px ${FONT}`
+      const slot = 2048 / Math.max(1, list.length)
+      let fs = on ? 72 : 64; x.font = `800 ${fs}px ${FONT}`
+      const wdt = x.measureText(name).width
+      if (wdt > slot - 18) { fs = Math.max(30, Math.floor(fs * (slot - 18) / wdt)); x.font = `800 ${fs}px ${FONT}` }
       x.shadowColor = on ? 'rgba(227,3,24,0.95)' : 'rgba(0,0,0,0.55)'
       x.shadowBlur = on ? 26 : 4
-      x.fillStyle = on ? '#FFE9EC' : 'rgb(225,222,223)'
+      x.lineWidth = 7; x.strokeStyle = 'rgba(0,0,0,0.9)'; x.strokeText(name, 0, 0)
+      x.fillStyle = on ? '#D6F35B' : '#FFFFFF'
       x.fillText(name, 0, 0); x.restore()
     })
   })
@@ -369,20 +437,31 @@ function StatueModel({ names, selected, onPickBlade, onZoneClick }) {
           shader.uniforms.uBladeOffset = bladeUniforms.uBladeOffset
           shader.vertexShader = 'varying vec3 vBladePos;\n' + shader.vertexShader.replace(
             '#include <worldpos_vertex>',
-            '#include <worldpos_vertex>\n vBladePos = (modelMatrix * vec4(transformed, 1.0)).xyz - vec3(0.0, 0.0, 30.0);')
+            '#include <worldpos_vertex>\n vBladePos = transformed;')
           shader.fragmentShader = ('varying vec3 vBladePos;\nuniform sampler2D uBladeTex;\nuniform float uBladeOffset;\n'
-            + 'float bladeSeg(vec2 p, vec2 a, vec2 b, out float along) { vec2 pa = p - a; vec2 ba = b - a;'
-            + ' along = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * along); }\n'
+            + 'float bladeSeg(vec2 p, vec2 a, vec2 b, out float along, out float perp) { vec2 pa = p - a; vec2 ba = b - a;'
+            + ' along = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); vec2 d = pa - ba * along;'
+            + ' perp = (ba.x * d.y - ba.y * d.x) / length(ba); return length(d); }\n'
             + shader.fragmentShader).replace('#include <map_fragment>', `#include <map_fragment>
-            if (vBladePos.z > 1.1) {
-              float alongL; float dL = bladeSeg(vBladePos.xy, vec2(-1.7, 6.2), vec2(-0.5, 10.0), alongL);
-              float alongR; float dR = bladeSeg(vBladePos.xy, vec2(0.2, 7.0), vec2(1.4, 11.4), alongR);
+            // Mesh-local blade segments measured from the GLB crimson/
+            // silver vertices (local x = model x, local z = model height,
+            // local y < 0.05 is the front face). Signed perpendicular
+            // distance maps across the lettering band — the old unsigned
+            // distance clipped the glyphs to an unreadable sliver, and
+            // the old world-space segments missed the right blade.
+            if (vBladePos.y < 0.05) {
+              vec2 bp = vec2(vBladePos.x, vBladePos.z);
+              float alongL; float perpL; float dL = bladeSeg(bp, vec2(-0.50, 0.06), vec2(-0.30, 0.38), alongL, perpL);
+              float alongR; float perpR; float dR = bladeSeg(bp, vec2(0.66, 0.18), vec2(0.36, 0.52), alongR, perpR);
               float side = dR < dL ? 1.0 : 0.0;
-              float dist = min(dL, dR); float along = side > 0.5 ? alongR : alongL;
-              if (dist < 0.34) {
-                vec2 buv = vec2(fract(along + uBladeOffset), side * 0.5 + 0.25 + (dist / 0.34 - 0.5) * 0.42);
+              float dist = min(dL, dR);
+              float along = side > 0.5 ? alongR : alongL;
+              float perp = side > 0.5 ? perpR : perpL;
+              if (dist < 0.10) {
+                vec2 buv = vec2(fract(along + uBladeOffset),
+                  side * 0.5 + 0.25 + clamp(perp / 0.20, -0.5, 0.5) * 0.46);
                 vec4 ink = texture2D(uBladeTex, buv);
-                diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb * 1.25, ink.a * 0.92);
+                diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb * 1.35, ink.a * 0.97);
               }
             }`)
         }
@@ -396,8 +475,8 @@ function StatueModel({ names, selected, onPickBlade, onZoneClick }) {
       if (e.delta > 6) return; e.stopPropagation()
       const p = e.point; const side = p.x >= 0 ? 1 : 0
       const list = sides[side]
-      if (list.length && p.y > 5.5 && p.y < 12) {
-        const along = THREE.MathUtils.clamp((p.y - (side ? 7 : 6.2)) / (side ? 4.4 : 3.8), 0, 0.999)
+      if (list.length && p.y > 6.2 && p.y < 9.6) {
+        const along = THREE.MathUtils.clamp((p.y - (side ? 7.2 : 6.7)) / (side ? 1.9 : 1.5), 0, 0.999)
         const idx = Math.floor(((along + bladeUniforms.uBladeOffset.value) % 1) * list.length)
         onPickBlade?.(list[idx]); return
       }
@@ -533,14 +612,8 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       {/* curved display frames: projects left (screens added by
           World3D ProjectsPlaza in front), services right with list */}
       {/* Projects: single large Monitoring Station GLB (World3D ProjectsPlaza) replaces the curved frame/wall. */}
-      <Movable id="services" size={[20, 13, 12]} center={[30, 6, -6]}>
-      <CurvedFrame position={[30, 0, -6]} rotationY={-0.38} accent={CYAN} zone="services" onClick={() => onZoneClick?.('services')}
-        title={lang === 'bn' ? 'আমাদের সেবা' : 'Our Services'}>
-        {(services || []).slice(0, 3).map((sv, i) => (
-          <ServiceCard key={sv._id || sv.id || i} service={sv} lang={lang}
-            position={[-2.2, 8.1 - i * 2.95, 0.06]} onClick={() => onZoneClick?.('services')} />
-        ))}
-      </CurvedFrame>
+      <Movable id="services" size={[17, 16, 12]} center={[30, 7, -6]}>
+        <ServiceHologram services={services} lang={lang} onZoneClick={onZoneClick} />
       </Movable>
       {/* skill statue front-centre foreground, names travelling
           along its two blade edges */}
