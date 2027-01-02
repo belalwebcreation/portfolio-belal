@@ -356,6 +356,11 @@
   font-weight: 700;
 }
 .earth-controls__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.earth-arrange-panel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%;
+  padding: 8px 10px; border-radius: 12px; background: rgba(5,13,24,.72); color: #eaf6ff; font-size: 13px; }
+.earth-arrange-panel label { display: flex; align-items: center; gap: 6px; }
+.earth-arrange-panel input[type="range"] { width: 130px; accent-color: #d6f35b; min-height: 44px; }
+.earth-arrange-panel strong { text-transform: capitalize; color: #d6f35b; }
 .earth-quality {
   display: inline-flex;
   align-items: center;

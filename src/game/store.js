@@ -47,11 +47,21 @@ export const useGameStore = create((set) => ({
   // sees the edit toggle and drags components, auto-saved on drop.
   layoutOffsets: {},
   setLayoutOffsets: (layoutOffsets) => set({ layoutOffsets: layoutOffsets || {} }),
-  setLayoutOffset: (id, offset) => set((state) => ({
-    layoutOffsets: { ...state.layoutOffsets, [id]: offset },
-  })),
+  setLayoutOffset: (id, offset) => set((state) => {
+    const prev = state.layoutOffsets[id] || [0, 0, 0, 1]
+    return { layoutOffsets: { ...state.layoutOffsets,
+      [id]: [offset[0], offset[1], offset[2] ?? prev[2] ?? 0, offset[3] ?? prev[3] ?? 1] } }
+  }),
+  // Rotate (radians) + uniform scale for the selected component.
+  setLayoutTransform: (id, rotation, scale) => set((state) => {
+    const prev = state.layoutOffsets[id] || [0, 0, 0, 1]
+    return { layoutOffsets: { ...state.layoutOffsets,
+      [id]: [prev[0] || 0, prev[1] || 0, rotation, scale] } }
+  }),
+  selectedLayout: null,
+  setSelectedLayout: (selectedLayout) => set({ selectedLayout }),
   editLayout: false,
-  setEditLayout: (editLayout) => set({ editLayout: Boolean(editLayout), draggingLayout: null }),
+  setEditLayout: (editLayout) => set({ editLayout: Boolean(editLayout), draggingLayout: null, selectedLayout: null }),
   draggingLayout: null,
   setDraggingLayout: (draggingLayout) => set({ draggingLayout }),
 

@@ -380,6 +380,8 @@ export default function EarthHome({
   const editLayout = useGameStore((state) => state.editLayout)
   const setEditLayout = useGameStore((state) => state.setEditLayout)
   const draggingLayout = useGameStore((state) => state.draggingLayout)
+  const selectedLayout = useGameStore((state) => state.selectedLayout)
+  const setLayoutTransform = useGameStore((state) => state.setLayoutTransform)
   const [layoutStatus, setLayoutStatus] = useState('')
   const isAdmin = accountUser?.accountType === 'admin'
   // Saved admin layout arrives with public site-settings.
@@ -1288,7 +1290,7 @@ export default function EarthHome({
 
       <div className="earth-controls">
         <p className="earth-hint"><Move size={14} />{editLayout
-          ? (bn ? 'component টেনে সরান, ছাড়লেই auto-save হবে' : 'Drag components to move — auto-saves on drop')
+          ? (bn ? 'component টেনে সরান / tap করে ঘোরান ও size বদলান — auto-save হবে' : 'Drag to move, tap to rotate/resize — auto-saves')
           : s('hint', lang)}<ZoomIn size={14} />{layoutStatus && <strong>{layoutStatus}</strong>}</p>
         <div className="earth-controls__row">
           <button type="button" className="earth-ghost-button earth-reset" aria-label={s('reset', lang)} onClick={() => flyTo('home')}>
@@ -1307,6 +1309,28 @@ export default function EarthHome({
               <span>{bn ? 'আগের জায়গায়' : 'Reset layout'}</span>
             </button>
           )}
+          {isAdmin && editLayout && selectedLayout && (() => {
+            const cur = layoutOffsets[selectedLayout] || [0, 0, 0, 1]
+            const deg = Math.round(((cur[2] || 0) * 180) / Math.PI)
+            const scl = cur[3] || 1
+            return (
+              <div className="earth-arrange-panel">
+                <strong>{selectedLayout}</strong>
+                <label>{bn ? 'ঘোরান' : 'Rotate'} {deg}°
+                  <input type="range" min="-180" max="180" step="1" value={deg}
+                    onChange={(e) => setLayoutTransform(selectedLayout, (Number(e.target.value) * Math.PI) / 180, scl)} />
+                </label>
+                <label>{bn ? 'Size' : 'Size'} {Math.round(scl * 100)}%
+                  <input type="range" min="50" max="200" step="5" value={Math.round(scl * 100)}
+                    onChange={(e) => setLayoutTransform(selectedLayout, cur[2] || 0, Number(e.target.value) / 100)} />
+                </label>
+                <button type="button" className="earth-ghost-button"
+                  onClick={() => setLayoutTransform(selectedLayout, 0, 1)}>
+                  <span>{bn ? 'Reset' : 'Reset'}</span>
+                </button>
+              </div>
+            )
+          })()}
           <button type="button" className="earth-icon-button" aria-pressed={sound}
             aria-label={sound ? s('soundOff', lang) : s('soundOn', lang)} onClick={toggleSound}>
             {sound ? <Volume2 size={17} /> : <VolumeX size={17} />}

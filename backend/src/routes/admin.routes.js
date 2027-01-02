@@ -103,11 +103,13 @@ export const sanitizeShowroomLayout=(value)=>{
   const out={}
   for(const id of LAYOUT_IDS){
     const v=value?.[id]
-    if(!Array.isArray(v)||v.length!==2) continue
+    if(!Array.isArray(v)||v.length<2||v.length>4) continue
     const x=Number(v[0]),z=Number(v[1])
     if(!Number.isFinite(x)||!Number.isFinite(z)) continue
+    const rot=Number.isFinite(Number(v[2]))?Math.max(-Math.PI,Math.min(Math.PI,Number(v[2]))):0
+    const scale=Number.isFinite(Number(v[3]))?Math.max(0.5,Math.min(2,Number(v[3]))):1
     const r=Math.hypot(x,z),max=52,k=r>max?max/r:1
-    out[id]=[Math.round(x*k*100)/100,Math.round(z*k*100)/100]
+    out[id]=[Math.round(x*k*100)/100,Math.round(z*k*100)/100,Math.round(rot*1000)/1000,Math.round(scale*100)/100]
   }
   return out }
 r.put('/settings/showroom-layout',authorize('settings:update'),asyncHandler(async(req,res)=>{
