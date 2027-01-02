@@ -4,8 +4,8 @@ import {
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Briefcase, CheckCircle2, ChevronDown,
   ChevronUp, CodeXml, Download, ExternalLink, Eye, Gauge, House, LogOut, Mail,
-  MapPin, Maximize, MessageCircle, Move, Newspaper, RefreshCw,
-  RotateCcw, Route, Send, UserRound, Users, Volume2,
+  MapPin, Maximize, MessageCircle, Moon, Move, Newspaper, RefreshCw,
+  RotateCcw, Route, Send, Sun, UserRound, Users, Volume2,
   VolumeX, Wrench, X, ZoomIn,
 } from 'lucide-react'
 import { useGameStore } from './store.js'
@@ -112,6 +112,8 @@ const STR = {
   clientPortal: { en: 'Client portal', bn: 'ক্লায়েন্ট পোর্টাল' },
   adminDashboard: { en: 'Admin dashboard', bn: 'অ্যাডমিন ড্যাশবোর্ড' },
   collaboratorWorkspace: { en: 'Collaborator workspace', bn: 'কোলাবোরেটর ওয়ার্কস্পেস' },
+  dayMode: { en: 'Switch to light mode', bn: 'লাইট মোডে যান' },
+  nightMode: { en: 'Switch to dark mode', bn: 'ডার্ক মোডে যান' },
   mainNav: { en: 'Fly to a zone', bn: 'জোনে যান' },
   zoneDots: { en: 'Zones', bn: 'জোনসমূহ' },
 }
@@ -324,6 +326,7 @@ export default function EarthHome({
   lang = 'bn',
   dark = true,
   setLang,
+  setDark,
   projects = [],
   demos = [],
   services = [],
@@ -1046,7 +1049,7 @@ export default function EarthHome({
   /* ----------------------------------------------------------------- HUD */
 
   return (
-    <div className={`earth-root is-dark${drawerZone ? ' has-drawer' : ''}${liveMonitor ? ' has-live-monitor' : ''}`}>
+    <div className={`earth-root${dark ? ' is-dark' : ' is-light'}${drawerZone ? ' has-drawer' : ''}${liveMonitor ? ' has-live-monitor' : ''}`}>
       <div className="earth-vignette" aria-hidden="true" />
       <div className="earth-canvas" ref={canvasWrapRef} aria-hidden={worldUnavailable || undefined}>
         {!worldUnavailable && webglOk && (
@@ -1152,6 +1155,11 @@ export default function EarthHome({
             onClick={() => setLang?.(bn ? 'en' : 'bn')}
             aria-label={bn ? 'Switch to English' : 'বাংলায় যান'}>
             {bn ? 'EN' : 'বাংলা'}
+          </button>
+          <button type="button" className="earth-icon-button"
+            onClick={() => setDark?.(!dark)}
+            aria-label={dark ? s('dayMode', lang) : s('nightMode', lang)}>
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
           </button>
           {accountUser ? (
             <div className="earth-account" ref={accountRef}>

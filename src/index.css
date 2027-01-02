@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: "DM Sans", "Hind Siliguri", system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -11,12 +11,12 @@
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
   scroll-padding-top: 90px;
-  --page: #050D18;
-  --surface: #0A1828;
-  --surface-soft: #10233A;
-  --ink: #eef0e8;
-  --muted: #a8b0a6;
-  --line: #1E3A52;
+  --page: #F7F9F7;
+  --surface: #FFFFFF;
+  --surface-soft: #EDF2EE;
+  --ink: #0E1E30;
+  --muted: #5B6B7D;
+  --line: #DDE4DF;
   --forest: #0B1D33;
   --lime: #D6F35B;
   --lime-dark: #bddd38;
@@ -28,8 +28,8 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #0891B2; outline-offset: 3px; }
 ::selection { background: var(--lime); color: #0E1E30; }
 ::-webkit-scrollbar { width: 10px; }
-::-webkit-scrollbar-track { background: #0A1828; }
-::-webkit-scrollbar-thumb { border: 2px solid #0A1828; border-radius: 99px; background: #2E7FA8; }
+::-webkit-scrollbar-track { background: #e8e7df; }
+::-webkit-scrollbar-thumb { border: 2px solid #e8e7df; border-radius: 99px; background: #2E7FA8; }
 
 .portfolio-theme { min-height: 100vh; font-size: 16px; padding-bottom: calc(84px + env(safe-area-inset-bottom)); overflow: clip; background: var(--page); color: var(--ink); transition: background .25s ease, color .25s ease; }
 .portfolio-theme.is-dark { color-scheme: dark; --page: #050D18; --surface: #0A1828; --surface-soft: #10233A; --ink: #eef0e8; --muted: #a8b0a6; --line: #1E3A52; --forest: #0A1828; --lime: #D6F35B; --lime-dark: #D6F35B; }

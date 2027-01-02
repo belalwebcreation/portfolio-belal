@@ -291,7 +291,7 @@ const normalizeTech = (tech) => (Array.isArray(tech) ? tech : [tech].filter(Bool
 
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'bn')
-  const dark = true // Dark only: light mode removed, any saved light preference is ignored.
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light') // dark emerald by default
   const [accountUser, setAccountUser] = useState(() => hasApi ? getUser() : (getToken() ? getUser() : null))
   const [accountReady, setAccountReady] = useState(() => !hasApi)
   const [showSignInPrompt, setShowSignInPrompt] = useState(false)
@@ -365,9 +365,9 @@ export default function App() {
     document.documentElement.lang = lang === 'bn' ? 'bn' : 'en'
   }, [lang])
   useEffect(() => {
-    localStorage.setItem('theme', 'dark')
-    document.documentElement.classList.add('dark')
-  }, [])
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+    document.documentElement.classList.toggle('dark', dark)
+  }, [dark])
 
   const liveDemos = useMemo(() => demos.filter((demo) => demo.liveUrl || demo.live), [demos])
   // Full-screen modal dialogs only (preview / coworker / blog): while one
@@ -418,7 +418,7 @@ export default function App() {
   }
 
   return (
-    <div className="portfolio-theme earth-mode is-dark">
+    <div className={'portfolio-theme earth-mode' + (dark ? ' is-dark' : '')}>
       {/* Semantic summary for crawlers / no-3D contexts; the visible site is
           the 3D HUD, so this stays visually hidden and non-focusable. */}
       <section className="earth-sr-only">
@@ -439,7 +439,7 @@ export default function App() {
       </section>
 
       <Suspense fallback={(
-        <div className="earth-root is-dark" role="status">
+        <div className={'earth-root' + (dark ? ' is-dark' : ' is-light')} role="status">
           <div className="earth-loading" aria-label={L === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}>
             <div className="earth-loading__logo" aria-hidden="true">
               <span className="earth-loading__mark">BW</span>
@@ -451,7 +451,7 @@ export default function App() {
         </div>
       )}>
         <EarthHome
-          lang={L} dark={dark} setLang={setLang}
+          lang={L} dark={dark} setLang={setLang} setDark={setDark}
           projects={projects} demos={liveDemos} services={services} skills={skills}
           timeline={timeline} coworkers={coworkers} blogPosts={blogPosts}
           testimonials={testimonials} siteInfo={siteInfo}

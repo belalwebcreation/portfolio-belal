@@ -41,6 +41,16 @@
   color: var(--earth-ink);
   font-family: "DM Sans", "Hind Siliguri", system-ui, sans-serif;
 }
+.earth-root.is-light {
+  --earth-glass: rgba(248, 250, 252, 0.92);
+  --earth-glass-strong: rgba(248, 250, 252, 0.96);
+  --earth-line: rgba(27, 42, 61, 0.2);
+  --earth-ink: #14202e;
+  --earth-muted: rgba(20, 32, 46, 0.72);
+  --earth-lime: #1b2a3d;
+  --earth-lime-ink: #eaffb0;
+  background: #dce8f2;
+}
 
 .earth-canvas { position: absolute; inset: 0; overflow: hidden; }
 /* Static vignette over the canvas, under the HUD (z 20+): lighter than
@@ -50,6 +60,10 @@
   position: absolute; inset: 0; z-index: 5; pointer-events: none;
   background: radial-gradient(ellipse 90% 82% at 50% 46%,
     transparent 58%, rgba(4, 10, 20, 0.34) 100%);
+}
+.earth-root.is-light .earth-vignette {
+  background: radial-gradient(ellipse 90% 82% at 50% 46%,
+    transparent 62%, rgba(27, 42, 61, 0.16) 100%);
 }
 .earth-canvas > div { position: absolute; inset: 0; }
 .earth-canvas canvas {
@@ -187,6 +201,7 @@
   background: rgba(214, 243, 91, 0.16);
   color: var(--earth-ink);
 }
+.earth-root.is-light .earth-pills button.is-active { background: rgba(27, 42, 61, 0.1); }
 
 .earth-topbar__actions { display: flex; align-items: center; gap: 7px; }
 .earth-lang-button { width: auto; min-width: 44px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 900; }
@@ -281,6 +296,7 @@
   font-weight: 850;
   letter-spacing: 0.04em;
 }
+.earth-root.is-light .earth-card__eyebrow { color: #0E7490; }
 .earth-card h1 {
   margin: 0;
   font-size: clamp(24px, 2.6vw, 31px);
@@ -302,6 +318,7 @@
   border-radius: 14px;
   background: rgba(214, 243, 91, 0.06);
 }
+.earth-root.is-light .earth-stats div { background: rgba(23, 59, 47, 0.05); }
 .earth-stats dt { font-size: 19px; font-weight: 900; line-height: 1.1; }
 .earth-stats dd { margin: 2px 0 0; color: var(--earth-muted); font-size: 11.5px; font-weight: 700; line-height: 1.3; }
 
@@ -523,6 +540,7 @@
   border-radius: 17px;
   background: rgba(214, 243, 91, 0.045);
 }
+.earth-root.is-light .earth-item { background: rgba(23, 59, 47, 0.04); }
 .earth-item--compact { padding: 14px 16px; }
 .earth-item__thumb {
   width: 100%;
@@ -543,6 +561,7 @@
   text-transform: uppercase;
 }
 .earth-status { color: var(--earth-lime); text-transform: none; letter-spacing: 0; }
+.earth-root.is-light .earth-status { color: #0E7490; }
 .earth-item h3 { margin: 7px 0 0; font-size: 16.5px; font-weight: 900; line-height: 1.3; }
 .earth-item p { margin: 7px 0 0; color: var(--earth-muted); font-size: 13.5px; line-height: 1.55; }
 .earth-chip-button {
@@ -584,6 +603,8 @@
   font-weight: 900;
   text-decoration: none;
 }
+.earth-root.is-light .earth-item__actions button,
+.earth-root.is-light .earth-item__actions a { color: #155E75; }
 
 .earth-skill-row { display: flex; flex-wrap: wrap; gap: 7px; }
 .earth-skill-row button {
@@ -620,6 +641,7 @@
 }
 .earth-timeline li:last-child::before { display: none; }
 .earth-timeline__year { color: var(--earth-lime); font-size: 13px; font-weight: 900; padding-top: 2px; }
+.earth-root.is-light .earth-timeline__year { color: #0E7490; }
 .earth-timeline__dot {
   width: 14px; height: 14px;
   margin-top: 3px;
@@ -722,9 +744,13 @@
   font-size: 14px;
   font-weight: 550;
 }
+.earth-root.is-light .earth-form input,
+.earth-root.is-light .earth-form select,
+.earth-root.is-light .earth-form textarea { background: rgba(255, 255, 255, 0.75); }
 .earth-form select option { color: #14231b; }
 .earth-form textarea { resize: vertical; min-height: 96px; }
 .earth-form__error { margin: 0; color: #ff9d9d; font-size: 13.5px; font-weight: 700; }
+.earth-root.is-light .earth-form__error { color: #b4233c; }
 .earth-form__note { color: var(--earth-muted); font-size: 12.5px; }
 .earth-form-success {
   display: grid;
@@ -795,6 +821,7 @@
   color: var(--earth-ink);
 }
 .earth-loading__brand em { font-style: normal; color: #d6f35b; }
+.earth-root.is-light .earth-loading__brand em { color: #5c7a12; }
 .earth-loading__slogan {
   font-size: 12.5px;
   font-weight: 700;
@@ -815,6 +842,7 @@
   border-radius: 999px;
   background: rgba(214, 243, 91, 0.16);
 }
+.earth-root.is-light .earth-loading__bar { background: rgba(23, 59, 47, 0.14); }
 .earth-loading__bar i {
   display: block;
   height: 100%;
@@ -834,6 +862,7 @@
 .earth-fallback p { margin: 0; color: var(--earth-muted); font-size: 14px; line-height: 1.6; }
 .earth-fallback__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 .earth-fallback__email { color: var(--earth-lime); font-size: 13.5px; font-weight: 850; }
+.earth-root.is-light .earth-fallback__email { color: #1b3a5c; }
 
 /* ------------------------------------------------------------- responsive */
 
@@ -1495,7 +1524,7 @@
 .earth-dots button{width:36px;height:36px}
 .earth-quality select{min-height:40px}
 @media (max-width:1100px){.earth-pills-hint{display:grid}.earth-pills-wrap.is-end .earth-pills-hint{opacity:0}.earth-pills{padding-right:30px}}
-@media (max-width:860px){.earth-root{--earth-glass:rgb(10,16,26);--earth-glass-strong:rgb(10,16,26)}}
+@media (max-width:860px){.earth-root{--earth-glass:rgb(10,16,26);--earth-glass-strong:rgb(10,16,26)}.earth-root.is-light{--earth-glass:rgb(248,250,252);--earth-glass-strong:rgb(248,250,252)}}
 @media (min-width:641px) and (max-width:860px){.earth-drawer{top:132px;left:auto;right:10px;bottom:calc(132px + env(safe-area-inset-bottom,0px));width:min(424px,calc(100vw - 20px));max-height:none}}
 @media (max-width:640px){.earth-filter-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.earth-filter-row::-webkit-scrollbar{display:none}.earth-filter-row button{flex:0 0 auto;white-space:nowrap}.earth-stats dd{font-size:11px}}
 .earth-drawer a[href^="mailto:"]{overflow-wrap:anywhere;word-break:break-word}

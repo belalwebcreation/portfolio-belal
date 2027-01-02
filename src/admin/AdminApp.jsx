@@ -2,7 +2,7 @@ import { Component, useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard, FolderKanban, Wrench, Sparkles, Newspaper, Quote, MonitorSmartphone, ClipboardList, Activity, History,
   Images, Inbox, Settings, BarChart3, LogOut, Plus, Pencil, Trash2, X, Search,
-  ExternalLink, AlertTriangle, CheckCircle2, UsersRound, UserCheck, XCircle, Download,
+  Moon, Sun, ExternalLink, AlertTriangle, CheckCircle2, UsersRound, UserCheck, XCircle, Download,
   Users, UserRoundPlus, Menu,
 } from 'lucide-react'
 import { apiDownload, apiFetch, hasApi, getToken, getUser, clearSession, localList, localSave, localId, restoreSession } from '../lib/api.js'
@@ -442,6 +442,7 @@ export default function AdminApp() {
   const [user, setUser] = useState(() => (getToken() ? getUser() : null))
   const [sessionReady, setSessionReady] = useState(() => !hasApi)
   const [page, setPage] = useState(() => location.hash.replace('#', '') || 'overview')
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light') // dark by default, matching the public site
   const [toast, setToast] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
   useEffect(() => { document.title = 'Admin — BelalWebCreation' }, [])
@@ -462,7 +463,7 @@ export default function AdminApp() {
     const params = new URLSearchParams({ mode: 'admin', next: '/admin' })
     location.replace('/login?' + params.toString())
   }, [sessionReady, user])
-  useEffect(() => { localStorage.setItem('theme', 'dark'); document.documentElement.classList.add('dark') }, []) // Dark only.
+  useEffect(() => { localStorage.setItem('theme', dark ? 'dark' : 'light'); document.documentElement.classList.toggle('dark', dark) }, [dark])
   const go = (p) => { setPage(p); location.hash = p; setDrawerOpen(false) }
   useEffect(() => {
     const onHashChange = () => setPage(location.hash.replace('#', '') || 'overview')
@@ -508,6 +509,7 @@ export default function AdminApp() {
         </div>)}
       </nav>
       <div className="mt-4 flex gap-2 border-t border-line pt-4 dark:border-white/10 lg:mt-5">
+        <button onClick={() => setDark(!dark)} className="btn border border-line !px-3 !py-2 dark:border-[#2A4034]" aria-label="Theme">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
         <a href="/" className="btn border border-line !px-3 !py-2 dark:border-[#2A4034]"><ExternalLink size={16} />Site</a>
         <button onClick={logout} className="btn border border-line !px-3 !py-2 text-red-600 dark:border-[#2A4034]"><LogOut size={16} />Logout</button>
       </div>
