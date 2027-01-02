@@ -41,6 +41,20 @@ export const useGameStore = create((set) => ({
   selectedSkill: null,
   setSelectedSkill: (selectedSkill) => set({ selectedSkill }),
 
+  // Admin layout editing (Clash-of-Clans style): per-component floor
+  // offsets [x,z] for the 8 showroom components. Visitors load the
+  // saved offsets from public site-settings; only a logged-in admin
+  // sees the edit toggle and drags components, auto-saved on drop.
+  layoutOffsets: {},
+  setLayoutOffsets: (layoutOffsets) => set({ layoutOffsets: layoutOffsets || {} }),
+  setLayoutOffset: (id, offset) => set((state) => ({
+    layoutOffsets: { ...state.layoutOffsets, [id]: offset },
+  })),
+  editLayout: false,
+  setEditLayout: (editLayout) => set({ editLayout: Boolean(editLayout), draggingLayout: null }),
+  draggingLayout: null,
+  setDraggingLayout: (draggingLayout) => set({ draggingLayout }),
+
   // Earth camera. earthMode mirrors the World3D prop (default true);
   // exploring is true while the earth camera is active / a flight is
   // running, so the HUD can fade its panels back.

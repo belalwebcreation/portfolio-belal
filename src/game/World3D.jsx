@@ -22,6 +22,7 @@ function Float({ speed = 1, rotationIntensity = 1, floatIntensity = 1, ...props 
 import { useGameStore } from './store.js'
 import Showroom from './showroom/Showroom.jsx'
 import { SHOWROOM_ZONE_CENTERS, SHOWROOM_ZONE_HIT, SHOWROOM_ZONE_VIEWS } from './showroom/showroomLayout.js'
+import Movable from './showroom/Movable.jsx'
 
 /*
  * Emerald island campus — earth mode is THE mode (no dual mode, no Play
@@ -2211,6 +2212,10 @@ function EarthCamera({ onUserInteract }) {
       const view = request.view || ZONE_VIEWS[request.zone] || ZONE_VIEWS.home
       const toTarget = new THREE.Vector3(...view.target)
       const toPos = new THREE.Vector3(...view.pos)
+      if (!request.view && !request.point) {
+        const off = useGameStore.getState().layoutOffsets[request.zone === 'home' ? 'brand' : request.zone]
+        if (off) { toTarget.x += off[0]; toTarget.z += off[1]; toPos.x += off[0]; toPos.z += off[1] }
+      }
       if (request.point) {
         // Frame the double-clicked point from the current viewing side.
         toTarget.set(
@@ -2286,7 +2291,8 @@ function EarthCamera({ onUserInteract }) {
     // moved the panel under the user's finger and resized the
     // iframe, so touch scroll never took hold. Canvas touch
     // outside the panel still closes the preview (EarthHome).
-    if (liveState?.phase === 'live' && !flight.current) controls.enabled = false
+    if (useGameStore.getState().editLayout) controls.enabled = false
+    else if (liveState?.phase === 'live' && !flight.current) controls.enabled = false
     else if (!live && !flight.current) controls.enabled = true
     controls.minDistance = live || useGameStore.getState().selectedSkill ? 2.5 : 11
     controls.maxPolarAngle = live ? 1.56 : 1.42
@@ -2334,6 +2340,8 @@ function EarthCamera({ onUserInteract }) {
  * Drags (e.delta > 6px) and rays through monitors/coworkers/skills
  * are ignored so orbiting and selection keep working. */
 function ZoneHitPlanes({ onZoneClick }) {
+  const offsets = useGameStore((state) => state.layoutOffsets)
+  const editLayout = useGameStore((state) => state.editLayout)
   const requestFly = useGameStore((state) => state.requestFly)
   const raycaster = useThree((state) => state.raycaster)
   // Hit planes live on layer 1: raycast-only, never rendered, and kept
@@ -2356,10 +2364,12 @@ function ZoneHitPlanes({ onZoneClick }) {
       onZoneClick?.(zone)
     },
   })
+  if (editLayout) return null
   return (
     <group>
       {GAME_ZONES.filter((zone) => zone !== 'contact').map((zone) => {
-        const [cx, cz] = ZONE_CENTERS[zone]
+        const off = offsets[zone === 'home' ? 'brand' : zone] || [0, 0]
+        const [cx, cz] = [ZONE_CENTERS[zone][0] + off[0], ZONE_CENTERS[zone][1] + off[1]]
         const [width, depth, height] = ZONE_HIT[zone]
         const material = (
           <meshBasicMaterial transparent opacity={0} depthWrite={false}
@@ -2491,13 +2501,19 @@ function Scene({ projects, demos, services, skills, timeline, coworkers, lang, d
       )}
       {/* Phase 1 sci-fi showroom: no buildings/trees/roads/campus. */}
       <Showroom lang={lang} dark={dark} quality={quality} services={services} skills={skills} timeline={timeline} onZoneClick={flyAndOpen} />
-      <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
-      <group position={[27.2, 0, 25.4]} scale={0.85}>
-        <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
-      </group>
-      <group position={[-28, 0, 41]}>
-        <BlogKiosk lang={lang} dark={dark} quality={quality} />
-      </group>
+      <Movable id="projects" size={[20, 15, 14]} center={[-30, 7, -6]}>
+        <ProjectsPlaza items={items} lang={lang} dark={dark} quality={quality} filter={filter} onSelectProject={onSelectProject} onZoneClick={onZoneClick} />
+      </Movable>
+      <Movable id="team" size={[16, 10, 14]} center={[38, 5, 16]}>
+        <group position={[27.2, 0, 25.4]} scale={0.85}>
+          <TeamLounge coworkers={coworkers} lang={lang} dark={dark} onSelectCoworker={onSelectCoworker} onZoneClick={onZoneClick} />
+        </group>
+      </Movable>
+      <Movable id="blog" size={[13, 9, 12]} center={[-38, 4, 16]}>
+        <group position={[-28, 0, 41]}>
+          <BlogKiosk lang={lang} dark={dark} quality={quality} />
+        </group>
+      </Movable>
       {earthMode ? (
         <>
           <ZoneHitPlanes onZoneClick={onZoneClick} />

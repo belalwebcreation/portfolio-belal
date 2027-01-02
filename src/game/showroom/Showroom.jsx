@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Billboard, Float, RoundedBox, useGLTF } from '@react-three/drei'
 import { EmblemHalo, HoloGlass, OrbitSparks, RingGlow } from './BrandStorm.jsx'
+import Movable from './Movable.jsx'
 
 /* Phase 1 futuristic sci-fi showroom foundation (Belal reference):
  * dark reflective floor, central holographic brand core with floating
@@ -150,20 +151,25 @@ const DISPLAYS = [
   { zone: 'skills', at: [0, 30], r: 8.5 }, { zone: 'journey', at: [20, 22], r: 7 },
   { zone: 'team', at: [38, 16], r: 8 }, { zone: 'blog', at: [-38, 16], r: 7 },
 ]
+const displayAt = (d, offsets) => {
+  const o = offsets[d.zone] || [0, 0]
+  return [d.at[0] + o[0], d.at[1] + o[1]]
+}
 function LightLines() {
+  const offsets = useGameStore((s) => s.layoutOffsets)
   const pulses = useRef([])
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
     pulses.current.forEach((m, i) => {
       if (!m) return
       const k = ((t * 0.09 + i / DISPLAYS.length) % 1)
-      const [x, z] = DISPLAYS[i].at
+      const [x, z] = displayAt(DISPLAYS[i], useGameStore.getState().layoutOffsets)
       m.position.set(x * k, 0.22, z * k)
       m.material.opacity = Math.sin(k * Math.PI) * 0.95
     })
   })
   return (<group>
-    {DISPLAYS.map(({ zone, at: [x, z] }, i) => {
+    {DISPLAYS.map((d, i) => { const { zone } = d; const [x, z] = displayAt(d, offsets)
       const len = Math.hypot(x, z)
       return (<group key={zone}>
         <mesh position={[x / 2, 0.06, z / 2]} rotation={[-Math.PI / 2, 0, Math.atan2(x, z) + Math.PI / 2]}>
@@ -178,6 +184,7 @@ function LightLines() {
   </group>)
 }
 function SelectedHalo() {
+  const offsets = useGameStore((s) => s.layoutOffsets)
   const zone = useGameStore((s) => s.zone)
   const hover = useGameStore((s) => s.hoverZone)
   const ref = useRef()
@@ -190,7 +197,7 @@ function SelectedHalo() {
   })
   if (!d) return null
   return (
-    <mesh ref={ref} position={[d.at[0], 0.09, d.at[1]]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3}>
+    <mesh ref={ref} position={[displayAt(d, offsets)[0], 0.09, displayAt(d, offsets)[1]]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3}>
       <ringGeometry args={[d.r - 0.28, d.r, 72]} />
       <meshBasicMaterial color={LIME} transparent opacity={0.8} toneMapped={false} depthWrite={false} />
     </mesh>
@@ -472,6 +479,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       <Streak position={[0, 0.03, 9]} color={LIME} scale={[3.2, 17]} opacity={0.5} />
       <Streak position={[-26, 0.03, 5]} rotationY={0.38} color={CYAN} scale={[13, 15]} opacity={0.15} />
       <Streak position={[26, 0.03, 5]} rotationY={-0.38} color={LIME} scale={[13, 15]} opacity={0.13} />
+      <Movable id="brand" size={[19, 21, 19]} center={[0, 10, 0]}>
       {/* central circular platform */}
       {[8.6, 7.2, 5.7].map((r, i) => (
         <mesh key={r} position={[0, 0.28 + i * 0.42, 0]} receiveShadow castShadow>
@@ -521,9 +529,11 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       {[[10.5, 19.7, LIME], [8.2, 18.6, CYAN], [13.5, 20.8, GOLD]].map(([r, y, color]) => (
         <RingGlow key={r} radius={r} y={y} color={color} strength={dark ? 0.5 : 0.18} segments={quality === 'low' ? 48 : quality === 'medium' ? 64 : 96} />
       ))}
+      </Movable>
       {/* curved display frames: projects left (screens added by
           World3D ProjectsPlaza in front), services right with list */}
       {/* Projects: single large Monitoring Station GLB (World3D ProjectsPlaza) replaces the curved frame/wall. */}
+      <Movable id="services" size={[20, 13, 12]} center={[30, 6, -6]}>
       <CurvedFrame position={[30, 0, -6]} rotationY={-0.38} accent={CYAN} zone="services" onClick={() => onZoneClick?.('services')}
         title={lang === 'bn' ? 'আমাদের সেবা' : 'Our Services'}>
         {(services || []).slice(0, 3).map((sv, i) => (
@@ -531,16 +541,23 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
             position={[-2.2, 8.1 - i * 2.95, 0.06]} onClick={() => onZoneClick?.('services')} />
         ))}
       </CurvedFrame>
+      </Movable>
       {/* skill statue front-centre foreground, names travelling
           along its two blade edges */}
-      <SkillStatue skills={skills} lang={lang} dark={dark} onZoneClick={onZoneClick} />
+      <Movable id="skills" size={[15, 13, 15]} center={[0, 6, 30]}>
+        <SkillStatue skills={skills} lang={lang} dark={dark} onZoneClick={onZoneClick} />
+      </Movable>
       {/* innovation + journey front installations */}
+      <Movable id="more" size={[12, 6, 8]} center={[-20, 3, 22]}>
       <FrontPanel position={[-20, 0, 22]} rotationY={0.42} accent={LIME}
         zone="services" title={lang === 'bn' ? 'আরও সেবা' : 'More Services'}
         lines={(services || []).slice(3, 6).map((s) => t(s.title, lang))} onClick={() => onZoneClick?.('services')} />
+      </Movable>
+      <Movable id="journey" size={[12, 6, 8]} center={[20, 3, 22]}>
       <FrontPanel position={[20, 0, 22]} rotationY={-0.42} accent={CYAN}
         zone="journey" title={lang === 'bn' ? 'আমাদের যাত্রা' : 'Our Journey'}
         lines={journeyLines.length ? journeyLines : [lang === 'bn' ? 'যাত্রার গল্প শীঘ্রই আসছে' : 'Journey story coming soon']} onClick={() => onZoneClick?.('journey')} />
+      </Movable>
       {quality !== 'low' && <pointLight ref={flashLight} position={[0, 9, 7]} intensity={dark ? 55 : 18} color={CYAN} distance={42} decay={1.8} />}
       <pointLight position={[0, 5, 3]} intensity={dark ? 30 : 10} color={LIME} distance={26} decay={1.8} />
       {quality === 'high' && <LightLines />}

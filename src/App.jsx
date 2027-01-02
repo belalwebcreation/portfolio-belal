@@ -345,7 +345,8 @@ export default function App() {
       const email = typeof map.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(map.email.trim()) ? map.email.trim() : site.email
       const slogan = typeof map.slogan === 'string' && map.slogan.trim() ? map.slogan.trim() : site.slogan
       const maintenanceMode = map.maintenanceMode === true || map.maintenanceMode === 'true'
-      setSiteInfo({ ...site, whatsapp, email, slogan, maintenanceMode, whatsappLink: 'https://wa.me/' + whatsapp.replace(/\D/g, '') })
+      const showroomLayout = map.showroomLayout && typeof map.showroomLayout === 'object' ? map.showroomLayout : {}
+      setSiteInfo({ ...site, whatsapp, email, slogan, maintenanceMode, showroomLayout, whatsappLink: 'https://wa.me/' + whatsapp.replace(/\D/g, '') })
     }).catch(() => {})
     get('/api/v1/public/testimonials', setTestimonials)
     get('/api/v1/public/skills', setSkills, (items) => {

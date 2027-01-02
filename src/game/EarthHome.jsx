@@ -9,6 +9,7 @@ import {
   VolumeX, Wrench, X, ZoomIn,
 } from 'lucide-react'
 import { useGameStore } from './store.js'
+import { apiFetch } from '../lib/api.js'
 import '../styles/earth-world.css'
 
 /* Pure single-mode 3D home: the realistic World3D fills 100dvh, every piece
@@ -374,6 +375,33 @@ export default function EarthHome({
     setDrawerZone(null)
     requestLiveMonitor(item.slug || item._id || item.id || item.title?.en)
   }, [onPreview, requestLiveMonitor])
+  const layoutOffsets = useGameStore((state) => state.layoutOffsets)
+  const setLayoutOffsets = useGameStore((state) => state.setLayoutOffsets)
+  const editLayout = useGameStore((state) => state.editLayout)
+  const setEditLayout = useGameStore((state) => state.setEditLayout)
+  const draggingLayout = useGameStore((state) => state.draggingLayout)
+  const [layoutStatus, setLayoutStatus] = useState('')
+  const isAdmin = accountUser?.accountType === 'admin'
+  // Saved admin layout arrives with public site-settings.
+  useEffect(() => {
+    if (siteInfo?.showroomLayout) setLayoutOffsets(siteInfo.showroomLayout)
+  }, [siteInfo?.showroomLayout, setLayoutOffsets])
+  // Auto-save on drop (debounced): visitors see the new positions.
+  const layoutDirty = useRef(false)
+  useEffect(() => { if (editLayout) layoutDirty.current = true }, [layoutOffsets, editLayout])
+  useEffect(() => {
+    if (!isAdmin || !editLayout || draggingLayout || !layoutDirty.current) return undefined
+    const timer = window.setTimeout(async () => {
+      try {
+        await apiFetch('/api/v1/admin/settings/showroom-layout', {
+          method: 'PUT', auth: true, body: { offsets: useGameStore.getState().layoutOffsets },
+        })
+        layoutDirty.current = false
+        setLayoutStatus(lang === 'bn' ? 'সেভ হয়েছে ✓' : 'Saved ✓')
+      } catch { setLayoutStatus(lang === 'bn' ? 'সেভ হয়নি — আবার চেষ্টা করুন' : 'Save failed — try again') }
+    }, 600)
+    return () => window.clearTimeout(timer)
+  }, [isAdmin, editLayout, draggingLayout, layoutOffsets, lang])
   const exploringStore = useGameStore((state) => state.exploring)
   const setExploringStore = useGameStore((state) => state.setExploring)
 
@@ -1253,11 +1281,26 @@ export default function EarthHome({
       </section>
 
       <div className="earth-controls">
-        <p className="earth-hint"><Move size={14} />{s('hint', lang)}<ZoomIn size={14} /></p>
+        <p className="earth-hint"><Move size={14} />{editLayout
+          ? (bn ? 'component টেনে সরান, ছাড়লেই auto-save হবে' : 'Drag components to move — auto-saves on drop')
+          : s('hint', lang)}<ZoomIn size={14} />{layoutStatus && <strong>{layoutStatus}</strong>}</p>
         <div className="earth-controls__row">
           <button type="button" className="earth-ghost-button earth-reset" aria-label={s('reset', lang)} onClick={() => flyTo('home')}>
             <RotateCcw size={15} /><span className="earth-reset__label">{s('reset', lang)}</span>
           </button>
+          {isAdmin && (
+            <button type="button" className={`earth-ghost-button${editLayout ? ' is-active' : ''}`}
+              aria-pressed={editLayout}
+              onClick={() => { setEditLayout(!editLayout); setLayoutStatus('') }}>
+              <Move size={15} /><span>{editLayout ? (bn ? 'সাজানো শেষ' : 'Done') : (bn ? 'সাজান' : 'Arrange')}</span>
+            </button>
+          )}
+          {isAdmin && editLayout && (
+            <button type="button" className="earth-ghost-button"
+              onClick={() => setLayoutOffsets({})}>
+              <span>{bn ? 'আগের জায়গায়' : 'Reset layout'}</span>
+            </button>
+          )}
           <button type="button" className="earth-icon-button" aria-pressed={sound}
             aria-label={sound ? s('soundOff', lang) : s('soundOn', lang)} onClick={toggleSound}>
             {sound ? <Volume2 size={17} /> : <VolumeX size={17} />}

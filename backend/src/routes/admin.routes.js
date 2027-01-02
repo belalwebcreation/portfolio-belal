@@ -97,6 +97,24 @@ r.delete('/coworkers/:id',authorize('coworker:delete'),asyncHandler(async(req,re
 crud('/services',Service,'service'); crud('/skills',Skill,'skill')
 crud('/testimonials',Testimonial,'testimonial'); crud('/blogs',BlogPost,'blog'); crud('/demos',DemoWebsite,'demo')
 crud('/gallery',GalleryImage,'gallery'); crud('/settings',SiteSetting,'settings')
+// Admin drag-move showroom layout: 8 component floor offsets [x,z].
+export const LAYOUT_IDS=['brand','projects','services','more','journey','skills','team','blog']
+export const sanitizeShowroomLayout=(value)=>{
+  const out={}
+  for(const id of LAYOUT_IDS){
+    const v=value?.[id]
+    if(!Array.isArray(v)||v.length!==2) continue
+    const x=Number(v[0]),z=Number(v[1])
+    if(!Number.isFinite(x)||!Number.isFinite(z)) continue
+    const r=Math.hypot(x,z),max=52,k=r>max?max/r:1
+    out[id]=[Math.round(x*k*100)/100,Math.round(z*k*100)/100]
+  }
+  return out }
+r.put('/settings/showroom-layout',authorize('settings:update'),asyncHandler(async(req,res)=>{
+  const value=sanitizeShowroomLayout(req.body?.offsets)
+  const item=await SiteSetting.findOneAndUpdate({key:'showroomLayout'},{key:'showroomLayout',value},{upsert:true,new:true})
+  await AuditLog.create({actor:req.user.id,action:'showroom_layout_updated',entity:'SiteSetting',entityId:item.id})
+  res.json({key:item.key,value:item.value}) }))
 r.get('/contacts',authorize('contact:read'),asyncHandler(async(req,res)=>{
   const q=String(req.query.q||'').trim()
   const rx=q?new RegExp(escapeRegExp(q),'i'):null

@@ -6,7 +6,7 @@ import {asyncHandler} from '../utils/asyncHandler.js'
 import {sendMail} from '../utils/mailer.js'
 const r=Router()
 const contactLimiter=rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false})
-const PUBLIC_SETTING_KEYS=['whatsapp','email','slogan','maintenanceMode']
+const PUBLIC_SETTING_KEYS=['whatsapp','email','slogan','maintenanceMode','showroomLayout']
 r.get('/site-settings',asyncHandler(async(req,res)=>res.json(await SiteSetting.find({key:{$in:PUBLIC_SETTING_KEYS}}).select('key value -_id'))))
 const withCoworker=(doc)=>{const o=doc.toObject(); o.coworker=publicCoworker(doc.coworker); return o}
 r.get('/projects',asyncHandler(async(req,res)=>{
