@@ -1,4 +1,7 @@
 {
-  "models": ["monitoring-station"],
+  "models": [
+    "monitoring-station",
+    "skill-statue"
+  ],
   "draco": false
 }

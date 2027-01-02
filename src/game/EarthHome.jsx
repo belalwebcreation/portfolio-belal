@@ -1242,6 +1242,10 @@ export default function EarthHome({
           target="_blank" rel="noreferrer">
           Monitoring Station © PolyPhantom (CC BY 4.0)
         </a>
+        <a className="earth-credit" href="https://sketchfab.com/3d-models/yinchuan-hudiejun-skill-demo-dc67834df7f64116a28ff8328a5c0a5b"
+          target="_blank" rel="noreferrer">
+          Skill Statue © ChamberSu1996 (CC BY 4.0)
+        </a>
         <div className="earth-controls__row">
           <button type="button" className="earth-ghost-button earth-reset" aria-label={s('reset', lang)} onClick={() => flyTo('home')}>
             <RotateCcw size={15} /><span className="earth-reset__label">{s('reset', lang)}</span>
