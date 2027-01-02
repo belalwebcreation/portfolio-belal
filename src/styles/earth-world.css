@@ -1544,3 +1544,12 @@
   .earth-drawer__head .earth-icon-button{width:44px;height:44px}
   .live-monitor-bar button,.live-monitor-bar a{min-width:44px;min-height:44px;justify-content:center}
 }
+
+/* Phone skill close-up: panel shrinks so the sword stays visible and
+   the scene keeps rendering (drawer pause is lifted in EarthHome). */
+@media (max-width: 860px) {
+  .earth-root.has-skill-closeup .earth-drawer {
+    max-height: 34dvh;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+}

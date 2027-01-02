@@ -395,10 +395,26 @@ export default function EarthHome({
   useEffect(() => {
     // Mobile drawer covers the scene: pause rendering once the fly-to
     // has settled (2.6s), saving battery/GPU behind the drawer.
-    if (!drawerZone || window.innerWidth > 860) { setDrawerPaused(false); return undefined }
+    if (!drawerZone || window.innerWidth > 860 || selectedSkill) { setDrawerPaused(false); return undefined }
     const timer = window.setTimeout(() => setDrawerPaused(true), 2600)
     return () => window.clearTimeout(timer)
-  }, [drawerZone])
+  }, [drawerZone, selectedSkill])
+  // Cinematic blade close-up: selecting a skill glides to its sword,
+  // switching goes straight to the other sword, deselecting returns to
+  // the full Skills view. Long names ride the long (right) sword.
+  const prevSkillRef = useRef(null)
+  useEffect(() => {
+    const prev = prevSkillRef.current; prevSkillRef.current = selectedSkill
+    if (!requestFly || drawerZone !== 'skills') return
+    if (selectedSkill) {
+      const flat = (skills || []).flatMap((g) => g?.items || [])
+      const sorted = [...flat].sort((a, b) => String(b).length - String(a).length)
+      const long = sorted.slice(0, Math.ceil(sorted.length / 2)).includes(selectedSkill)
+      requestFly('skills', null, long
+        ? { pos: [3.5, 13.0, 34.0], target: [0.8, 9.2, 32.5], exact: true, closeup: true }
+        : { pos: [-3.8, 9.2, 33.7], target: [-1.1, 8.1, 32.3], exact: true, closeup: true })
+    } else if (prev) requestFly('skills')
+  }, [selectedSkill, drawerZone, requestFly, skills])
   const [shortLandscape, setShortLandscape] = useState(false)
   const [pillsAtEnd, setPillsAtEnd] = useState(false)
   const [assetProgress, setAssetProgress] = useState(null)
@@ -1049,7 +1065,7 @@ export default function EarthHome({
   /* ----------------------------------------------------------------- HUD */
 
   return (
-    <div className={`earth-root${dark ? ' is-dark' : ' is-light'}${drawerZone ? ' has-drawer' : ''}${liveMonitor ? ' has-live-monitor' : ''}`}>
+    <div className={`earth-root${dark ? ' is-dark' : ' is-light'}${drawerZone ? ' has-drawer' : ''}${liveMonitor ? ' has-live-monitor' : ''}${selectedSkill && drawerZone === 'skills' ? ' has-skill-closeup' : ''}`}>
       <div className="earth-vignette" aria-hidden="true" />
       <div className="earth-canvas" ref={canvasWrapRef} aria-hidden={worldUnavailable || undefined}>
         {!worldUnavailable && webglOk && (
@@ -1277,7 +1293,7 @@ export default function EarthHome({
           <div className="earth-drawer__head">
             <h2 tabIndex={-1} ref={drawerHeadingRef}>{bn ? drawerZoneMeta.bn : drawerZoneMeta.en}</h2>
             <button type="button" className="earth-icon-button" aria-label={s('close', lang)}
-              onClick={() => setDrawerZone(null)}>
+              onClick={() => { if (drawerZone === 'skills' && selectedSkill) { setSelectedSkill(null); requestFly?.('skills') } setDrawerZone(null) }}>
               <X size={18} />
             </button>
           </div>

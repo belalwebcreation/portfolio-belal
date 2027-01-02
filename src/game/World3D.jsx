@@ -2252,7 +2252,7 @@ function EarthCamera({ onUserInteract }) {
       flight.current = {
         t: 0,
         duration: clamp(1.5 + travel * 0.018, 1.7, 2.3), // ~2.2s cross-island
-        lift: clamp(travel * 0.35, 2.5, 16),
+        lift: view.closeup ? clamp(travel * 0.08, 0.15, 1.2) : clamp(travel * 0.35, 2.5, 16),
         fromPos, fromTarget, toPos, toTarget,
       }
       // User controls off during the flight: their damping/update can
@@ -2288,7 +2288,7 @@ function EarthCamera({ onUserInteract }) {
     // outside the panel still closes the preview (EarthHome).
     if (liveState?.phase === 'live' && !flight.current) controls.enabled = false
     else if (!live && !flight.current) controls.enabled = true
-    controls.minDistance = live ? 3 : 11
+    controls.minDistance = live || useGameStore.getState().selectedSkill ? 2.5 : 11
     controls.maxPolarAngle = live ? 1.56 : 1.42
     const active = flight.current
     if (active) {

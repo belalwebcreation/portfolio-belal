@@ -295,51 +295,107 @@ function ServiceCard({ service, lang, position, onClick }) {
  * hand blades curve from hands (~x±0.45,y1.25-1.45 in model space)
  * down/out to tips (left x-0.70,y0 / right x0.68,y0.48). Skill names
  * travel one after another along those blade edges. */
-const BLADE_LEFT = [[-1.87, 7.7, 1.9], [-2.55, 6.4, 2.1], [-2.85, 5.0, 2.1], [-2.95, 3.6, 1.9], [-2.89, 2.6, 1.8]]
-const BLADE_RIGHT = [[1.87, 8.5, 1.9], [2.55, 7.4, 2.1], [2.8, 6.2, 2.1], [2.85, 5.2, 1.9], [2.8, 4.55, 1.8]]
-function BladeSkill({ name, curve, offset, side, on, onPick }) {
-  const group = useRef(); const mat = useRef(); const [hovered, setHovered] = useState(false)
-  const tex = useMemo(() => textTexture((x, w, h) => {
-    x.fillStyle = on ? 'rgba(214,243,91,0.96)' : 'rgba(4,16,30,0.9)'
-    x.beginPath(); x.roundRect(6, 18, w - 12, h - 36, 44); x.fill()
-    x.strokeStyle = on ? LIME : CYAN; x.lineWidth = 5; x.stroke()
-    x.fillStyle = on ? '#0A1A08' : WHITE; x.textAlign = 'center'; x.textBaseline = 'middle'
-    fitFont(x, String(name), w - 56, 66, 800)
-    x.fillText(String(name), w / 2, h / 2 + 2)
-  }, 512, 128), [name, on])
-  useDispose(tex)
-  const pos = useMemo(() => new THREE.Vector3(), [])
-  useFrame(({ clock }) => {
-    if (!group.current) return
-    const u = REDUCED_MOTION ? offset : (offset + clock.elapsedTime * 0.045) % 1
-    curve.getPoint(u, pos)
-    group.current.position.set(pos.x + side * 1.55, pos.y, pos.z)
-    const fade = Math.min(1, Math.min(u, 1 - u) * 7)
-    if (mat.current) mat.current.opacity = 0.25 + fade * 0.75
-    const sc = (hovered || on ? 1.12 : 1) * (0.82 + fade * 0.18)
-    group.current.scale.setScalar(sc)
-  })
-  return (
-    <Billboard ref={group}>
-      <mesh renderOrder={9}
-        onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onPick() }}
-        onPointerOver={(e) => { e.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer' }}
-        onPointerOut={() => { setHovered(false); document.body.style.cursor = '' }}>
-        <planeGeometry args={[3.1, 0.78]} />
-        <meshBasicMaterial ref={mat} map={tex} transparent toneMapped={false} depthWrite={false} />
-      </mesh>
-    </Billboard>
-  )
+/* Engraved blade lettering: names are drawn into a strip texture and
+ * blended into the statue's own metal material (PaletteMaterial001 on
+ * Model_DrB_MBlab_pupil_0) via onBeforeCompile, mapped by statue-local
+ * position along each real sword blade — no floating labels, no glow
+ * tubes, no extra geometry. Long names ride the long (right) sword,
+ * short names the short (left) sword; the strip slides slowly and
+ * pauses with the selected name centred + glowing. */
+export const bladeSplit = (names) => {
+  const sorted = [...names].sort((a, b) => b.length - a.length)
+  const cut = Math.ceil(sorted.length / 2)
+  return [sorted.slice(cut), sorted.slice(0, cut)] // [short/left, long/right]
 }
-function StatueModel({ onZoneClick }) {
+const bladeUniforms = { uBladeTex: { value: null }, uBladeOffset: { value: 0 } }
+function bladeTexture(sides, selected) {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 256
+  const x = c.getContext('2d'); x.clearRect(0, 0, 2048, 256)
+  sides.forEach((list, side) => {
+    const y = side * 128 + 64
+    list.forEach((name, i) => {
+      const cx = ((i + 0.5) / Math.max(1, list.length)) * 2048
+      const on = name === selected
+      x.save(); x.translate(cx, y); x.textAlign = 'center'; x.textBaseline = 'middle'
+      x.font = `800 ${on ? 58 : 50}px ${FONT}`
+      x.shadowColor = on ? 'rgba(227,3,24,0.95)' : 'rgba(0,0,0,0.55)'
+      x.shadowBlur = on ? 26 : 4
+      x.fillStyle = on ? '#FFE9EC' : 'rgb(225,222,223)'
+      x.fillText(name, 0, 0); x.restore()
+    })
+  })
+  const tex = new THREE.CanvasTexture(c)
+  tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+function StatueModel({ names, selected, onPickBlade, onZoneClick }) {
   const { scene } = useGLTF('/models/skill-statue.glb', false, true)
+  const sides = useMemo(() => bladeSplit(names), [names])
+  const tex = useMemo(() => bladeTexture(sides, selected), [sides, selected])
+  useDispose(tex)
+  useEffect(() => { bladeUniforms.uBladeTex.value = tex }, [tex])
+  const targetOffset = useMemo(() => {
+    if (!selected) return null
+    for (let side = 0; side < 2; side++) {
+      const i = sides[side].indexOf(selected)
+      if (i >= 0) return { side, offset: 0.5 - (i + 0.5) / sides[side].length }
+    }
+    return null
+  }, [sides, selected])
+  useFrame((_, dt) => {
+    if (REDUCED_MOTION) return
+    if (targetOffset) {
+      const cur = bladeUniforms.uBladeOffset.value
+      let d = targetOffset.offset - cur; d -= Math.round(d)
+      bladeUniforms.uBladeOffset.value = cur + d * Math.min(1, dt * 2.2)
+    } else bladeUniforms.uBladeOffset.value = (bladeUniforms.uBladeOffset.value + dt * 0.012) % 1
+  })
   const clone = useMemo(() => {
     const copy = scene.clone(true)
-    copy.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+    copy.traverse((o) => {
+      if (!o.isMesh) return
+      o.castShadow = true; o.receiveShadow = true
+      if (o.name === 'Model_DrB_MBlab_pupil_0' && o.material) {
+        const mat = o.material.clone(); o.material = mat
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uBladeTex = bladeUniforms.uBladeTex
+          shader.uniforms.uBladeOffset = bladeUniforms.uBladeOffset
+          shader.vertexShader = 'varying vec3 vBladePos;\n' + shader.vertexShader.replace(
+            '#include <worldpos_vertex>',
+            '#include <worldpos_vertex>\n vBladePos = (modelMatrix * vec4(transformed, 1.0)).xyz - vec3(0.0, 0.0, 30.0);')
+          shader.fragmentShader = ('varying vec3 vBladePos;\nuniform sampler2D uBladeTex;\nuniform float uBladeOffset;\n'
+            + 'float bladeSeg(vec2 p, vec2 a, vec2 b, out float along) { vec2 pa = p - a; vec2 ba = b - a;'
+            + ' along = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * along); }\n'
+            + shader.fragmentShader).replace('#include <map_fragment>', `#include <map_fragment>
+            if (vBladePos.z > 1.1) {
+              float alongL; float dL = bladeSeg(vBladePos.xy, vec2(-1.7, 6.2), vec2(-0.5, 10.0), alongL);
+              float alongR; float dR = bladeSeg(vBladePos.xy, vec2(0.2, 7.0), vec2(1.4, 11.4), alongR);
+              float side = dR < dL ? 1.0 : 0.0;
+              float dist = min(dL, dR); float along = side > 0.5 ? alongR : alongL;
+              if (dist < 0.34) {
+                vec2 buv = vec2(fract(along + uBladeOffset), side * 0.5 + 0.25 + (dist / 0.34 - 0.5) * 0.42);
+                vec4 ink = texture2D(uBladeTex, buv);
+                diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb * 1.25, ink.a * 0.92);
+              }
+            }`)
+        }
+        mat.customProgramCacheKey = () => 'blade-engraving'
+      }
+    })
     return copy
   }, [scene])
   return <primitive object={clone} position={[0, 2.49, 0]} scale={3.6}
-    onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onZoneClick?.('skills') }}
+    onClick={(e) => {
+      if (e.delta > 6) return; e.stopPropagation()
+      const p = e.point; const side = p.x >= 0 ? 1 : 0
+      const list = sides[side]
+      if (list.length && p.y > 5.5 && p.y < 12) {
+        const along = THREE.MathUtils.clamp((p.y - (side ? 7 : 6.2)) / (side ? 4.4 : 3.8), 0, 0.999)
+        const idx = Math.floor(((along + bladeUniforms.uBladeOffset.value) % 1) * list.length)
+        onPickBlade?.(list[idx]); return
+      }
+      onZoneClick?.('skills')
+    }}
     onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
     onPointerOut={() => { document.body.style.cursor = '' }} />
 }
@@ -356,8 +412,6 @@ function SkillStatue({ skills, lang, dark, onZoneClick }) {
     }
     return flat
   }, [skills, lang])
-  const curves = useMemo(() => [BLADE_LEFT, BLADE_RIGHT].map((pts) =>
-    new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)))), [])
   const titleTex = useMemo(() => textTexture((x, w, h) => {
     x.clearRect(0, 0, w, h); x.textAlign = 'center'
     x.fillStyle = 'rgba(5,16,28,0.94)'
@@ -366,7 +420,6 @@ function SkillStatue({ skills, lang, dark, onZoneClick }) {
     x.fillText(lang === 'bn' ? '✦ স্কিলস' : '✦ Skills', w / 2, 98)
   }, 1024, 140), [lang])
   useDispose(titleTex)
-  const sides = [names.filter((_, i) => i % 2 === 0), names.filter((_, i) => i % 2 === 1)]
   return (
     <group position={[0, 0, 30]}>
       {[6.4, 5.1, 3.9].map((r, i) => (
@@ -386,21 +439,9 @@ function SkillStatue({ skills, lang, dark, onZoneClick }) {
         <meshBasicMaterial map={titleTex} transparent toneMapped={false} depthWrite={false} />
       </mesh>
       <Suspense fallback={null}>
-        <StatueModel onZoneClick={onZoneClick} />
+        <StatueModel names={names} selected={selected} onZoneClick={onZoneClick}
+          onPickBlade={(name) => { setSelectedSkill(selected === name ? null : name); onZoneClick?.('skills') }} />
       </Suspense>
-      {/* glowing blade-edge trails the names travel along */}
-      {curves.map((curve, i) => (
-        <mesh key={i} renderOrder={4}>
-          <tubeGeometry args={[curve, 40, 0.045, 6, false]} />
-          <meshBasicMaterial color={i ? LIME : CYAN} transparent opacity={0.55}
-            blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-        </mesh>
-      ))}
-      {sides.map((list, side) => list.map((name, i) => (
-        <BladeSkill key={name} name={name} curve={curves[side]} side={side ? 1 : -1}
-          offset={list.length ? i / list.length : 0} on={selected === name}
-          onPick={() => { setSelectedSkill(selected === name ? null : name); onZoneClick?.('skills') }} />
-      )))}
       <pointLight position={[0, 7, 4]} intensity={dark ? 70 : 18} distance={34} decay={1.8} color={CYAN} />
     </group>
   )
