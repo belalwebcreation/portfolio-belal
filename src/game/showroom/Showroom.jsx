@@ -3,6 +3,7 @@ import { useGameStore } from '../store.js'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Billboard, Float, RoundedBox } from '@react-three/drei'
+import BrandStorm, { EmblemHalo, HoloGlass, OrbitSparks, RingGlow, storm } from './BrandStorm.jsx'
 
 /* Phase 1 futuristic sci-fi showroom foundation (Belal reference):
  * dark reflective floor, central holographic brand core with floating
@@ -73,7 +74,7 @@ const brandTexture = (dark) => textTexture((x, w, h) => {
   x.fillText('Your Vision, Our Expertise.', w / 2, 370)
 }, 2048, 560)
 
-function BEmblem() {
+function BEmblem({ quality }) {
   const geo = useMemo(() => {
     const s = new THREE.Shape()
     // Bold slanted B: stem + two bowls (holes), extruded.
@@ -93,16 +94,23 @@ function BEmblem() {
     outer.lineTo(-1.6, 2.3); outer.lineTo(-1.6, -2.3)
     outer.holes.push(bowl(-1.75, -0.55, 0.6), bowl(0.5, 1.6, 0.55))
     void s
-    const g = new THREE.ExtrudeGeometry(outer, { depth: 0.55, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.09, bevelSegments: 2, curveSegments: 24 })
+    const g = new THREE.ExtrudeGeometry(outer, { depth: 0.8, bevelEnabled: true, bevelThickness: 0.16, bevelSize: 0.13, bevelSegments: quality === 'low' ? 2 : quality === 'medium' ? 5 : 8, curveSegments: quality === 'low' ? 24 : quality === 'medium' ? 32 : 48 })
     g.center(); return g
-  }, [])
+  }, [quality])
   useDispose(geo)
-  const ref = useRef()
-  useFrame(({ clock }) => { if (ref.current && !REDUCED_MOTION) ref.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.22 })
+  const ref = useRef(); const matRef = useRef()
+  useFrame(({ clock }) => {
+    if (ref.current && !REDUCED_MOTION) ref.current.rotation.y = Math.sin(clock.elapsedTime * 0.35) * 0.18
+    if (matRef.current) matRef.current.emissiveIntensity = 0.1 + storm.flash * 0.45
+  })
   return (
-    <Float speed={REDUCED_MOTION ? 0 : 1.4} floatIntensity={REDUCED_MOTION ? 0 : 0.55} rotationIntensity={REDUCED_MOTION ? 0 : 0.12}>
-      <mesh ref={ref} geometry={geo} position={[0, 4.6, 0]} rotation={[0, 0, -0.06]} castShadow>
-        <meshStandardMaterial color={LIME} emissive={LIME} emissiveIntensity={0.3} metalness={0.1} roughness={0.2} envMapIntensity={1.8} />
+    <Float speed={REDUCED_MOTION ? 0 : 1.1} floatIntensity={REDUCED_MOTION ? 0 : 0.3} rotationIntensity={REDUCED_MOTION ? 0 : 0.08}>
+      <mesh ref={ref} geometry={geo} position={[0, 8.9, 0]} rotation={[0, 0, -0.06]} scale={2.6} castShadow>
+        {quality === 'high'
+          ? <meshPhysicalMaterial ref={matRef} color={LIME} emissive={LIME} emissiveIntensity={0.1} metalness={0.85} roughness={0.17}
+              clearcoat={1} clearcoatRoughness={0.06} envMapIntensity={2.4} />
+          : <meshStandardMaterial ref={matRef} color={LIME} emissive={LIME} emissiveIntensity={0.1}
+              metalness={quality === 'low' ? 0.7 : 0.85} roughness={quality === 'low' ? 0.25 : 0.2} envMapIntensity={2} />}
       </mesh>
     </Float>
   )
@@ -466,7 +474,11 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
   const journeyLines = useMemo(() => { const all = timeline || []; return (all.length > 5 ? [all[0], ...all.slice(-4)] : all)
     .map((e) => `${e.year || e.period || ''} ${t(e.title, lang)}`.trim()) }, [timeline, lang])
   const holo = useRef()
-  useFrame(({ clock }) => { if (holo.current && !REDUCED_MOTION) holo.current.rotation.y = clock.elapsedTime * 0.07 })
+  const flashLight = useRef()
+  useFrame(({ clock }) => {
+    if (holo.current && !REDUCED_MOTION) holo.current.rotation.y = clock.elapsedTime * 0.07
+    if (flashLight.current) flashLight.current.intensity = (dark ? 55 : 18) * (1 + storm.flash * 1.6)
+  })
   return (
     <group>
       {/* seamless dark reflective floor + fake reflection streaks */}
@@ -496,13 +508,12 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
           <meshStandardMaterial color={i ? CYAN : LIME} emissive={i ? CYAN : LIME} emissiveIntensity={1.5} />
         </mesh>
       ))}
-      <BEmblem />
+      <EmblemHalo dark={dark} reducedMotion={REDUCED_MOTION} />
+      <BEmblem quality={quality} />
+      <OrbitSparks quality={quality} reducedMotion={REDUCED_MOTION} dark={dark} />
       {/* transparent holographic cylinder + brand */}
-      <group ref={holo} position={[0, 8.6, 0]}>
-        <mesh renderOrder={4}>
-          <cylinderGeometry args={[5.4, 5.4, 10.5, quality === 'low' ? 28 : 48, 1, true]} />
-          <meshBasicMaterial color={CYAN} transparent opacity={dark ? 0.16 : 0.08} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </mesh>
+      <group ref={holo} position={[0, 8.9, 0]}>
+        <HoloGlass radius={7.3} height={14} segments={quality === 'low' ? 28 : quality === 'medium' ? 40 : 48} dark={dark} reducedMotion={REDUCED_MOTION} />
         {/* 24 holo lines as ONE instanced draw call (was 24 meshes) */}
         <instancedMesh key={quality} args={[undefined, undefined, quality === 'low' ? 12 : 24]}
           ref={(mesh) => {
@@ -510,26 +521,30 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
             const m = new THREE.Matrix4(); const count = quality === 'low' ? 12 : 24
             for (let i = 0; i < count; i++) {
               const a = (i / count) * Math.PI * 2
-              m.makeTranslation(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4)
+              m.makeTranslation(Math.cos(a) * 7.3, 0, Math.sin(a) * 7.3)
               mesh.setMatrixAt(i, m)
             }
             mesh.instanceMatrix.needsUpdate = true
           }}>
-          <boxGeometry args={[0.035, 10.5, 0.035]} />
-          <meshBasicMaterial color={CYAN} transparent opacity={0.32} depthWrite={false} />
+          <boxGeometry args={[0.035, 14, 0.035]} />
+          <meshBasicMaterial color={CYAN} transparent opacity={0.14} depthWrite={false} />
         </instancedMesh>
       </group>
-      <mesh position={[0, 10.4, 5.55]} renderOrder={7} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onZoneClick?.('home') }}>
-        <planeGeometry args={[12.4, 3.39]} />
+      <mesh position={[0, 16.3, 3.5]} renderOrder={7} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onZoneClick?.('home') }}>
+        <planeGeometry args={[11.5, 3.14]} />
         <meshBasicMaterial map={brand} transparent toneMapped={false} depthWrite={false} />
       </mesh>
       {/* ceiling light rings */}
-      {[[10.5, 17.5, LIME], [8.2, 16.4, CYAN], [13.5, 18.6, GOLD]].map(([r, y, color]) => (
+      {[[10.5, 19.7, LIME], [8.2, 18.6, CYAN], [13.5, 20.8, GOLD]].map(([r, y, color]) => (
         <mesh key={r} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[r, 0.16, 12, 96]} />
           <meshStandardMaterial color="#1A2836" emissive={color} emissiveIntensity={dark ? 1.15 : 0.4} metalness={0.8} roughness={0.3} />
         </mesh>
       ))}
+      {[[10.5, 19.7, LIME], [8.2, 18.6, CYAN], [13.5, 20.8, GOLD]].map(([r, y, color]) => (
+        <RingGlow key={r} radius={r} y={y} color={color} strength={dark ? 0.5 : 0.18} segments={quality === 'low' ? 48 : quality === 'medium' ? 64 : 96} />
+      ))}
+      <BrandStorm quality={quality} reducedMotion={REDUCED_MOTION} dark={dark} />
       {/* curved display frames: projects left (screens added by
           World3D ProjectsPlaza in front), services right with list */}
       {/* Projects: single large Monitoring Station GLB (World3D ProjectsPlaza) replaces the curved frame/wall. */}
@@ -550,7 +565,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       <FrontPanel position={[20, 0, 22]} rotationY={-0.42} accent={CYAN}
         zone="journey" title={lang === 'bn' ? 'আমাদের যাত্রা' : 'Our Journey'}
         lines={journeyLines.length ? journeyLines : [lang === 'bn' ? 'যাত্রার গল্প শীঘ্রই আসছে' : 'Journey story coming soon']} onClick={() => onZoneClick?.('journey')} />
-      {quality !== 'low' && <pointLight position={[0, 9, 7]} intensity={dark ? 55 : 18} color={CYAN} distance={42} decay={1.8} />}
+      {quality !== 'low' && <pointLight ref={flashLight} position={[0, 9, 7]} intensity={dark ? 55 : 18} color={CYAN} distance={42} decay={1.8} />}
       <pointLight position={[0, 5, 3]} intensity={dark ? 30 : 10} color={LIME} distance={26} decay={1.8} />
       {quality === 'high' && <LightLines />}
       {quality === 'high' && <SelectedHalo />}
