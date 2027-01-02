@@ -911,6 +911,12 @@ export default function EarthHome({
           </li>
         ))}
       </ol>
+      <p className="earth-credits">
+        3D Credits: <a href="https://sketchfab.com/3d-models/monitoring-station-ff50a8fa75d248ad8580b5e895ecd3d5" target="_blank" rel="noreferrer">“Monitoring Station” by PolyPhantom</a>
+        {' '}and <a href="https://sketchfab.com/3d-models/yinchuan-hudiejun-skill-demo-dc67834df7f64116a28ff8328a5c0a5b" target="_blank" rel="noreferrer">“YinChuan HuDieJun skill Demo” by ChamberSu1996</a>,
+        {' '}licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.
+        {' '}Both models were modified (resized, compressed and integrated into this showroom).
+      </p>
     </div>
   )
 

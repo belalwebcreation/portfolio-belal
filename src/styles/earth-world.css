@@ -515,6 +515,8 @@
 .earth-group:first-child .earth-drawer__subhead { margin-top: 0; }
 .earth-drawer__note { margin: 0 0 14px; color: var(--earth-muted); font-size: 13.5px; line-height: 1.5; }
 .earth-empty { margin: 0; color: var(--earth-muted); font-size: 14px; line-height: 1.6; }
+.earth-credits { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid var(--earth-border, rgba(148, 163, 184, .25)); color: var(--earth-muted); font-size: 11px; line-height: 1.6; }
+.earth-credits a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 .earth-filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .earth-filter-row button {
