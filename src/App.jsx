@@ -74,7 +74,7 @@ function GooglePromptButton({ lang, onSignedIn }) {
       container.current.innerHTML = ''
       window.google.accounts.id.renderButton(container.current, {
         theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with',
-        width: Math.min(260, (container.current.clientWidth || 280) - 20), locale: lang === 'bn' ? 'bn' : 'en',
+        width: Math.min(400, container.current.clientWidth || 280), locale: lang === 'bn' ? 'bn' : 'en',
       })
       setReady(true)
     }
@@ -280,7 +280,8 @@ const JOINED_TECH = {
 }
 const normalizeTech = (tech) => (Array.isArray(tech) ? tech : [tech].filter(Boolean))
   .flatMap((item) => String(item).split(',').map((x) => x.trim()).filter(Boolean))
-  .flatMap((item) => JOINED_TECH[item.replace(/\s/g, '')] || item.split('/').map((x) => x.trim()).filter(Boolean))
+  .flatMap((item) => item.split('/').map((x) => x.trim()).filter(Boolean))
+  .flatMap((item) => JOINED_TECH[item.replace(/\s/g, '')] || [item])
 
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'bn')
@@ -316,8 +317,7 @@ export default function App() {
   useEffect(() => {
     if (!accountReady || accountUser || !hasApi || !GOOGLE_CLIENT_ID) { setShowSignInPrompt(false); return undefined }
     try { if (sessionStorage.getItem(SIGN_IN_PROMPT_KEY) === '1') return undefined } catch { /* show the prompt if browser storage is unavailable */ }
-    const timer = window.setTimeout(() => setShowSignInPrompt(true), 4500)
-    return () => window.clearTimeout(timer)
+    return undefined // No auto prompt: account icon leads to /login on intent.
   }, [accountReady, accountUser])
 
   useEffect(() => {
@@ -415,7 +415,7 @@ export default function App() {
     <div className={'portfolio-theme earth-mode' + (dark ? ' is-dark' : '')}>
       {/* Semantic summary for crawlers / no-3D contexts; the visible site is
           the 3D HUD, so this stays visually hidden and non-focusable. */}
-      <section className="earth-sr-only" aria-hidden="true">
+      <section className="earth-sr-only">
         <h2>Belal Hossain — MERN Stack Full-Stack Developer, BelalWebCreation, Rajshahi, Bangladesh</h2>
         <p>
           Belal Hossain builds websites and web apps for businesses: business websites,

@@ -26,8 +26,8 @@
 }
 
 .earth-root {
-  --earth-glass: rgba(10, 16, 26, 0.85);
-  --earth-glass-strong: rgba(10, 16, 26, 0.93);
+  --earth-glass: rgba(10, 16, 26, 0.96);
+  --earth-glass-strong: rgba(10, 16, 26, 0.98);
   --earth-line: rgba(214, 243, 91, 0.22);
   --earth-ink: #eef2f8;
   --earth-muted: rgba(226, 234, 244, 0.74);
@@ -1512,3 +1512,19 @@
 @media (max-width: 860px) {
   .earth-root.has-drawer .earth-card { visibility: hidden; }
 }
+
+/* 3D UI audit 2 (392d3b7): opaque reading surfaces (no backdrop blur:
+   it caused flicker), pill hint at mid widths, drawer/filter/email,
+   live bar one row, targets, credit link, compact h1. */
+.earth-credit{display:block;margin-top:6px;font-size:11px;opacity:.75;color:var(--earth-muted);text-decoration:none}
+.earth-card__compact-name{margin:0;font-size:15px;font-weight:900}
+.live-monitor-bar{flex-wrap:nowrap}
+.live-monitor-bar__title{max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.live-monitor-bar button,.live-monitor-bar a{flex:0 0 auto;white-space:nowrap}
+.earth-dots button{width:36px;height:36px}
+.earth-quality select{min-height:40px}
+@media (max-width:1100px){.earth-pills-hint{display:grid}.earth-pills-wrap.is-end .earth-pills-hint{opacity:0}.earth-pills{padding-right:30px}}
+@media (max-width:860px){.earth-root{--earth-glass:rgb(10,16,26);--earth-glass-strong:rgb(10,16,26)}.earth-root.is-light{--earth-glass:rgb(248,250,252);--earth-glass-strong:rgb(248,250,252)}}
+@media (min-width:641px) and (max-width:860px){.earth-drawer{top:132px;left:auto;right:10px;bottom:calc(128px + env(safe-area-inset-bottom,0px));width:min(424px,calc(100vw - 20px));max-height:none}}
+@media (max-width:640px){.earth-filter-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.earth-filter-row::-webkit-scrollbar{display:none}.earth-filter-row button{flex:0 0 auto;white-space:nowrap}.earth-stats dd{font-size:11px}}
+.earth-drawer a[href^="mailto:"]{overflow-wrap:anywhere;word-break:break-word}

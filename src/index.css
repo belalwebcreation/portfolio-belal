@@ -55,7 +55,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .nav-account:hover, .nav-language:hover, .nav-theme:hover { border-color: #38BDF8; }
 .account-menu { position: relative; }
 .nav-account--profile { position: relative; overflow: visible; padding: 3px; }
-.account-avatar { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-soft); color: var(--forest); font-size: 13px; font-weight: 850; }
+.account-avatar { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-soft); color: var(--forest); font-size: 13px; font-weight: 850; }
 .account-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .account-avatar--small { width: 42px; height: 42px; font-size: 13px; }
 .account-avatar__online { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: #22D3EE; }
@@ -361,15 +361,15 @@ textarea.input { min-height: 103px; resize: vertical; }
 .whatsapp-float { position: fixed; right: 20px; bottom: calc(19px + env(safe-area-inset-bottom)); z-index: 40; display: inline-flex; min-height: 43px; align-items: center; gap: 7px; border: 1px solid rgba(255,255,255,.34); border-radius: 999px; background: #1b4735; padding: 0 14px; color: white; box-shadow: 0 5px 18px rgba(8,20,14,.2); font-size: 13px; font-weight: 800; text-decoration: none; transition: transform .2s ease; }
 .whatsapp-float:hover { transform: translateY(-2px); }.whatsapp-float svg { color: var(--lime); }
 .signin-prompt { position: fixed; right: 20px; bottom: 73px; z-index: 45; width: min(330px,calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 17px 18px 16px; color: var(--ink); box-shadow: 0 20px 58px rgba(13,25,17,.2); animation: signin-prompt-in .28s ease-out both; }
-.signin-prompt__close { position: absolute; top: 10px; right: 10px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.signin-prompt__close { position: absolute; top: 10px; right: 10px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .signin-prompt__eyebrow { display: block; padding-right: 29px; color: #0284C7; font-size: 13px; font-weight: 850; letter-spacing: .13em; }
 .signin-prompt > p:not(.signin-prompt__error) { max-width: 245px; margin: 8px 0 14px; font-family: "DM Sans","Hind Siliguri",sans-serif; font-size: 15px; font-weight: 700; line-height: 1.4; }
 .signin-prompt__google-wrap { position: relative; min-height: 40px; width: 100%; }
-.signin-prompt__google { display: flex; min-height: 40px; width: 100%; align-items: center; justify-content: center; overflow: hidden; border-radius: 999px; }
-.signin-prompt__google iframe { max-width: 100%; }
+.signin-prompt__google { display: flex; min-height: 40px; width: 100%; align-items: center; justify-content: center; border-radius: 999px; }
+
 .signin-prompt__google-loading { position: absolute; inset: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 700; }
 .signin-prompt__error { margin: 8px 0 0; color: #b4233c; font-size: 13px; line-height: 1.4; }
-.signin-prompt__fallback { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; color: var(--muted); font-size: 13px; font-weight: 750; text-decoration: none; }
+.signin-prompt__fallback { display: inline-flex; min-height: 36px; align-items: center; align-items: center; gap: 5px; margin-top: 8px; color: var(--muted); font-size: 13px; font-weight: 750; text-decoration: none; }
 .signin-prompt__fallback:hover { color: var(--forest); }
 @keyframes signin-prompt-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 

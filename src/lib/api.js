@@ -81,6 +81,9 @@ async function refreshOnce() {
 
 export function restoreSession() {
   if (!hasApi) return Promise.resolve(null)
+  // Anonymous visitor: no stored session to restore, so do not call
+  // /refresh and log a 401 in every visitor's console.
+  if (!getToken() && !getUser()) return Promise.resolve(null)
   if (restorePromise) return restorePromise
   // Serialize refresh across tabs where supported: concurrent /refresh
   // calls rotate the refresh-token hash and can invalidate each other.

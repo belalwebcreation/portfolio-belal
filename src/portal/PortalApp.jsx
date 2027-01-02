@@ -227,11 +227,11 @@ function LoginPage() {
             <a href="/" className="inline-flex items-center gap-3 font-display text-lg font-extrabold text-white"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 text-xl">B</span>BelalWebCreation</a>
             <p className="mt-16 text-xs font-extrabold uppercase tracking-[.2em] text-accent">Your project workspace</p>
             <h2 className="mt-4 max-w-sm font-display text-4xl font-extrabold leading-tight">One account for every project.</h2>
-            <p className="mt-5 max-w-sm leading-relaxed text-white/70">Follow project progress, share details, and keep important updates together in one secure place.</p>
+            <p className="mt-5 max-w-sm leading-relaxed text-white/70">{pt('Follow project progress, share details, and keep important updates together in one secure place.','প্রজেক্টের অগ্রগতি দেখুন, তথ্য শেয়ার করুন, গুরুত্বপূর্ণ আপডেট এক নিরাপদ জায়গায় রাখুন।')}</p>
           </div>
           <div className="relative grid gap-3 text-sm font-semibold text-white/85">
-            <span className="inline-flex items-center gap-3"><ShieldCheck size={18} className="text-accent" />Secure Google and Facebook sign-in</span>
-            <span className="inline-flex items-center gap-3"><BadgeCheck size={18} className="text-accent" />Admin and collaborator access by account role</span>
+            <span className="inline-flex items-center gap-3"><ShieldCheck size={18} className="text-accent" />{pt('Secure Google and Facebook sign-in','নিরাপদ Google ও Facebook সাইন-ইন')}</span>
+            <span className="inline-flex items-center gap-3"><BadgeCheck size={18} className="text-accent" />{pt('Admin and collaborator access by account role','অ্যাকাউন্টের ভূমিকা অনুযায়ী অ্যাডমিন ও সহযোগী অ্যাক্সেস')}</span>
           </div>
         </div>
         <div className="p-7 sm:p-10 lg:p-12">
@@ -247,30 +247,30 @@ function LoginPage() {
               <input required type="email" autoComplete="username" className="input" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@example.com" /></label>
             <label className="grid gap-1.5 text-sm font-bold text-primary dark:text-slate-200">Password
               <input required type="password" autoComplete="current-password" className="input" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" /></label>
-            <button type="submit" disabled={busy || !hasApi} className="btn w-full justify-center bg-primary !py-3 text-white disabled:opacity-60 dark:bg-accent dark:text-deep">{busy ? 'Signing in…' : 'Sign in with password'}</button>
-            <p className="text-center text-xs font-semibold text-muted dark:text-slate-500">or continue with a social account below</p>
+            <button type="submit" disabled={busy || !hasApi} className="btn w-full justify-center bg-primary !py-3 text-white disabled:opacity-60 dark:bg-accent dark:text-deep">{busy ? pt('Signing in…','সাইন ইন হচ্ছে…') : pt('Sign in with password','পাসওয়ার্ড দিয়ে সাইন ইন')}</button>
+            <p className="text-center text-xs font-semibold text-muted dark:text-slate-500">{pt('or continue with a social account below','অথবা নিচে সোশ্যাল অ্যাকাউন্ট দিয়ে চালিয়ে যান')}</p>
           </form>}
           <div className="mt-7 grid gap-3">
             {hasApi && GOOGLE_CLIENT_ID ? <div className="relative min-h-12">
               <div ref={googleContainer} className="flex min-h-12 justify-center" />
-              {!googleReady && <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-full border border-line text-sm font-semibold text-muted dark:border-white/10 dark:text-slate-400">{csrfToken ? 'Loading Google sign-in…' : 'Preparing secure sign-in…'}</div>}
+              {!googleReady && <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-full border border-line text-sm font-semibold text-muted dark:border-white/10 dark:text-slate-400">{csrfToken ? pt('Loading Google sign-in…','Google সাইন-ইন লোড হচ্ছে…') : pt('Preparing secure sign-in…','নিরাপদ সাইন-ইন প্রস্তুত হচ্ছে…')}</div>}
             </div> : <button type="button" disabled className="btn w-full justify-center border border-line !py-3 text-muted opacity-70 dark:border-white/10"><Globe size={18} />{pt('Google sign-in is unavailable', 'Google সাইন-ইন এখন পাওয়া যাচ্ছে না')}</button>}
             <button type="button" onClick={signInWithFacebook} disabled={!hasApi || !FACEBOOK_APP_ID || busy || !csrfToken || !facebookReady} className="btn w-full justify-center bg-[#1877F2] !py-3 text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"><Facebook size={18} fill="currentColor" />{pt('Continue with Facebook', 'Facebook দিয়ে চালিয়ে যান')}</button>
           </div>
-          <div className="mt-6 flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-muted dark:bg-nightelev dark:text-slate-400"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-teal-700 dark:text-accent" /><p>Use your Google account to open the workspace linked to it. Admin access is assigned automatically to the configured admin email.</p></div>
-          <div className="mt-6 border-t border-line pt-5 text-sm leading-relaxed text-muted dark:border-white/10 dark:text-slate-500">Want to work with the studio? <a className="font-bold text-primary underline decoration-accent decoration-2 underline-offset-4 dark:text-white" href="/coworker/apply">Apply as a collaborator</a>. CV and portfolio evidence are reviewed before access is approved.</div>
+          <div className="mt-6 flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-muted dark:bg-nightelev dark:text-slate-400"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-teal-700 dark:text-accent" /><p>{pt('Use your Google account to open the workspace linked to it. Admin access is assigned automatically to the configured admin email.','আপনার Google অ্যাকাউন্ট দিয়ে সংযুক্ত ওয়ার্কস্পেস খুলুন। নির্ধারিত অ্যাডমিন ইমেইলে অ্যাডমিন অ্যাক্সেস স্বয়ংক্রিয়ভাবে দেওয়া হয়।')}</p></div>
+          <div className="mt-6 border-t border-line pt-5 text-sm leading-relaxed text-muted dark:border-white/10 dark:text-slate-500">{pt('Want to work with the studio? ','স্টুডিওর সঙ্গে কাজ করতে চান? ')}<a className="font-bold text-primary underline decoration-accent decoration-2 underline-offset-4 dark:text-white" href="/coworker/apply">{pt('Apply as a collaborator','সহযোগী হিসেবে আবেদন করুন')}</a>{pt('. CV and portfolio evidence are reviewed before access is approved.','। অ্যাক্সেস অনুমোদনের আগে CV ও পোর্টফোলিও যাচাই করা হয়।')}</div>
         </div>
       </section>
-      <p className="mt-5 text-center text-xs text-muted dark:text-slate-500">Your account details are used to manage your project workspace.</p>
+      <p className="mt-5 text-center text-xs text-muted dark:text-slate-500">{pt('Your account details are used to manage your project workspace.','আপনার অ্যাকাউন্টের তথ্য প্রজেক্ট ওয়ার্কস্পেস পরিচালনায় ব্যবহৃত হয়।')}</p>
     </div>
   </div>
 }
 function SignedOutNotice({ next }) {
   return <section className="card max-w-2xl !p-7 sm:!p-9">
     <div className="grid h-12 w-12 place-items-center rounded-2xl bg-accent/15 text-teal-700 dark:text-accent"><UserRound size={22} /></div>
-    <h2 className="mt-5 font-display text-2xl font-extrabold text-primary dark:text-white">Sign in to continue</h2>
-    <p className="mt-2 leading-relaxed text-muted dark:text-slate-400">Use Google or Facebook to open your client or collaborator account.</p>
-    <a href={`/login?next=${encodeURIComponent(next)}`} className="btn mt-5 w-fit bg-primary text-white dark:bg-accent dark:text-deep">Go to sign in<ArrowRight size={16} /></a>
+    <h2 className="mt-5 font-display text-2xl font-extrabold text-primary dark:text-white">{pt('Sign in to continue','চালিয়ে যেতে সাইন ইন করুন')}</h2>
+    <p className="mt-2 leading-relaxed text-muted dark:text-slate-400">{pt('Use Google or Facebook to open your client or collaborator account.','ক্লায়েন্ট বা সহযোগী অ্যাকাউন্ট খুলতে Google বা Facebook ব্যবহার করুন।')}</p>
+    <a href={`/login?next=${encodeURIComponent(next)}`} className="btn mt-5 w-fit bg-primary text-white dark:bg-accent dark:text-deep">{pt('Go to sign in','সাইন ইনে যান')}<ArrowRight size={16} /></a>
   </section>
 }
 

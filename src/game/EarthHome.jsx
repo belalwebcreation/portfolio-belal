@@ -44,7 +44,7 @@ const STR = {
   founder: { en: 'Founder of BelalWebCreation · Rajshahi', bn: 'BelalWebCreation-এর প্রতিষ্ঠাতা · রাজশাহী' },
   intro: {
     en: 'Drag to explore the digital showroom — every landmark opens real work, services and ways to reach me.',
-    bn: 'ড্র্যাগ করে ডিজিটাল শোরুমটি আইল্যান্ড ঘুরে দেখুন — প্রতিটি ল্যান্ডমার্কে আসল কাজ, সেবা ও যোগাযোগের উপায় খুলবে।',
+    bn: 'ড্র্যাগ করে ডিজিটাল শোরুমটি ঘুরে দেখুন — প্রতিটি ল্যান্ডমার্কে আসল কাজ, সেবা ও যোগাযোগের উপায় খুলবে।',
   },
   viewWork: { en: 'View work', bn: 'কাজ দেখুন' },
   whatsapp: { en: 'WhatsApp', bn: 'WhatsApp' },
@@ -386,7 +386,7 @@ export default function EarthHome({
   useEffect(() => {
     // Mobile drawer covers the scene: pause rendering once the fly-to
     // has settled (2.6s), saving battery/GPU behind the drawer.
-    if (!drawerZone || window.innerWidth > 640) { setDrawerPaused(false); return undefined }
+    if (!drawerZone || window.innerWidth > 860) { setDrawerPaused(false); return undefined }
     const timer = window.setTimeout(() => setDrawerPaused(true), 2600)
     return () => window.clearTimeout(timer)
   }, [drawerZone])
@@ -406,7 +406,7 @@ export default function EarthHome({
   const activeZone = ZONES.some((item) => item.id === zone) ? zone : 'home'
   // Intro flight sets the shared exploring flag; only the visitor's own
   // exploring (or leaving Home) should collapse the headline card.
-  const cardCompact = cardOverride != null ? !cardOverride : Boolean(localExploring || activeZone !== 'home' || shortLandscape)
+  const cardCompact = cardOverride != null ? !cardOverride : Boolean(localExploring || activeZone !== 'home' || shortLandscape || (typeof window !== 'undefined' && window.innerWidth <= 640))
 
   const whatsappLink = siteInfo?.whatsappLink
     || (siteInfo?.whatsapp
@@ -605,8 +605,8 @@ export default function EarthHome({
       window.sessionStorage.setItem('bw-intro', '1')
     } catch { return undefined }
     setIntro(true)
-    requestFly('home', null, { pos: [0, 30, 96], target: [0, 5, -2] })
-    const glide = window.setTimeout(() => requestFly('home'), 350)
+    requestFly('home', null, { pos: [0, 30, 96], target: [0, 5, -2], instant: true })
+    const glide = window.setTimeout(() => requestFly('home'), 60)
     const done = window.setTimeout(() => setIntro(false), 2900)
     return () => { window.clearTimeout(glide); window.clearTimeout(done) }
   }, [chunkReady, requestFly])
@@ -1189,7 +1189,7 @@ export default function EarthHome({
         {cardCompact ? (
           <div className="earth-card__compact">
             <div>
-              <strong>Belal Hossain</strong>
+              <h1 className="earth-card__compact-name">Belal Hossain</h1>
               <small>{s('role', lang)}</small>
             </div>
             <button type="button" className="earth-icon-button" aria-label={s('expand', lang)}
@@ -1228,12 +1228,11 @@ export default function EarthHome({
       </section>
 
       <div className="earth-controls">
-        <p className="earth-hint"><Move size={14} />{s('hint', lang)}<ZoomIn size={14} />
-          <a href="https://sketchfab.com/3d-models/monitoring-station-ff50a8fa75d248ad8580b5e895ecd3d5"
-            target="_blank" rel="noreferrer" style={{ opacity: 0.75 }}>
-            Monitoring Station © PolyPhantom (CC BY 4.0)
-          </a>
-        </p>
+        <p className="earth-hint"><Move size={14} />{s('hint', lang)}<ZoomIn size={14} /></p>
+        <a className="earth-credit" href="https://sketchfab.com/3d-models/monitoring-station-ff50a8fa75d248ad8580b5e895ecd3d5"
+          target="_blank" rel="noreferrer">
+          Monitoring Station © PolyPhantom (CC BY 4.0)
+        </a>
         <div className="earth-controls__row">
           <button type="button" className="earth-ghost-button earth-reset" aria-label={s('reset', lang)} onClick={() => flyTo('home')}>
             <RotateCcw size={15} /><span className="earth-reset__label">{s('reset', lang)}</span>

@@ -16,6 +16,7 @@ const GOLD = '#C9A86A'; const WHITE = '#EAF3F8'
 // free for us when created imperatively: dispose on unmount/replace.
 const useDispose = (obj) => useEffect(() => () => obj?.dispose?.(), [obj])
 const t = (v, lang) => (typeof v === 'string' ? v : v?.[lang] ?? v?.en ?? v?.bn ?? '')
+const FONT = '"DM Sans","Hind Siliguri",system-ui,sans-serif'
 const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 function textTexture(draw, w = 1024, h = 512) {
@@ -25,27 +26,42 @@ function textTexture(draw, w = 1024, h = 512) {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8
   return tex
 }
+// Shrink canvas font until the text fits max width (no clipping).
+const fitFont = (x, text, max, size, weight = 700, min = 26) => {
+  do { x.font = `${weight} ${size}px ${FONT}`; size -= 2 }
+  while (x.measureText(text).width > max && size >= min)
+}
+const wrapText = (x, text, maxWidth, maxLines) => {
+  const words = String(text).split(/\s+/).filter(Boolean); const out = []; let line = ''
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word
+    if (x.measureText(next).width <= maxWidth || !line) line = next
+    else { out.push(line); line = word; if (out.length === maxLines) break }
+  }
+  if (out.length < maxLines && line) out.push(line)
+  if (out.length === maxLines && words.join(' ') !== out.join(' ')) {
+    let last = out[maxLines - 1]
+    while (last && x.measureText(`${last}…`).width > maxWidth) last = last.replace(/\s+\S+$/, '')
+    out[maxLines - 1] = `${last}…`
+  }
+  return out
+}
 function panelTexture(title, lines, accent) {
   return textTexture((x, w, h) => {
     x.fillStyle = 'rgba(5,16,28,0.92)'; x.fillRect(0, 0, w, h)
     x.strokeStyle = accent; x.lineWidth = 6; x.strokeRect(14, 14, w - 28, h - 28)
-    x.fillStyle = WHITE; x.font = '700 64px system-ui,sans-serif'
+    x.fillStyle = WHITE; fitFont(x, title, w - 112, 64, 700, 40)
     x.fillText(title, 56, 104)
-    x.font = '500 40px system-ui,sans-serif'
-    lines.slice(0, 7).forEach((line, i) => {
-      x.fillStyle = accent; x.beginPath(); x.arc(76, 176 + i * 62, 11, 0, 7); x.fill()
-      x.fillStyle = WHITE; x.fillText(String(line).slice(0, 34), 112, 190 + i * 62)
+    x.font = `500 38px ${FONT}`
+    lines.slice(0, 5).forEach((line, i) => {
+      x.fillStyle = accent; x.beginPath(); x.arc(76, 168 + i * 66, 11, 0, 7); x.fill()
+      x.fillStyle = WHITE; x.fillText(wrapText(x, line, w - 170, 1)[0] || '', 112, 182 + i * 66)
     })
   })
 }
-// Shrink canvas font until the text fits max width (no clipping).
-const fitFont = (x, text, max, size, weight = 700, min = 26) => {
-  do { x.font = `${weight} ${size}px system-ui,sans-serif`; size -= 2 }
-  while (x.measureText(text).width > max && size >= min)
-}
 const brandTexture = (dark) => textTexture((x, w, h) => {
   x.clearRect(0, 0, w, h); x.textBaseline = 'middle'
-  x.font = '800 185px system-ui,sans-serif'
+  x.font = `800 185px ${FONT}`
   const a = x.measureText('BelalWeb').width; const b = x.measureText('Creation').width
   const start = (w - a - b) / 2; x.textAlign = 'left'
   x.shadowColor = 'rgba(0,207,255,0.55)'; x.shadowBlur = 26
@@ -53,7 +69,7 @@ const brandTexture = (dark) => textTexture((x, w, h) => {
   x.shadowColor = 'rgba(214,243,91,0.6)'
   x.fillStyle = dark ? LIME : '#3F6B00'; x.fillText('Creation', start + a, 150)
   x.shadowBlur = 0; x.textAlign = 'center'
-  x.font = '500 88px system-ui,sans-serif'; x.fillStyle = dark ? WHITE : '#33475C'
+  x.font = `500 88px ${FONT}`; x.fillStyle = dark ? WHITE : '#33475C'
   x.fillText('Your Vision, Our Expertise.', w / 2, 370)
 }, 2048, 560)
 
@@ -105,7 +121,7 @@ function HoverOutline({ w, h, y, label }) {
   const tex = useMemo(() => textTexture((x, cw, ch) => {
     x.fillStyle = 'rgba(5,16,28,0.92)'; x.beginPath(); x.roundRect(6, 6, cw - 12, ch - 12, 42); x.fill()
     x.strokeStyle = LIME; x.lineWidth = 5; x.stroke()
-    x.fillStyle = WHITE; x.font = '800 58px system-ui,sans-serif'; x.textAlign = 'center'
+    x.fillStyle = WHITE; x.font = `800 58px ${FONT}`; x.textAlign = 'center'
     x.fillText(label, cw / 2, ch / 2 + 20)
   }, 768, 128), [label])
   useDispose(tex)
@@ -178,7 +194,7 @@ function CurvedFrame({ position, rotationY, accent, title, zone, onClick, childr
   const [hov, setHov] = useState(false)
   const setHoverZone = useGameStore((s) => s.setHoverZone)
   const titleTex = useMemo(() => textTexture((x, w, h) => {
-    x.clearRect(0, 0, w, h); x.font = '800 84px system-ui,sans-serif'
+    x.clearRect(0, 0, w, h); x.font = `800 84px ${FONT}`
     x.fillStyle = accent; x.fillText('◆', 10, 96)
     x.fillStyle = WHITE; x.fillText(title, 110, 96)
   }, 1024, 140), [title, accent])
@@ -216,12 +232,14 @@ function CurvedFrame({ position, rotationY, accent, title, zone, onClick, childr
 }
 
 function FrontPanel({ position, rotationY, title, lines, accent, onClick, zone }) {
-  const [hov, setHov] = useState(false)
+  const [hov, setHov] = useState(false); const groupRef = useRef()
+  useEffect(() => () => { document.body.style.cursor = '' }, [])
+  useFrame((_, dt) => { if (groupRef.current) { const k = 1 - Math.exp(-dt * 10); const cur = groupRef.current.scale.x; groupRef.current.scale.setScalar(cur + ((hov ? 1.04 : 1) - cur) * k) } })
   const setHoverZone = useGameStore((s) => s.setHoverZone)
   const tex = useMemo(() => panelTexture(title, lines, accent), [title, lines, accent])
   useDispose(tex)
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={hov ? 1.04 : 1} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick?.() }} onPointerOver={(e) => { e.stopPropagation(); setHov(true); if (zone) setHoverZone(zone); document.body.style.cursor = 'pointer' }} onPointerOut={() => { setHov(false); setHoverZone(null); document.body.style.cursor = '' }}>
+    <group ref={groupRef} position={position} rotation={[0, rotationY, 0]} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick?.() }} onPointerOver={(e) => { e.stopPropagation(); setHov(true); if (zone) setHoverZone(zone); document.body.style.cursor = 'pointer' }} onPointerOut={() => { setHov(false); setHoverZone(null); document.body.style.cursor = '' }}>
       {hov && <HoverOutline w={11.2} h={4.4} y={1.9} label={title} />}
       <RoundedBox args={[10.5, 3.6, 0.55]} radius={0.28} position={[0, 1.9, 0]} rotation={[-0.1, 0, 0]} castShadow>
         <meshStandardMaterial color="#0A1A28" metalness={0.65} roughness={0.3} envMapIntensity={1.4} />
@@ -240,21 +258,22 @@ function FrontPanel({ position, rotationY, title, lines, accent, onClick, zone }
 
 
 function ServiceCard({ service, lang, position, onClick }) {
-  const [hov, setHov] = useState(false)
+  const [hov, setHov] = useState(false); const meshRef = useRef()
+  useEffect(() => () => { document.body.style.cursor = '' }, [])
+  useFrame((_, dt) => { if (meshRef.current) { const k = 1 - Math.exp(-dt * 10); const cur = meshRef.current.scale.x; meshRef.current.scale.setScalar(cur + ((hov ? 1.05 : 1) - cur) * k) } })
   const tex = useMemo(() => textTexture((x, w, h) => {
     x.fillStyle = 'rgba(5,16,28,0.94)'; x.fillRect(0, 0, w, h)
     x.strokeStyle = CYAN; x.lineWidth = 5; x.strokeRect(10, 10, w - 20, h - 20)
-    x.fillStyle = LIME; x.font = '800 54px system-ui,sans-serif'; x.fillText('◆', 42, 92)
-    x.fillStyle = WHITE; x.font = '700 52px system-ui,sans-serif'
-    const title = t(service.title, lang); x.fillText(title.slice(0, 30), 118, 92)
-    x.font = '400 38px system-ui,sans-serif'; x.fillStyle = '#B9D2DE'
+    x.fillStyle = LIME; x.font = `800 54px ${FONT}`; x.fillText('◆', 42, 92)
+    x.fillStyle = WHITE
+    const title = t(service.title, lang); fitFont(x, title, w - 170, 52, 700, 34); x.fillText(title, 118, 92)
+    x.font = `400 34px ${FONT}`; x.fillStyle = '#B9D2DE'
     const d = t(service.desc || service.description || service.summary, lang)
-    fitFont(x, d, w - 96, 38, 400, 24)
-    x.fillText(d, 48, 168)
+    wrapText(x, d, w - 96, 2).forEach((line, i) => x.fillText(line, 48, 152 + i * 42))
   }, 1024, 224), [service, lang])
   useDispose(tex)
   return (
-    <mesh position={position} scale={hov ? 1.05 : 1} renderOrder={7}
+    <mesh ref={meshRef} position={position} renderOrder={7}
       onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick?.() }}
       onPointerOver={(e) => { e.stopPropagation(); setHov(true); document.body.style.cursor = 'pointer' }}
       onPointerOut={() => { setHov(false); document.body.style.cursor = '' }}>
@@ -268,7 +287,7 @@ function SkillLabel({ name, on, hovered }) {
   // Only front-half labels show (plus selected/hovered): 12 plates at
   // radius 6.3 overlap each other and the orbs when all are visible.
   const narrow = useThree((state) => state.size.width < 640)
-  const plate = narrow ? [4.1, 1.03] : [3.25, 0.81]
+  const plate = narrow ? [3.6, 0.9] : [2.9, 0.73]
   const group = useRef()
   const world = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera }) => {
@@ -290,9 +309,9 @@ function SkillLabel({ name, on, hovered }) {
   useDispose(tex)
   return (
     <Billboard ref={group} position={[0, 1.15, 0]}>
-      <mesh renderOrder={12}>
+      <mesh renderOrder={8}>
         <planeGeometry args={plate} />
-        <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} depthTest={false} />
+        <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
       </mesh>
     </Billboard>
   )
@@ -358,7 +377,7 @@ function SkillsReactor({ skills, lang, quality, dark, onZoneClick }) {
     x.clearRect(0, 0, w, h); x.textAlign = 'center'
     x.fillStyle = 'rgba(5,16,28,0.94)'
     x.beginPath(); x.roundRect(90, 6, w - 180, h - 12, 40); x.fill()
-    x.font = '800 78px system-ui,sans-serif'; x.fillStyle = WHITE
+    x.font = `800 78px ${FONT}`; x.fillStyle = WHITE
     x.fillText(lang === 'bn' ? '✦ স্কিলস রিঅ্যাক্টর' : '✦ Skills Reactor', w / 2, 98)
   }, 1024, 140), [lang])
   useDispose(titleTex)
@@ -444,8 +463,8 @@ function SkillOrb({ name, index, count, on, onPick }) {
 export default function Showroom({ lang, dark, quality, services = [], skills = [], timeline = [], onZoneClick }) {
   const brand = useMemo(() => brandTexture(dark), [dark])
   useDispose(brand)
-  const journeyLines = useMemo(() => (timeline || []).slice(-5)
-    .map((e) => `${e.year || e.period || ''} ${t(e.title, lang)}`.trim()), [timeline, lang])
+  const journeyLines = useMemo(() => { const all = timeline || []; return (all.length > 5 ? [all[0], ...all.slice(-4)] : all)
+    .map((e) => `${e.year || e.period || ''} ${t(e.title, lang)}`.trim()) }, [timeline, lang])
   const holo = useRef()
   useFrame(({ clock }) => { if (holo.current && !REDUCED_MOTION) holo.current.rotation.y = clock.elapsedTime * 0.07 })
   return (
@@ -453,7 +472,7 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
       {/* seamless dark reflective floor + fake reflection streaks */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 2]} receiveShadow>
         <circleGeometry args={[78, quality === 'low' ? 40 : 64]} />
-        <meshStandardMaterial color={dark ? '#071120' : '#B9CBD8'} metalness={0.92} roughness={0.1} envMapIntensity={2.3} />
+        <meshStandardMaterial color={dark ? '#071120' : '#B9CBD8'} metalness={0.65} roughness={0.28} envMapIntensity={1.15} />
       </mesh>
       {[13, 24, 38, 54].map((r, i) => (
         <mesh key={r} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015 + i * 0.004, 0]}>
@@ -515,26 +534,22 @@ export default function Showroom({ lang, dark, quality, services = [], skills = 
           World3D ProjectsPlaza in front), services right with list */}
       {/* Projects: single large Monitoring Station GLB (World3D ProjectsPlaza) replaces the curved frame/wall. */}
       <CurvedFrame position={[30, 0, -6]} rotationY={-0.38} accent={CYAN} zone="services" onClick={() => onZoneClick?.('services')}
-        title={lang === 'bn' ? 'আমাদের সার্ভিস' : 'Our Services'}>
+        title={lang === 'bn' ? 'আমাদের সেবা' : 'Our Services'}>
         {(services || []).slice(0, 3).map((sv, i) => (
           <ServiceCard key={sv._id || sv.id || i} service={sv} lang={lang}
             position={[-2.2, 8.1 - i * 2.95, 0.06]} onClick={() => onZoneClick?.('services')} />
         ))}
-        <mesh position={[6.4, 5.1, 0.02]} renderOrder={7}>
-          <planeGeometry args={[3.6, 8.6]} />
-          <meshBasicMaterial color="#04101E" transparent opacity={0.88} depthWrite={false} />
-        </mesh>
       </CurvedFrame>
       {/* skills reactor front-centre foreground (Belal's original),
           never behind the services frame */}
       <SkillsReactor skills={skills} lang={lang} quality={quality} dark={dark} onZoneClick={onZoneClick} />
       {/* innovation + journey front installations */}
       <FrontPanel position={[-20, 0, 22]} rotationY={0.42} accent={LIME}
-        zone="services" title={lang === 'bn' ? 'আমাদের সেবা' : 'What I Build'}
+        zone="services" title={lang === 'bn' ? 'আরও সেবা' : 'More Services'}
         lines={(services || []).slice(3, 6).map((s) => t(s.title, lang))} onClick={() => onZoneClick?.('services')} />
       <FrontPanel position={[20, 0, 22]} rotationY={-0.42} accent={CYAN}
         zone="journey" title={lang === 'bn' ? 'আমাদের যাত্রা' : 'Our Journey'}
-        lines={journeyLines.length ? journeyLines : ['2016 Start', '2019 Growth', '2022 Expansion', '2025 Beyond']} onClick={() => onZoneClick?.('journey')} />
+        lines={journeyLines.length ? journeyLines : [lang === 'bn' ? 'যাত্রার গল্প শীঘ্রই আসছে' : 'Journey story coming soon']} onClick={() => onZoneClick?.('journey')} />
       {quality !== 'low' && <pointLight position={[0, 9, 7]} intensity={dark ? 55 : 18} color={CYAN} distance={42} decay={1.8} />}
       <pointLight position={[0, 5, 3]} intensity={dark ? 30 : 10} color={LIME} distance={26} decay={1.8} />
       {quality === 'high' && <LightLines />}
