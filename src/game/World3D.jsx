@@ -1526,7 +1526,9 @@ function Monitor({ item, lang, dark, quality, matched, dimmed, position, rotatio
       // is scaled by exactly width/430 so it fills the whole glass.
       // Height in viewport px is height/scale, so the scaled iframe
       // height equals the panel height exactly — no blank footer.
-      const scale = width / 430
+      const layoutWidth = width < 344 ? 360 : 430
+      const scale = width / layoutWidth
+      panel.style.setProperty('--live-w', `${layoutWidth}px`)
       panel.style.setProperty('--live-scale', String(scale))
       panel.style.setProperty('--live-vh', `${height / scale}px`)
     }

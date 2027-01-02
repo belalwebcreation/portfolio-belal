@@ -995,7 +995,7 @@
      = panel height: no blank right side, no blank footer, and no
      forced scrollbar gutter. Touch scroll stays native. */
   position: absolute; left: 0; top: 0;
-  display: block; width: 430px !important; height: var(--live-vh, 344px) !important; max-width: none !important;
+  display: block; width: var(--live-w, 430px) !important; height: var(--live-vh, 344px) !important; max-width: none !important;
   border: 0; margin: 0; padding: 0;
   background: #fff;
   transform: scale(var(--live-scale, 1)) !important;
@@ -1525,6 +1525,22 @@
 .earth-quality select{min-height:40px}
 @media (max-width:1100px){.earth-pills-hint{display:grid}.earth-pills-wrap.is-end .earth-pills-hint{opacity:0}.earth-pills{padding-right:30px}}
 @media (max-width:860px){.earth-root{--earth-glass:rgb(10,16,26);--earth-glass-strong:rgb(10,16,26)}.earth-root.is-light{--earth-glass:rgb(248,250,252);--earth-glass-strong:rgb(248,250,252)}}
-@media (min-width:641px) and (max-width:860px){.earth-drawer{top:132px;left:auto;right:10px;bottom:calc(128px + env(safe-area-inset-bottom,0px));width:min(424px,calc(100vw - 20px));max-height:none}}
+@media (min-width:641px) and (max-width:860px){.earth-drawer{top:132px;left:auto;right:10px;bottom:calc(132px + env(safe-area-inset-bottom,0px));width:min(424px,calc(100vw - 20px));max-height:none}}
 @media (max-width:640px){.earth-filter-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.earth-filter-row::-webkit-scrollbar{display:none}.earth-filter-row button{flex:0 0 auto;white-space:nowrap}.earth-stats dd{font-size:11px}}
 .earth-drawer a[href^="mailto:"]{overflow-wrap:anywhere;word-break:break-word}
+
+/* Projects mobile audit (daffe73): P-03/P-04/P-05/P-09 */
+.earth-card-list{grid-template-columns:minmax(0,1fr)}
+.earth-item h3,.earth-item p,.earth-chip-button,.earth-tags span{overflow-wrap:anywhere}
+@media (max-width:640px){
+  .earth-root.has-drawer .earth-dots,.earth-root.has-drawer .earth-controls{display:none}
+  .earth-root.has-drawer .earth-drawer{bottom:calc(68px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 194px)}
+  .earth-filter-row{padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+}
+@media (max-width:1024px){
+  .earth-item__actions button,.earth-item__actions a{min-height:44px;padding:6px 2px}
+  .earth-filter-row button{min-height:44px}
+  .earth-chip-button{min-height:44px}
+  .earth-drawer__head .earth-icon-button{width:44px;height:44px}
+  .live-monitor-bar button,.live-monitor-bar a{min-width:44px;min-height:44px;justify-content:center}
+}

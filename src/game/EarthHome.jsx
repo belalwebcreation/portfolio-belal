@@ -202,7 +202,7 @@ const coworkerInitials = (name) => String(name || 'C').trim().split(/\s+/)
  * scaled to fill the glass exactly, so touch drag scrolls directly. It
  * mounts only after the camera settles (phase 'live') and unmounts
  * on close / canvas drag / wheel / Esc. Toolbar sits below. */
-function LiveMonitorPanel({ lang, onFullscreen, dialogOpen = false }) {
+function LiveMonitorPanel({ lang, onFullscreen, dialogOpen = false, onClosed }) {
   const liveMonitor = useGameStore((state) => state.liveMonitor)
   const clearLiveMonitor = useGameStore((state) => state.clearLiveMonitor)
   const requestFly = useGameStore((state) => state.requestFly)
@@ -211,8 +211,8 @@ function LiveMonitorPanel({ lang, onFullscreen, dialogOpen = false }) {
   const bn = lang === 'bn'
   const close = useCallback((flyBack = true) => {
     clearLiveMonitor()
-    if (flyBack) requestFly?.('projects')
-  }, [clearLiveMonitor, requestFly])
+    if (flyBack) { requestFly?.('projects'); onClosed?.() }
+  }, [clearLiveMonitor, requestFly, onClosed])
 
   useEffect(() => { setBlocked(false) }, [liveMonitor?.key])
   useEffect(() => {
@@ -222,6 +222,9 @@ function LiveMonitorPanel({ lang, onFullscreen, dialogOpen = false }) {
     window.addEventListener('keydown', onKey)
     // Dragging / zooming the 3D canvas away removes the iframe at once.
     const canvas = document.querySelector('.earth-canvas canvas')
+    if (!window.history.state?.bwLive) window.history.pushState({ bwLive: true }, '')
+    const onPop = () => { if (!dialogOpen) close() }
+    window.addEventListener('popstate', onPop)
     const onCanvasInput = () => close(false)
     canvas?.addEventListener('pointerdown', onCanvasInput)
     canvas?.addEventListener('wheel', onCanvasInput, { passive: true })
@@ -229,6 +232,7 @@ function LiveMonitorPanel({ lang, onFullscreen, dialogOpen = false }) {
       window.removeEventListener('keydown', onKey)
       canvas?.removeEventListener('pointerdown', onCanvasInput)
       canvas?.removeEventListener('wheel', onCanvasInput)
+      window.removeEventListener('popstate', onPop)
     }
   }, [liveMonitor, close, dialogOpen])
   // Safety: if the flight-end signal is ever missed, go live anyway.
@@ -383,6 +387,11 @@ export default function EarthHome({
   const [chunkReady, setChunkReady] = useState(false)
   const [intro, setIntro] = useState(false)
   const [drawerPaused, setDrawerPaused] = useState(false)
+  const prevDialogRef = useRef(false)
+  useEffect(() => {
+    if (prevDialogRef.current && !dialogOpen && zone === 'projects') setDrawerZone('projects')
+    prevDialogRef.current = dialogOpen
+  }, [dialogOpen, zone])
   useEffect(() => {
     // Mobile drawer covers the scene: pause rendering once the fly-to
     // has settled (2.6s), saving battery/GPU behind the drawer.
@@ -1070,7 +1079,7 @@ export default function EarthHome({
         )}
       </div>
 
-      <LiveMonitorPanel lang={lang} onFullscreen={onPreview} dialogOpen={dialogOpen} />
+      <LiveMonitorPanel lang={lang} onFullscreen={onPreview} dialogOpen={dialogOpen} onClosed={() => setDrawerZone('projects')} />
       {intro && (
         <button type="button" className="earth-skip-intro" onClick={skipIntro}>
           {bn ? 'ইন্ট্রো এড়িয়ে যান' : 'Skip intro'}

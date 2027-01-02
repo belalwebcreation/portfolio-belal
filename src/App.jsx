@@ -133,9 +133,15 @@ function ProjectPreviewDialog({ project, lang, onClose, onPrev, onNext }) {
     }
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', onKey)
+    // Phone Back closes the preview instead of leaving the site.
+    if (!window.history.state?.bwPreview) window.history.pushState({ bwPreview: true }, '')
+    const onPop = () => onClose()
+    window.addEventListener('popstate', onPop)
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('popstate', onPop)
+      if (window.history.state?.bwPreview) window.history.back()
     }
   }, [onClose, onPrev, onNext])
 
@@ -198,7 +204,7 @@ function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
         <div className={`relative h-36 bg-gradient-to-br from-[#0B1D33] via-[#0E7490] to-[#050D18] ${coworker.coverUrl ? '' : ''}`}>
           {coworker.coverUrl && <img src={coworker.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
           <div className="hero-grid absolute inset-0" />
-          <button onClick={onClose} aria-label="Close" className="glass absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full text-white"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" className="glass absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full text-white"><X size={18} /></button>
           <span className="glass absolute left-5 top-5 z-10 inline-flex max-w-[calc(100%-5.5rem)] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold leading-snug text-white">
             <Users size={13} />{lang === 'bn' ? 'সহযোগী টিম মেম্বার' : 'Coworker · Team Member'}</span>
         </div>
@@ -232,7 +238,7 @@ function CoworkerProfileModal({ coworker, projects, lang, onClose }) {
                   <p className="text-xs font-extrabold uppercase tracking-wider text-secondary dark:text-accent">{t(x.category, lang)}</p>
                   <p className="mt-1 break-words font-bold leading-snug text-primary dark:text-white">{t(x.title, lang)}</p>
                   {t(x.coworkerRole, lang) && <p className="mt-1 text-sm text-muted dark:text-slate-400">{t(x.coworkerRole, lang)}</p>}
-                  {x.live && <a href={x.live} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-secondary dark:text-accent">
+                  {x.live && <a href={x.live} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-secondary dark:text-accent">
                     {lang === 'bn' ? 'লাইভ দেখুন' : 'View live'}<ExternalLink size={14} /></a>}
                 </div>))}</div>}
         </div>
