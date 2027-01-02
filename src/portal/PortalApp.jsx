@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, BadgeCheck, Briefcase, CheckCircle2, Clock3,
-  Facebook, FileText, Globe, LogOut, Moon, Send, ShieldCheck, Sun, Upload, UserRound,
+  Facebook, FileText, Globe, LogOut, Send, ShieldCheck, Upload, UserRound,
 } from 'lucide-react'
 import {apiFetch, clearSession, getToken, getUser, hasApi, restoreSession, setSession, verifySession, API_URL} from '../lib/api.js'
 
@@ -39,20 +39,16 @@ function useAccountSession() {
 }
 
 function PortalShell({ user, workspace = 'client', title, subtitle, children, onLogout }) {
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light') // dark by default, matching the public site
-  useEffect(() => {
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-    document.documentElement.classList.toggle('dark', dark)
-  }, [dark])
+  useEffect(() => { // Dark only, matching the public site.
+    localStorage.setItem('theme', 'dark')
+    document.documentElement.classList.add('dark')
+  }, [])
   return <div className="min-h-screen bg-[#F4F7FC] text-ink dark:bg-night dark:text-slate-100">
     <header className="border-b border-line bg-white/90 dark:border-white/10 dark:bg-nightcard/90">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
         <a href="/" className="min-w-0 truncate font-display text-base font-extrabold text-primary dark:text-white sm:text-lg">Belal<span className="text-accent">WebCreation</span></a>
         <div className="flex shrink-0 items-center gap-2">
           <a href="/" className="btn hidden border border-line !px-4 !py-2 dark:border-white/10 sm:inline-flex">← Website</a>
-          <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} className="grid h-10 w-10 place-items-center rounded-full border border-line dark:border-white/10">
-            {dark ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
           <a href={workspace === 'coworker' || user?.accountType === 'coworker' ? '/coworker' : '/client#my-projects'} className="btn hidden border border-line !px-4 !py-2 text-sm dark:border-white/10 md:inline-flex">{workspace === 'coworker' || user?.accountType === 'coworker' ? 'My workspace' : 'My projects'}</a>
           <button type="button" onClick={onLogout} aria-label="Sign out" className="btn shrink-0 border border-line !px-3 !py-2 text-sm dark:border-white/10 sm:!px-4"><LogOut size={16} /><span className="hidden min-[380px]:inline">Sign out</span></button>
         </div>
@@ -498,7 +494,7 @@ function CoworkerApplicationPage({ user, onLogout }) {
 export default function PortalApp() {
   const { user, setUser, ready, sessionError } = useAccountSession()
   const path = location.pathname.replace(/\/+$/, '') || '/login'
-  useEffect(() => { document.documentElement.classList.toggle('dark', localStorage.getItem('theme') !== 'light') }, [])
+  useEffect(() => { localStorage.setItem('theme', 'dark'); document.documentElement.classList.add('dark') }, [])
   useEffect(() => {
     document.title = path === '/login' || path === '/signup' ? 'Sign in — BelalWebCreation' : path.startsWith('/coworker') ? 'Collaborator workspace — BelalWebCreation' : 'Client portal — BelalWebCreation'
   }, [path])
